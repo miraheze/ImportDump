@@ -184,7 +184,7 @@ class ImportImagesJobTest extends MediaWikiIntegrationTestCase {
 		$asked->limit = -1;
 		$asked->request = 0;
 
-		$this->setTemporaryHook( 'ImportImagesJobGetFiles',
+		$this->setTemporaryHook( 'RequestImportImagesGetFiles',
 			static function (
 				string $directory,
 				RequestManager $manager,
@@ -225,7 +225,7 @@ class ImportImagesJobTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testFailureOfTheHookIsReported(): void {
-		$this->setTemporaryHook( 'ImportImagesJobGetFiles',
+		$this->setTemporaryHook( 'RequestImportImagesGetFiles',
 			static function (): never {
 				throw new RuntimeException( 'Download failed' );
 			}

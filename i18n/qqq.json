@@ -211,7 +211,6 @@
 	"requestimport-section-editing": "'Edit Request' section label.",
 	"requestimport-section-handling": "'Handle Request' section label.",
 	"requestimport-section-output": "'Script output' section label. It shows what the script that imports the files printed, and is only shown to handlers.",
-	"requestimport-stage-afterimport": "Stage name for running the hooks that run after an import.",
 	"requestimport-stage-counts": "Stage name for updating edit counts and the article count after an import.",
 	"requestimport-stage-download": "Stage name for fetching the XML file before it is imported.",
 	"requestimport-stage-images": "Name of the stage of a request for images while its files are being imported.",

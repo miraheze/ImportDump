@@ -513,7 +513,7 @@ class RequestManager {
 
 	/**
 	 * The required rights that the requester does not have on the target wiki, as the
-	 * ImportDumpGetTargetState hook reports them. This is null when that is not known, which is
+	 * RequestImportGetTargetState hook reports them. This is null when that is not known, which is
 	 * without an account on the target wiki or when the hook gives no rights.
 	 *
 	 * @return ?list<string>
@@ -1394,7 +1394,7 @@ class RequestManager {
 		$this->row->request_status = $status->value;
 
 		if ( $oldStatus !== $status ) {
-			$this->hookRunner->onImportDumpRequestStatusUpdate( $this, $status, $oldStatus );
+			$this->hookRunner->onRequestImportStatusUpdate( $this, $status, $oldStatus );
 		}
 	}
 

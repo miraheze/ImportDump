@@ -9,11 +9,10 @@ use Miraheze\ImportDump\Request\RequestManager;
 use Miraheze\ImportDump\Request\RequestStatus;
 
 class HookRunner implements
-	ImportDumpJobAfterImportHook,
-	ImportDumpGetTargetStateHook,
-	ImportDumpJobGetFileHook,
-	ImportDumpRequestStatusUpdateHook,
-	ImportImagesJobGetFilesHook
+	RequestImportGetTargetStateHook,
+	RequestImportImagesGetFilesHook,
+	RequestImportStatusUpdateHook,
+	RequestImportXmlGetFileHook
 {
 
 	public function __construct(
@@ -22,7 +21,7 @@ class HookRunner implements
 	}
 
 	/** @inheritDoc */
-	public function onImportDumpGetTargetState(
+	public function onRequestImportGetTargetState(
 		string $target,
 		array $requesterGroups,
 		?array &$extensions,
@@ -30,59 +29,47 @@ class HookRunner implements
 		array &$rights
 	): void {
 		$this->container->run(
-			'ImportDumpGetTargetState',
+			'RequestImportGetTargetState',
 			[ $target, $requesterGroups, &$extensions, &$settings, &$rights ],
 			[ 'abortable' => false ]
 		);
 	}
 
 	/** @inheritDoc */
-	public function onImportDumpJobAfterImport(
-		string $filePath,
-		RequestManager $requestManager
-	): void {
-		$this->container->run(
-			'ImportDumpJobAfterImport',
-			[ $filePath, $requestManager ],
-			[ 'abortable' => false ]
-		);
-	}
-
-	/** @inheritDoc */
-	public function onImportDumpJobGetFile(
-		string &$filePath,
-		RequestManager $requestManager
-	): void {
-		$this->container->run(
-			'ImportDumpJobGetFile',
-			[ &$filePath, $requestManager ],
-			[ 'abortable' => false ]
-		);
-	}
-
-	/** @inheritDoc */
-	public function onImportDumpRequestStatusUpdate(
-		RequestManager $requestManager,
-		RequestStatus $newStatus,
-		RequestStatus $oldStatus
-	): void {
-		$this->container->run(
-			'ImportDumpRequestStatusUpdate',
-			[ $requestManager, $newStatus, $oldStatus ],
-			[ 'abortable' => false ]
-		);
-	}
-
-	/** @inheritDoc */
-	public function onImportImagesJobGetFiles(
+	public function onRequestImportImagesGetFiles(
 		string $directory,
 		RequestManager $requestManager,
 		int $offset,
 		int $limit
 	): void {
 		$this->container->run(
-			'ImportImagesJobGetFiles',
+			'RequestImportImagesGetFiles',
 			[ $directory, $requestManager, $offset, $limit ],
+			[ 'abortable' => false ]
+		);
+	}
+
+	/** @inheritDoc */
+	public function onRequestImportStatusUpdate(
+		RequestManager $requestManager,
+		RequestStatus $newStatus,
+		RequestStatus $oldStatus
+	): void {
+		$this->container->run(
+			'RequestImportStatusUpdate',
+			[ $requestManager, $newStatus, $oldStatus ],
+			[ 'abortable' => false ]
+		);
+	}
+
+	/** @inheritDoc */
+	public function onRequestImportXmlGetFile(
+		string &$filePath,
+		RequestManager $requestManager
+	): void {
+		$this->container->run(
+			'RequestImportXmlGetFile',
+			[ &$filePath, $requestManager ],
 			[ 'abortable' => false ]
 		);
 	}

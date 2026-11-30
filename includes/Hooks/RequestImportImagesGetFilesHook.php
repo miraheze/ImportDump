@@ -6,7 +6,7 @@ namespace Miraheze\ImportDump\Hooks;
 
 use Miraheze\ImportDump\Request\RequestManager;
 
-interface ImportImagesJobGetFilesHook {
+interface RequestImportImagesGetFilesHook {
 
 	/**
 	 * Called before the images of a request are imported, so that a handler can fetch the stored files.
@@ -17,7 +17,7 @@ interface ImportImagesJobGetFilesHook {
 	 * @param int $limit How many files to fetch from there. 0 means all of the files of the request.
 	 * @return void This hook must not abort, it must return no value.
 	 */
-	public function onImportImagesJobGetFiles(
+	public function onRequestImportImagesGetFiles(
 		string $directory,
 		RequestManager $requestManager,
 		int $offset,

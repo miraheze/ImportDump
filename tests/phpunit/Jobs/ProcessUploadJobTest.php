@@ -285,7 +285,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 	public function testHeldImagesAreAddedWhenTheTargetAcceptsThemNow(): void {
 		$target = WikiMap::getCurrentWikiId();
 		$this->overrideConfigValue( MainConfigNames::LocalDatabases, [ $target ] );
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				string $target,
@@ -344,7 +344,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 		$this->overrideConfigValue( MainConfigNames::LocalDatabases, [ $target ] );
 
 		$received = null;
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				string $target,
 				// @phan-suppress-next-line PhanUnusedClosureParameter

@@ -347,7 +347,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testSetStatusRunsHook(): void {
 		$calls = [];
-		$this->setTemporaryHook( 'ImportDumpRequestStatusUpdate',
+		$this->setTemporaryHook( 'RequestImportStatusUpdate',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				RequestManager $manager,
@@ -373,7 +373,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testSetStatusUnchangedSkipsHook(): void {
 		$calls = 0;
-		$this->setTemporaryHook( 'ImportDumpRequestStatusUpdate',
+		$this->setTemporaryHook( 'RequestImportStatusUpdate',
 			static function () use ( &$calls ): void {
 				$calls++;
 			}
@@ -677,9 +677,6 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertStringContainsString( 'refreshLinks.php --wiki=requestimporttest', $commands[0] );
 		$this->assertStringContainsString( 'initEditCount.php', $commands[1] );
 		$this->assertStringContainsString( 'updateArticleCount.php --wiki=requestimporttest --update', $commands[2] );
-
-		$manager->setStage( RequestStage::AfterImport );
-		$this->assertSame( [], $manager->getRemainingCommands() );
 	}
 
 	/**
@@ -1137,7 +1134,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	public function testRequirementProblemsAreUnknownWithoutHook(): void {
 		$this->setRemoteGroups( null );
 		// Other extensions can handle this hook.
-		$this->clearHook( 'ImportDumpGetTargetState' );
+		$this->clearHook( 'RequestImportGetTargetState' );
 
 		$manager = $this->getRequestManager( id: 1 );
 		$manager->setRequirements( [ 'WikibaseRepository' => true ] );
@@ -1181,7 +1178,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		] );
 
 		$received = null;
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				string $target,
@@ -1431,7 +1428,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 			'WikibaseRepository' => [ 'models' => [], 'patterns' => [], 'settings' => [ 'allowEntityImport' ] ],
 		] );
 
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				string $target,

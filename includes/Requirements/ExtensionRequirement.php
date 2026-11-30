@@ -15,7 +15,7 @@ final readonly class ExtensionRequirement {
 
 	/**
 	 * @param string $name The name of the extension, as ExtensionRegistry knows it. The
-	 *  ImportDumpGetTargetState hook lists the enabled extensions by these names.
+	 *  RequestImportGetTargetState hook lists the enabled extensions by these names.
 	 * @param string[] $models Content models that need the extension. A model matches if it
 	 *  starts with one of these.
 	 * @param string[] $patterns Regular expressions for the text of a page that needs the extension.

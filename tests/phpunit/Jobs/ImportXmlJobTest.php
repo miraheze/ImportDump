@@ -120,7 +120,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testRunReportsFailureWhenFileFetchThrows(): void {
-		$this->setTemporaryHook( 'ImportDumpJobGetFile',
+		$this->setTemporaryHook( 'RequestImportXmlGetFile',
 			static function (): never {
 				throw new RuntimeException( 'Download failed' );
 			}
@@ -155,19 +155,12 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		// The maintenance scripts print their progress.
 		$this->expectOutputRegex( '/Done/' );
 
-		$afterImportCalled = false;
-		$this->setTemporaryHook( 'ImportDumpJobGetFile', $this->writeEmptyDump( ... ) );
-		$this->setTemporaryHook( 'ImportDumpJobAfterImport',
-			static function () use ( &$afterImportCalled ): void {
-				$afterImportCalled = true;
-			}
-		);
+		$this->setTemporaryHook( 'RequestImportXmlGetFile', $this->writeEmptyDump( ... ) );
 
 		$id = $this->addRequest();
 		$path = wfTempDir() . '/' . $this->getRequestManager( $id )->getFileName();
 
 		$this->assertTrue( $this->newJob( $id )->run() );
-		$this->assertTrue( $afterImportCalled );
 
 		$notifications = $this->popNotifications();
 		$this->assertSame(
@@ -177,7 +170,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( '', $notifications[1]['joberror'] );
 		$this->assertSame( $id, $notifications[1]['requestid'] );
-		$this->assertSame( RequestStage::AfterImport, $this->getRequestManager( $id )->getStage() );
+		$this->assertSame( RequestStage::Counts, $this->getRequestManager( $id )->getStage() );
 		$this->assertFileDoesNotExist( $path );
 		$this->assertFalse( $this->getHeartbeat()->isAlive( $id ) );
 	}
@@ -190,7 +183,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$this->overrideConfigValue( ConfigNames::TempDirectory, $directory );
 
 		$given = null;
-		$this->setTemporaryHook( 'ImportDumpJobGetFile',
+		$this->setTemporaryHook( 'RequestImportXmlGetFile',
 			function ( string $filePath ) use ( &$given ): void {
 				$given = $filePath;
 				$this->writeEmptyDump( $filePath );
@@ -206,7 +199,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 	public function testStagesAreCommittedWithTheTicketTakenBeforeAnyWrites(): void {
 		$this->overrideConfigValue( MainConfigNames::DisableSearchUpdate, true );
 		$this->expectOutputRegex( '/Done/' );
-		$this->setTemporaryHook( 'ImportDumpJobGetFile', $this->writeEmptyDump( ... ) );
+		$this->setTemporaryHook( 'RequestImportXmlGetFile', $this->writeEmptyDump( ... ) );
 
 		$id = $this->addRequest();
 		$services = $this->getServiceContainer();
@@ -252,57 +245,6 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [ 'ticket' ], array_values( array_unique( $committed ) ) );
 	}
 
-	public function testRunBeatsBeforeAfterImportHook(): void {
-		$this->overrideConfigValue( MainConfigNames::DisableSearchUpdate, true );
-		// The maintenance scripts print their progress.
-		$this->expectOutputRegex( '/Done/' );
-
-		$id = $this->addRequest();
-		$alive = null;
-
-		$this->setTemporaryHook( 'ImportDumpJobGetFile', $this->writeEmptyDump( ... ) );
-		$this->setTemporaryHook( 'ImportDumpJobAfterImport',
-			function () use ( $id, &$alive ): void {
-				$alive = $this->getHeartbeat()->isAlive( $id );
-			}
-		);
-
-		$this->newJob( $id )->run();
-
-		$this->assertTrue( $alive );
-		$this->assertFalse( $this->getHeartbeat()->isAlive( $id ) );
-	}
-
-	public function testRunReportsFailureWhenAfterImportHookThrows(): void {
-		$this->overrideConfigValue( MainConfigNames::DisableSearchUpdate, true );
-		// The maintenance scripts print their progress.
-		$this->expectOutputRegex( '/Done/' );
-
-		$this->setTemporaryHook( 'ImportDumpJobGetFile', $this->writeEmptyDump( ... ) );
-		$this->setTemporaryHook( 'ImportDumpJobAfterImport',
-			static function (): never {
-				throw new RuntimeException( 'After import failed' );
-			}
-		);
-
-		$id = $this->addRequest();
-		$path = wfTempDir() . '/' . $this->getRequestManager( $id )->getFileName();
-
-		$this->assertTrue( $this->newJob( $id )->run() );
-
-		$notifications = $this->popNotifications();
-		$this->assertSame(
-			[ RequestStatus::InProgress, RequestStatus::Partial ],
-			$this->getStatuses( $notifications )
-		);
-
-		$this->assertStringContainsString( 'RuntimeException', $notifications[1]['joberror'] );
-		$this->assertStringContainsString( 'After import failed', $notifications[1]['joberror'] );
-		$this->assertSame( RequestStage::AfterImport, $this->getRequestManager( $id )->getStage() );
-		$this->assertFileDoesNotExist( $path );
-		$this->assertFalse( $this->getHeartbeat()->isAlive( $id ) );
-	}
-
 	public function testRunFailureBeforeImportLeavesDownloadStage(): void {
 		$id = $this->addRequest();
 
@@ -311,22 +253,15 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( RequestStage::Download, $this->getRequestManager( $id )->getStage() );
 	}
 
-	public function testRunResumesAfterImportWithoutFetchingFile(): void {
+	public function testRunResumesAtTheCountsStageWithoutFetchingFile(): void {
 		$this->overrideConfigValue( MainConfigNames::DisableSearchUpdate, true );
 		// Only the stages from the counts stage onwards run, so recent changes is not rebuilt.
 		$this->expectOutputRegex( '/\A(?!.*Rebuilding).*Counting articles/s' );
 
 		$fileRequested = false;
-		$afterImportCalled = false;
-		$this->setTemporaryHook( 'ImportDumpJobGetFile',
+		$this->setTemporaryHook( 'RequestImportXmlGetFile',
 			static function () use ( &$fileRequested ): void {
 				$fileRequested = true;
-			}
-		);
-
-		$this->setTemporaryHook( 'ImportDumpJobAfterImport',
-			static function () use ( &$afterImportCalled ): void {
-				$afterImportCalled = true;
 			}
 		);
 
@@ -336,44 +271,8 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$this->assertTrue( $this->newJob( $id )->run() );
 
 		$this->assertFalse( $fileRequested );
-		$this->assertTrue( $afterImportCalled );
 		$this->assertSame(
 			[ RequestStatus::InProgress, RequestStatus::Complete ],
-			$this->getStatuses( $this->popNotifications() )
-		);
-	}
-
-	public function testRunResumeFromLastStageOnlyRunsHook(): void {
-		$this->expectOutputString( '' );
-
-		$afterImportCalled = false;
-		$this->setTemporaryHook( 'ImportDumpJobAfterImport',
-			static function () use ( &$afterImportCalled ): void {
-				$afterImportCalled = true;
-			}
-		);
-
-		$id = $this->addRequest();
-		$this->getRequestManager( $id )->setStage( RequestStage::AfterImport );
-
-		$this->assertTrue( $this->newJob( $id )->run() );
-		$this->assertTrue( $afterImportCalled );
-		$this->assertSame( RequestStage::AfterImport, $this->getRequestManager( $id )->getStage() );
-	}
-
-	public function testRunResumeFailureStaysPartial(): void {
-		$this->setTemporaryHook( 'ImportDumpJobAfterImport',
-			static function (): never {
-				throw new RuntimeException( 'Still failing' );
-			}
-		);
-
-		$id = $this->addRequest();
-		$this->getRequestManager( $id )->setStage( RequestStage::AfterImport );
-
-		$this->assertTrue( $this->newJob( $id )->run() );
-		$this->assertSame(
-			[ RequestStatus::InProgress, RequestStatus::Partial ],
 			$this->getStatuses( $this->popNotifications() )
 		);
 	}
@@ -409,7 +308,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( [], $getLinkedPages() );
 
-		$this->setTemporaryHook( 'ImportDumpJobGetFile', $this->writeEmptyDump( ... ) );
+		$this->setTemporaryHook( 'RequestImportXmlGetFile', $this->writeEmptyDump( ... ) );
 
 		$id = $this->addRequest();
 		$job = $this->newJob( $id );
@@ -449,7 +348,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$id = $this->addRequest();
 		$path = wfTempDir() . '/' . $this->getRequestManager( $id )->getFileName();
 
-		$this->setTemporaryHook( 'ImportDumpJobGetFile', static function ( string $filePath ): void {
+		$this->setTemporaryHook( 'RequestImportXmlGetFile', static function ( string $filePath ): void {
 			file_put_contents( $filePath, 'not xml' );
 		} );
 

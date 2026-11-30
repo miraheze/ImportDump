@@ -7,7 +7,7 @@ namespace Miraheze\ImportDump\Hooks;
 use Miraheze\ImportDump\Request\RequestManager;
 use Miraheze\ImportDump\Request\RequestStatus;
 
-interface ImportDumpRequestStatusUpdateHook {
+interface RequestImportStatusUpdateHook {
 
 	/**
 	 * Called after the status of an import request has been changed.
@@ -18,7 +18,7 @@ interface ImportDumpRequestStatusUpdateHook {
 	 * @param RequestStatus $oldStatus The previous status.
 	 * @return void This hook must not abort, it must return no value.
 	 */
-	public function onImportDumpRequestStatusUpdate(
+	public function onRequestImportStatusUpdate(
 		RequestManager $requestManager,
 		RequestStatus $newStatus,
 		RequestStatus $oldStatus

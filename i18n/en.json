@@ -207,7 +207,6 @@
 	"requestimport-section-editing": "Edit request",
 	"requestimport-section-handling": "Handle request",
 	"requestimport-section-output": "Script output",
-	"requestimport-stage-afterimport": "Running post-import hooks",
 	"requestimport-stage-counts": "Updating edit and article counts",
 	"requestimport-stage-download": "Downloading the file",
 	"requestimport-stage-images": "Importing images",
