@@ -121,12 +121,12 @@ class RequestManager {
 	];
 
 	public const array CONSTRUCTOR_OPTIONS = [
-		ConfigNames::DumpCommand,
 		ConfigNames::FileExpiryDays,
 		ConfigNames::ImagesCommand,
 		ConfigNames::InterwikiMap,
 		ConfigNames::MaintenanceCommand,
 		ConfigNames::RequiredRights,
+		ConfigNames::XmlCommand,
 		MainConfigNames::LocalDatabases,
 	];
 
@@ -435,7 +435,7 @@ class RequestManager {
 
 	public function getCommand(): string {
 		$command = $this->options->get(
-			$this->getType() === RequestType::Images ? ConfigNames::ImagesCommand : ConfigNames::DumpCommand
+			$this->getType() === RequestType::Images ? ConfigNames::ImagesCommand : ConfigNames::XmlCommand
 		);
 
 		if ( !$this->getInterwikiPrefix() ) {
