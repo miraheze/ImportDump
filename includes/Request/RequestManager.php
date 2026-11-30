@@ -1029,23 +1029,11 @@ class RequestManager {
 			return 0;
 		}
 
-		$backend = $this->storage->getBackend();
 		if ( $this->getType() === RequestType::Images ) {
-			$stored = $this->row->request_file_size ?? null;
-			if ( $stored !== null ) {
-				return (int)$stored;
-			}
-
-			// Requests from before the size was kept.
-			$size = 0;
-			foreach ( $this->getImageFiles() as $path ) {
-				$size += (int)$backend->getFileSize( [ 'src' => $path ] );
-			}
-
-			return $size;
+			return (int)( $this->row->request_file_size ?? 0 );
 		}
 
-		return (int)$backend->getFileSize( [ 'src' => $this->getFilePath() ] );
+		return (int)$this->storage->getBackend()->getFileSize( [ 'src' => $this->getFilePath() ] );
 	}
 
 	/** @return ?int How many image files were stored, or null if it was not recorded. */

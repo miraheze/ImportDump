@@ -67,7 +67,7 @@ class RequestStorageTest extends MediaWikiIntegrationTestCase {
 		] );
 
 		$group = $this->createMock( FileBackendGroup::class );
-		$group->method( 'get' )->with( 'named' )->willReturn( $named );
+		$group->method( 'get' )->willReturnMap( [ [ 'named', $named ] ] );
 
 		$this->assertSame( $named, $this->newStorage( $group, '', 'named' )->getBackend() );
 	}

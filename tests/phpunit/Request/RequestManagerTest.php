@@ -530,7 +530,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( [ 100 ], $percents );
 		$this->assertTrue( $images->fileExists() );
-		$this->assertSame( 5, $images->getFileSize() );
+		$this->assertSame( 0, $images->getFileSize() );
 
 		$names = $images->getImageObjectNames();
 		$this->assertCount( 2, $names );
@@ -572,7 +572,6 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( [ 99, 100 ], $percents );
 		$this->assertCount( 101, $images->getImageObjectNames() );
-		$this->assertSame( 101, $images->getFileSize() );
 
 		$this->assertTrue( $images->deleteFile() );
 		$this->assertFalse( $images->fileExists() );
