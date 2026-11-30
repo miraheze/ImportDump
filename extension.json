@@ -228,8 +228,8 @@
 		}
 	},
 	"ResourceModules": {
-		"ext.importdump.chunkedupload": {
-			"scripts": "ext.importdump.chunkedupload.js",
+		"ext.requestimport.chunkedupload": {
+			"scripts": "ext.requestimport.chunkedupload.js",
 			"dependencies": [
 				"mediawiki.api",
 				"oojs-ui-core"
@@ -240,8 +240,8 @@
 				"requestimport-chunkedupload-progress"
 			]
 		},
-		"ext.importdump.importprogress": {
-			"scripts": "ext.importdump.importprogress.js",
+		"ext.requestimport.importprogress": {
+			"scripts": "ext.requestimport.importprogress.js",
 			"dependencies": [
 				"mediawiki.api",
 				"mediawiki.language",
@@ -264,8 +264,8 @@
 				"requestimport-verification-reload"
 			]
 		},
-		"ext.importdump.output": {
-			"scripts": "ext.importdump.output.js",
+		"ext.requestimport.output": {
+			"scripts": "ext.requestimport.output.js",
 			"dependencies": [
 				"mediawiki.api"
 			],
@@ -273,18 +273,18 @@
 				"requestimport-output-empty"
 			]
 		},
-		"ext.importdump.oouiform": {
-			"scripts": "ext.importdump.oouiform.ooui.js",
+		"ext.requestimport.oouiform": {
+			"scripts": "ext.requestimport.oouiform.ooui.js",
 			"dependencies": [
 				"mediawiki.storage",
 				"oojs-ui-widgets"
 			]
 		},
-		"ext.importdump.oouiform.styles": {
-			"styles": "ext.importdump.oouiform.ooui.less"
+		"ext.requestimport.oouiform.styles": {
+			"styles": "ext.requestimport.oouiform.ooui.less"
 		},
-		"ext.importdump.progress": {
-			"scripts": "ext.importdump.progress.js",
+		"ext.requestimport.progress": {
+			"scripts": "ext.requestimport.progress.js",
 			"dependencies": [
 				"mediawiki.api",
 				"mediawiki.language",

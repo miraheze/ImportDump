@@ -41,7 +41,7 @@ class OOUIHTMLFormTabs extends OOUIHTMLForm {
 	protected function wrapFieldSetSection( $legend, $section, $attributes, $isRoot ) {
 		$layout = parent::wrapFieldSetSection( $legend, $section, $attributes, $isRoot );
 
-		$layout->addClasses( [ 'ext-importdump-fieldset-wrapper' ] );
+		$layout->addClasses( [ 'ext-requestimport-fieldset-wrapper' ] );
 		$layout->removeClasses( [ 'oo-ui-panelLayout-framed' ] );
 
 		return $layout;
@@ -76,7 +76,7 @@ class OOUIHTMLFormTabs extends OOUIHTMLForm {
 				'classes' => [ 'mw-htmlform-autoinfuse-lazy' ],
 				'label' => $label,
 				'content' => new FieldsetLayout( [
-					'classes' => [ 'ext-importdump-section-fieldset' ],
+					'classes' => [ 'ext-requestimport-section-fieldset' ],
 					'id' => "mw-section-$key",
 					'label' => $label,
 					'items' => [
@@ -94,7 +94,7 @@ class OOUIHTMLFormTabs extends OOUIHTMLForm {
 			'infusable' => true,
 			'expanded' => false,
 			'autoFocus' => false,
-			'classes' => [ 'ext-importdump-tabs' ],
+			'classes' => [ 'ext-requestimport-tabs' ],
 		] );
 
 		$indexLayout->addTabPanels( $tabPanels );
@@ -104,7 +104,7 @@ class OOUIHTMLFormTabs extends OOUIHTMLForm {
 		$form = new PanelLayout( [
 			'framed' => true,
 			'expanded' => false,
-			'classes' => [ 'ext-importdump-tabs-wrapper' ],
+			'classes' => [ 'ext-requestimport-tabs-wrapper' ],
 			'content' => $indexLayout,
 		] );
 

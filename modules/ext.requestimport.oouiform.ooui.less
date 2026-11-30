@@ -1,10 +1,10 @@
-.ext-importdump-verification,
-.ext-importdump-import {
+.ext-requestimport-verification,
+.ext-requestimport-import {
 	margin-bottom: 1em;
 }
 
-.ext-importdump-tabs {
-	.ext-importdump-fieldset-wrapper {
+.ext-requestimport-tabs {
+	.ext-requestimport-fieldset-wrapper {
 		padding-right: 0;
 		padding-left: 0;
 
@@ -18,8 +18,8 @@
 	}
 }
 
-.ext-importdump-tabs-wrapper.oo-ui-panelLayout-framed,
-.ext-importdump-tabs > .oo-ui-menuLayout-content > .oo-ui-indexLayout-stackLayout > .oo-ui-tabPanelLayout {
+.ext-requestimport-tabs-wrapper.oo-ui-panelLayout-framed,
+.ext-requestimport-tabs > .oo-ui-menuLayout-content > .oo-ui-indexLayout-stackLayout > .oo-ui-tabPanelLayout {
 	/* Decrease contrast of `border` slightly as padding/border combination is sufficient
 	 * accessibility wise and focus of content is more important here. */
 	border-color: #c8ccd1;
@@ -28,18 +28,18 @@
 /* JavaScript disabled */
 .client-nojs {
 	// Disable .oo-ui-panelLayout-framed on outer wrapper
-	.ext-importdump-tabs-wrapper {
+	.ext-requestimport-tabs-wrapper {
 		border-width: 0;
 		border-radius: 0;
 	}
 
-	.ext-importdump-tabs {
+	.ext-requestimport-tabs {
 		// Hide the tab menu when JS is disabled as we can't use this feature
 		> .oo-ui-menuLayout-menu {
 			display: none;
 		}
 
-		.ext-importdump-section-fieldset {
+		.ext-requestimport-section-fieldset {
 			// <legend> is hard to style, so apply border to top of group
 			> .oo-ui-fieldsetLayout-group {
 				padding-top: 1.5em;
@@ -60,7 +60,7 @@
 }
 
 /* JavaScript enabled */
-.client-js .ext-importdump-tabs {
+.client-js .ext-requestimport-tabs {
 	.oo-ui-tabPanelLayout {
 		// Panels don't need borders as the IndexLayout is inside a framed wrapper.
 		border: 0;
@@ -72,7 +72,7 @@
 	}
 
 	// Hide all but the first panel before infusion
-	&:not( .ext-importdump-tabs-infused ) {
+	&:not( .ext-requestimport-tabs-infused ) {
 		.oo-ui-tabPanelLayout:not( :first-child ) {
 			display: none;
 		}
@@ -98,22 +98,22 @@
 	}
 }
 
-.ext-importdump-notices {
+.ext-requestimport-notices {
 	margin-bottom: 1em;
 }
 
-.oo-ui-fieldLayout .ext-importdump-notice.oo-ui-messageWidget.oo-ui-flaggedElement-notice,
-.ext-importdump-notices .ext-importdump-notice.oo-ui-messageWidget.oo-ui-flaggedElement-notice {
+.oo-ui-fieldLayout .ext-requestimport-notice.oo-ui-messageWidget.oo-ui-flaggedElement-notice,
+.ext-requestimport-notices .ext-requestimport-notice.oo-ui-messageWidget.oo-ui-flaggedElement-notice {
 	background-color: #bce5fd;
 }
 
-.ext-importdump-output {
+.ext-requestimport-output {
 	overflow: auto;
 	max-height: 30em;
 	white-space: pre;
 }
 
-.ext-importdump-output-part,
-.ext-importdump-output-live {
+.ext-requestimport-output-part,
+.ext-requestimport-output-live {
 	display: block;
 }

@@ -1,5 +1,5 @@
 ( function () {
-	const $container = $( '.ext-importdump-verification' );
+	const $container = $( '.ext-requestimport-verification' );
 	if ( !$container.length ) {
 		return;
 	}
@@ -8,8 +8,8 @@
 	const maxFailures = 5;
 
 	const requestId = $container.data( 'request-id' );
-	const $label = $container.find( '.ext-importdump-verification-label' );
-	const bar = OO.ui.infuse( $( '#ext-importdump-verification-bar' ) );
+	const $label = $container.find( '.ext-requestimport-verification-label' );
+	const bar = OO.ui.infuse( $( '#ext-requestimport-verification-bar' ) );
 	const api = new mw.Api();
 
 	function showProgress( stage, percent ) {

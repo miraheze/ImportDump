@@ -1,5 +1,5 @@
 ( function () {
-	const $output = $( '.ext-importdump-output' );
+	const $output = $( '.ext-requestimport-output' );
 	if ( !$output.length ) {
 		return;
 	}
@@ -12,7 +12,7 @@
 
 	// The stored parts, by number, with an empty block of the right height until they are loaded.
 	const parts = {};
-	const $live = $( '<span>' ).addClass( 'ext-importdump-output-live' );
+	const $live = $( '<span>' ).addClass( 'ext-requestimport-output-live' );
 	$output.append( $live );
 
 	let started = false;
@@ -52,7 +52,7 @@
 
 		// The height is in lines of the text, so it is right whatever the font is.
 		const $block = $( '<span>' )
-			.addClass( 'ext-importdump-output-part' )
+			.addClass( 'ext-requestimport-output-part' )
 			.data( 'part', info.part )
 			.css( 'height', info.lines + 'lh' );
 

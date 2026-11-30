@@ -809,7 +809,7 @@ class SpecialRequestImport extends FormSpecialPage {
 
 	private function addChunkedUploadModule(): void {
 		$out = $this->getOutput();
-		$out->addModules( [ 'ext.importdump.chunkedupload' ] );
+		$out->addModules( [ 'ext.requestimport.chunkedupload' ] );
 		$maxSize = RequestImportUploadFromChunks::getMaxUploadSize();
 		$maxPhpSize = UploadBase::getMaxPhpUploadSize();
 
