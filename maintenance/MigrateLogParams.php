@@ -41,7 +41,7 @@ class MigrateLogParams extends LoggedUpdateMaintenance {
 
 	/** @inheritDoc */
 	protected function getUpdateKey(): string {
-		return 'ImportDump-MigrateLogParams';
+		return 'RequestImport-MigrateLogParams';
 	}
 
 	/** @inheritDoc */
