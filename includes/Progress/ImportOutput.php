@@ -51,6 +51,6 @@ class ImportOutput {
 	}
 
 	private function getKey( int $requestID ): string {
-		return $this->stash->makeGlobalKey( 'ImportDump', 'output', $requestID );
+		return $this->stash->makeGlobalKey( 'RequestImport', 'output', $requestID );
 	}
 }

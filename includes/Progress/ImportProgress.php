@@ -41,6 +41,6 @@ class ImportProgress {
 	}
 
 	private function getKey( int $requestID ): string {
-		return $this->stash->makeGlobalKey( 'ImportDump', 'import', $requestID );
+		return $this->stash->makeGlobalKey( 'RequestImport', 'import', $requestID );
 	}
 }

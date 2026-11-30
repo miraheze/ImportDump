@@ -31,7 +31,7 @@ use function substr;
 
 /**
  * @group API
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @coversDefaultClass \Miraheze\ImportDump\Api\ApiRequestImportUpload

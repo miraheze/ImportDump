@@ -23,7 +23,7 @@ use function substr;
 use const PHP_INT_MAX;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group medium
  * @covers \Miraheze\ImportDump\Upload\ArchiveReader
  * @covers \Miraheze\ImportDump\Upload\ArchiveEntry

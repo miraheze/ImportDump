@@ -44,6 +44,6 @@ class VerificationProgress {
 	}
 
 	private function getKey( int $requestID ): string {
-		return $this->stash->makeGlobalKey( 'ImportDump', 'verification', $requestID );
+		return $this->stash->makeGlobalKey( 'RequestImport', 'verification', $requestID );
 	}
 }

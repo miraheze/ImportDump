@@ -13,7 +13,7 @@ use Miraheze\ImportDump\Maintenance\MigrateLogTypes;
 use const NS_SPECIAL;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Maintenance\MigrateLogTypes

@@ -16,7 +16,7 @@ use function str_repeat;
 use const LIBXML_NONET;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group medium
  * @covers \Miraheze\ImportDump\Upload\ProgressStream
  */

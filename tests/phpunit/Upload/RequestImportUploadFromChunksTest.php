@@ -21,7 +21,7 @@ use function unlink;
 use const PHP_INT_MAX;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @coversDefaultClass \Miraheze\ImportDump\Upload\RequestImportUploadFromChunks

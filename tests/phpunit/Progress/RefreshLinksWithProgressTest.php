@@ -9,7 +9,7 @@ use Miraheze\ImportDump\Progress\RefreshLinksWithProgress;
 use Wikimedia\TestingAccessWrapper;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @covers \Miraheze\ImportDump\Progress\RefreshLinksWithProgress
  */
 class RefreshLinksWithProgressTest extends MediaWikiIntegrationTestCase {

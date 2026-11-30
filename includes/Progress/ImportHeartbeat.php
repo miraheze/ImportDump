@@ -27,6 +27,6 @@ class ImportHeartbeat {
 	}
 
 	private function getKey( int $requestID ): string {
-		return $this->stash->makeGlobalKey( 'ImportDump', 'heartbeat', $requestID );
+		return $this->stash->makeGlobalKey( 'RequestImport', 'heartbeat', $requestID );
 	}
 }

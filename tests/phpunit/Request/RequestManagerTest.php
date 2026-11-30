@@ -53,7 +53,7 @@ use function wfMessage;
 use function wfTimestamp;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @coversDefaultClass \Miraheze\ImportDump\Request\RequestManager

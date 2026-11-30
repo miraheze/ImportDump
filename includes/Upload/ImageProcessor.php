@@ -177,7 +177,7 @@ class ImageProcessor {
 			}
 
 			$extension = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
-			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'importdump-image', $extension );
+			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'requestimport-image', $extension );
 			if ( !$tempFile ) {
 				return Status::newFatal( 'requestimport-archive-unreadable' );
 			}
@@ -281,7 +281,7 @@ class ImageProcessor {
 			}
 
 			$extension = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
-			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'importdump-held', $extension );
+			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'requestimport-held', $extension );
 			if ( !$tempFile ) {
 				return Status::newFatal( 'requestimport-archive-unreadable' );
 			}

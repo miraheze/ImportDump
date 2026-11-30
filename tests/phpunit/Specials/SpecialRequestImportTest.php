@@ -48,7 +48,7 @@ use function unlink;
 use const UPLOAD_ERR_OK;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @coversDefaultClass \Miraheze\ImportDump\Specials\SpecialRequestImport

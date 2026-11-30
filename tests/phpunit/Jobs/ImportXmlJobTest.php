@@ -27,7 +27,7 @@ use function file_put_contents;
 use function wfTempDir;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Jobs\ImportXmlJob
@@ -179,7 +179,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$this->overrideConfigValue( MainConfigNames::DisableSearchUpdate, true );
 		$this->expectOutputRegex( '/Done/' );
 
-		$directory = $this->getNewTempDirectory() . '/importdump';
+		$directory = $this->getNewTempDirectory() . '/requestimport';
 		$this->overrideConfigValue( ConfigNames::TempDirectory, $directory );
 
 		$given = null;

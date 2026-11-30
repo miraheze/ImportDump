@@ -35,7 +35,7 @@ use function substr;
 use function substr_count;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group medium
  * @covers \Miraheze\ImportDump\Upload\DumpProcessor
  * @covers \Miraheze\ImportDump\Upload\DumpResult

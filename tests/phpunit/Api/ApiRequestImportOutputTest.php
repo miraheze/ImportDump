@@ -16,7 +16,7 @@ use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
  * @group API
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Api\ApiRequestImportOutput
