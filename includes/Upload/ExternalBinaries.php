@@ -513,7 +513,7 @@ class ExternalBinaries {
 
 			return Status::newGood( $boxed->execute() );
 		} catch ( Exception $e ) {
-			LoggerFactory::getInstance( 'ImportDump' )->error(
+			LoggerFactory::getInstance( 'RequestImport' )->error(
 				'Could not run a program to read an archive: {message}',
 				[ 'message' => $e->getMessage(), 'exception' => $e ]
 			);
