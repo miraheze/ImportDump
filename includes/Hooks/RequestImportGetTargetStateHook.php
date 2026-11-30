@@ -4,7 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\ImportDump\Hooks;
 
-interface ImportDumpGetTargetStateHook {
+interface RequestImportGetTargetStateHook {
 
 	/**
 	 * Reports what the target wiki has enabled, so that handlers are warned when a dump needs
@@ -29,7 +29,7 @@ interface ImportDumpGetTargetStateHook {
 	 *  the ones from implicit groups. Leave it empty if they are not known.
 	 * @return void This hook must not abort, it must return no value.
 	 */
-	public function onImportDumpGetTargetState(
+	public function onRequestImportGetTargetState(
 		string $target,
 		array $requesterGroups,
 		?array &$extensions,

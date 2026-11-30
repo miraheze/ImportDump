@@ -117,7 +117,7 @@ class ImportXmlJob extends Job {
 			$importStreamSource = null;
 			if ( !$this->startStage->hasImported() ) {
 				$this->enterStage( RequestStage::Download );
-				$this->hookRunner->onImportDumpJobGetFile( $filePath, $this->requestManager );
+				$this->hookRunner->onRequestImportXmlGetFile( $filePath, $this->requestManager );
 
 				// @phan-suppress-next-line SecurityCheck-PathTraversal False positive
 				$importStreamSource = $this->getImportSource( $filePath );
@@ -136,7 +136,6 @@ class ImportXmlJob extends Job {
 
 			$this->updateSiteStats();
 			$this->runMaintenanceScripts();
-			$this->runAfterImport( $filePath );
 		} catch ( Throwable $t ) {
 			// We want to handle any potential errors gracefully.
 			MWExceptionHandler::rollbackPrimaryChangesAndLog( $t );
@@ -339,11 +338,6 @@ class ImportXmlJob extends Job {
 		$updateArticleCount = $maintenance->createChild( UpdateArticleCount::class );
 		$updateArticleCount->setOption( 'update', true );
 		$updateArticleCount->execute();
-	}
-
-	private function runAfterImport( string $filePath ): void {
-		$this->enterStage( RequestStage::AfterImport );
-		$this->hookRunner->onImportDumpJobAfterImport( $filePath, $this->requestManager );
 	}
 
 	private function enterStage( RequestStage $stage ): bool {

@@ -47,7 +47,7 @@ class TargetStateProvider {
 		$settings = [];
 		$rights = [];
 
-		$this->hookRunner->onImportDumpGetTargetState(
+		$this->hookRunner->onRequestImportGetTargetState(
 			$target,
 			$this->getGroups( $target, $userName ) ?? [],
 			$extensions,

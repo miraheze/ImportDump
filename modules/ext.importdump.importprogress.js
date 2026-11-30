@@ -20,7 +20,6 @@
 		}
 
 		// Messages that can be used here:
-		// * requestimport-stage-afterimport
 		// * requestimport-stage-counts
 		// * requestimport-stage-download
 		// * requestimport-stage-import

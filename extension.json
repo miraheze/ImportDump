@@ -254,7 +254,6 @@
 				"requestimport-import-step-percent",
 				"requestimport-import-stopped",
 				"requestimport-import-waiting",
-				"requestimport-stage-afterimport",
 				"requestimport-stage-counts",
 				"requestimport-stage-download",
 				"requestimport-stage-import",
@@ -319,7 +318,7 @@
 		},
 		"RequestImportEnableAutomatedJob": {
 			"value": false,
-			"description": "Whether to enable a job where a reviewer just has to 'approve' an import and job handles everything else. You can use the ImportDumpJobGetFile hook to manipulate how the job gets the XML file."
+			"description": "Whether to enable a job where a reviewer just has to 'approve' an import and job handles everything else. You can use the RequestImportXmlGetFile hook to manipulate how the job gets the XML file."
 		},
 		"RequestImportEnableChunkedUploads": {
 			"value": false,
@@ -335,7 +334,7 @@
 		},
 		"RequestImportExtensionRequirements": {
 			"value": [],
-			"description": "Extensions that a dump can need, by the name that the extension has in its extension.json, such as WikibaseRepository. Each one has models, content models or the start of one that need the extension, patterns, regular expressions that match the text of a page that needs it, and settings, names of settings that must be enabled on the target wiki. Only the latest revision of each page is checked. Verification records which extensions a dump needs, and handlers are warned when the ImportDumpGetTargetState hook says that the target wiki does not have them. Nothing is checked if this is empty."
+			"description": "Extensions that a dump can need, by the name that the extension has in its extension.json, such as WikibaseRepository. Each one has models, content models or the start of one that need the extension, patterns, regular expressions that match the text of a page that needs it, and settings, names of settings that must be enabled on the target wiki. Only the latest revision of each page is checked. Verification records which extensions a dump needs, and handlers are warned when the RequestImportGetTargetState hook says that the target wiki does not have them. Nothing is checked if this is empty."
 		},
 		"RequestImportExternalBinaries": {
 			"value": [],
@@ -386,7 +385,7 @@
 				"images": [ "upload" ],
 				"xml": [ "import" ]
 			},
-			"description": "A mapping of 'request type => rights' for the rights that the requester needs on the target wiki. Requests of a type are shown a warning when the requester is missing any of its rights. Only the rights that the ImportDumpGetTargetState hook reports are checked. Types that are not listed, or have no rights, are not checked."
+			"description": "A mapping of 'request type => rights' for the rights that the requester needs on the target wiki. Requests of a type are shown a warning when the requester is missing any of its rights. Only the rights that the RequestImportGetTargetState hook reports are checked. Types that are not listed, or have no rights, are not checked."
 		},
 		"RequestImportStalledImportHours": {
 			"value": null,

@@ -11,7 +11,7 @@ use function in_array;
 use function is_array;
 use function strval;
 
-/** What the ImportDumpGetTargetState hook reports about the target wiki. */
+/** What the RequestImportGetTargetState hook reports about the target wiki. */
 final readonly class TargetState {
 
 	/** The name that the file extensions of the target wiki have among its settings. */

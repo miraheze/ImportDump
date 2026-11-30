@@ -19,7 +19,6 @@ enum RequestStage: string {
 	case RecentChanges = 'recentchanges';
 	case RefreshLinks = 'refreshlinks';
 	case Counts = 'counts';
-	case AfterImport = 'afterimport';
 	case Images = 'images';
 
 	/**

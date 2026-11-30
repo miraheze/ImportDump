@@ -6,7 +6,7 @@ namespace Miraheze\ImportDump\Hooks;
 
 use Miraheze\ImportDump\Request\RequestManager;
 
-interface ImportDumpJobGetFileHook {
+interface RequestImportXmlGetFileHook {
 
 	/**
 	 * Called before the dump is imported, so that a handler can change where the file is read from.
@@ -16,7 +16,7 @@ interface ImportDumpJobGetFileHook {
 	 * @param RequestManager $requestManager
 	 * @return void This hook must not abort, it must return no value.
 	 */
-	public function onImportDumpJobGetFile(
+	public function onRequestImportXmlGetFile(
 		string &$filePath,
 		RequestManager $requestManager
 	): void;
