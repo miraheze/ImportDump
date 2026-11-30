@@ -34,7 +34,7 @@ class MigrateEchoTypes extends LoggedUpdateMaintenance {
 
 	/** @inheritDoc */
 	protected function getUpdateKey(): string {
-		return 'ImportDump-MigrateEchoTypes';
+		return 'RequestImport-MigrateEchoTypes';
 	}
 
 	/** @inheritDoc */
