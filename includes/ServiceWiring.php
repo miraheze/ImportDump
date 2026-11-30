@@ -18,6 +18,7 @@ use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
 use Miraheze\RequestImport\Requirements\RequirementChecker;
 use Miraheze\RequestImport\Requirements\TargetStateProvider;
+use Miraheze\RequestImport\Storage\RequestStorage;
 use Miraheze\RequestImport\Upload\ArchiveReader;
 use Miraheze\RequestImport\Upload\DumpProcessor;
 use Miraheze\RequestImport\Upload\ExternalBinaries;
@@ -82,7 +83,7 @@ return [
 			$services->getInterwikiLookup(),
 			$services->getJobQueueGroupFactory(),
 			$services->getNotificationService(),
-			$services->getRepoGroup(),
+			$services->get( 'RequestImport.Storage' ),
 			RequestContext::getMain(),
 			new ServiceOptions(
 				RequestManager::CONSTRUCTOR_OPTIONS,
@@ -126,6 +127,15 @@ return [
 			RequirementChecker::CONSTRUCTOR_OPTIONS,
 			$services->get( 'RequestImport.Config' )
 		) );
+	},
+	'RequestImport.Storage' => static function ( MediaWikiServices $services ): RequestStorage {
+		return new RequestStorage(
+			$services->getFileBackendGroup(),
+			new ServiceOptions(
+				RequestStorage::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			)
+		);
 	},
 	'RequestImport.TargetStateProvider' => static function ( MediaWikiServices $services ): TargetStateProvider {
 		return new TargetStateProvider(

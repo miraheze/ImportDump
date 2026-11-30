@@ -13,6 +13,8 @@ class ConfigNames {
 
 	public const string ChunkedUploadThreshold = 'RequestImportChunkedUploadThreshold';
 
+	public const string Directory = 'RequestImportDirectory';
+
 	public const string EnableAutomatedJob = 'RequestImportEnableAutomatedJob';
 
 	public const string EnableChunkedUploads = 'RequestImportEnableChunkedUploads';
@@ -24,6 +26,8 @@ class ConfigNames {
 	public const string ExtensionRequirements = 'RequestImportExtensionRequirements';
 
 	public const string ExternalBinaries = 'RequestImportExternalBinaries';
+
+	public const string FileBackend = 'RequestImportFileBackend';
 
 	public const string FileExpiryDays = 'RequestImportFileExpiryDays';
 

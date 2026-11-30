@@ -12,6 +12,7 @@ use MediaWiki\WikiMap\WikiMap;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
@@ -24,10 +25,12 @@ use Wikimedia\Timestamp\ConvertibleTimestamp;
 class ApiRequestImportOutputTest extends ApiTestCase {
 
 	use IsolatesManageWikiTrait;
+	use UsesTempFileBackendTrait;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->isolateFromManageWiki();
+		$this->useTempFileBackend();
 
 		$this->overrideConfigValues( [
 			MainConfigNames::VirtualDomainsMapping => [

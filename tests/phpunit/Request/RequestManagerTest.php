@@ -5,8 +5,6 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Tests\Request;
 
 use Generator;
-use MediaWiki\FileRepo\LocalRepo;
-use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Logging\LogEntryBase;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Notification\Notification;
@@ -20,7 +18,6 @@ use MediaWiki\User\UserGroupManagerFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\User\UserIdentityValue;
-use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Jobs\ProcessUploadJob;
@@ -34,12 +31,10 @@ use Miraheze\RequestImport\Request\RequestType;
 use Miraheze\RequestImport\Requirements\RequirementProblem;
 use Miraheze\RequestImport\Requirements\RequirementProblemKind;
 use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Miraheze\RequestImport\Upload\SkippedFile;
 use stdClass;
 use Wikimedia\FileBackend\FileBackend;
-use Wikimedia\FileBackend\FSFileBackend;
-use Wikimedia\Mime\MimeAnalyzer;
-use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_keys;
@@ -61,6 +56,7 @@ use function wfTimestamp;
 class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 	use IsolatesManageWikiTrait;
+	use UsesTempFileBackendTrait;
 
 	public function addDBDataOnce(): void {
 		$this->overrideConfigValue( MainConfigNames::VirtualDomainsMapping, [
@@ -94,20 +90,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 		$this->overrideConfigValue( MainConfigNames::LocalDatabases, [ 'requestimporttest' ] );
 
-		$this->setService( 'RepoGroup', new RepoGroup(
-			[
-				'class' => LocalRepo::class,
-				'name' => 'temp',
-				'backend' => new FSFileBackend( [
-					'name' => 'temp-backend',
-					'wikiId' => WikiMap::getCurrentWikiId(),
-					'basePath' => $this->getNewTempDirectory(),
-				] ),
-			],
-			[],
-			WANObjectCache::newEmpty(),
-			$this->createMock( MimeAnalyzer::class )
-		) );
+		$this->useTempFileBackend();
 	}
 
 	/** The fixture is only added once, so undo what earlier tests did to it. */
@@ -920,11 +903,11 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testDeleteFile(): void {
 		$manager = $this->getRequestManager( id: 1 );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 
-		$this->assertStringContainsString( '/ImportDump/archive/', $manager->getArchiveFilePath() );
+		$this->assertStringContainsString( '/archive/', $manager->getArchiveFilePath() );
 
-		$this->assertStringContainsString( '/ImportDump/unverified/', $manager->getUnverifiedFilePath() );
+		$this->assertStringContainsString( '/unverified/', $manager->getUnverifiedFilePath() );
 
 		$paths = [ $manager->getFilePath(), $manager->getArchiveFilePath(), $manager->getUnverifiedFilePath() ];
 		foreach ( $paths as $path ) {
@@ -951,12 +934,12 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * @covers ::getLocalUnverifiedFile
 	 * @covers ::publishUnverifiedFile
-	 * @covers ::publishVerified
+	 * @covers ::finishPublish
 	 * @covers ::deleteUnverifiedFile
 	 */
 	public function testPublishVerifiedFile(): void {
 		$manager = $this->getRequestManager( id: 1 );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 
 		$this->assertNull( $manager->getLocalUnverifiedFile() );
 
@@ -973,11 +956,11 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @covers ::publishExtractedFile
-	 * @covers ::publishVerified
+	 * @covers ::finishPublish
 	 */
 	public function testPublishVerifiedFileFromExtractedFile(): void {
 		$manager = $this->getRequestManager( id: 1 );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 
 		$unverified = $manager->getUnverifiedFilePath();
 		$this->assertStatusGood( $backend->prepare( [ 'dir' => FileBackend::parentStoragePath( $unverified ) ] ) );

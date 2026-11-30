@@ -172,6 +172,7 @@
 				"RequestImport.AttentionNotifier",
 				"RequestImport.DumpProcessor",
 				"RequestImport.RequestManager",
+				"RequestImport.Storage",
 				"JobQueueGroup",
 				"MimeAnalyzer",
 				"NotificationService",
@@ -312,6 +313,10 @@
 			"value": null,
 			"description": "Size in bytes from which files are uploaded in chunks. It can only lower the point that PHP's upload limit and $wgMaxUploadSize already set. Leave as null to chunk only the files that are too big to be uploaded at once."
 		},
+		"RequestImportDirectory": {
+			"value": "",
+			"description": "String. The directory that the uploaded files of the requests are kept in, if $wgRequestImportFileBackend is not set. It must not be reachable from the web, so it should not be in the upload directory or the document root, because the files can have private content."
+		},
 		"RequestImportEnableAutomatedJob": {
 			"value": false,
 			"description": "Whether to enable a job where a reviewer just has to 'approve' an import and job handles everything else. You can use the RequestImportXmlGetFile hook to manipulate how the job gets the XML file."
@@ -335,6 +340,10 @@
 		"RequestImportExternalBinaries": {
 			"value": [],
 			"description": "A mapping of 'format => settings' that turns on the archive formats that PHP cannot read itself. The formats are 'xz', for XZ files and TAR files compressed with XZ, and '7z', for 7z archives. The settings are an array with 'binary', the path to the program that unpacks the format, and optionally 'limits', for example [ '7z' => [ 'binary' => '/usr/bin/7z', 'limits' => [ 'memory' => 4294967296, 'time' => 3600, 'dictionary' => 1073741824 ] ] ]. Limits that are not set keep these values. 'memory' is the most memory in bytes that the program may use in the sandbox, 'time' is the most seconds it may run, and 'dictionary' is the most memory in bytes that unpacking an archive may need, which is read from how the archive was made. Just the path can be given instead of the array, as in [ 'xz' => '/usr/bin/xz' ]. The programs run through the shell command settings of MediaWiki, so they are sandboxed if $wgShellRestrictionMethod is set up, and they only ever get a copy of the uploaded file. Formats that are not listed are not accepted. Leave empty to turn all of them off."
+		},
+		"RequestImportFileBackend": {
+			"value": "",
+			"description": "String. The name of a file backend from $wgFileBackends that the uploaded files of the requests are kept in, instead of the directory of $wgRequestImportDirectory. Its container must not be readable from the web, because the files can have private content. One of the two must be set."
 		},
 		"RequestImportFileExpiryDays": {
 			"value": [],

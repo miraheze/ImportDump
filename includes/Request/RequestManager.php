@@ -7,8 +7,6 @@ namespace Miraheze\RequestImport\Request;
 use Closure;
 use Generator;
 use MediaWiki\Config\ServiceOptions;
-use MediaWiki\FileRepo\FileRepo;
-use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Interwiki\InterwikiLookup;
 use MediaWiki\JobQueue\JobQueueGroupFactory;
 use MediaWiki\JobQueue\JobSpecification;
@@ -39,6 +37,7 @@ use Miraheze\RequestImport\Requirements\RequirementChecker;
 use Miraheze\RequestImport\Requirements\RequirementProblem;
 use Miraheze\RequestImport\Requirements\TargetState;
 use Miraheze\RequestImport\Requirements\TargetStateProvider;
+use Miraheze\RequestImport\Storage\RequestStorage;
 use Miraheze\RequestImport\Upload\SkippedFile;
 use stdClass;
 use Wikimedia\FileBackend\FileBackend;
@@ -143,7 +142,7 @@ class RequestManager {
 		private readonly InterwikiLookup $interwikiLookup,
 		private readonly JobQueueGroupFactory $jobQueueGroupFactory,
 		private readonly NotificationService $notificationService,
-		private readonly RepoGroup $repoGroup,
+		private readonly RequestStorage $storage,
 		private readonly MessageLocalizer $messageLocalizer,
 		private readonly ServiceOptions $options,
 		private readonly UserFactory $userFactory,
@@ -561,29 +560,25 @@ class RequestManager {
 	}
 
 	public function getFilePath(): string {
-		$fileName = $this->getFileName();
-
-		$localRepo = $this->repoGroup->getLocalRepo();
-		$zonePath = $localRepo->getZonePath( 'public' ) . '/ImportDump';
-
-		return $zonePath . '/' . $fileName;
+		return $this->storage->getPath( $this->getFileName() );
 	}
 
 	public function getUnverifiedFilePath(): string {
-		$localRepo = $this->repoGroup->getLocalRepo();
-		$zonePath = $localRepo->getZonePath( 'public' ) . '/ImportDump/unverified';
-
-		return $zonePath . '/' . $this->getFileName();
+		return $this->storage->getUnverifiedPath( $this->getFileName() );
 	}
 
 	public function getLocalUnverifiedFile(): ?FSFile {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		return $backend->getLocalReference( [ 'src' => $this->getUnverifiedFilePath() ] ) ?: null;
 	}
 
 	/** Moves the unverified file itself to where the import reads it from. */
 	public function publishUnverifiedFile(): Status {
-		return $this->publishVerified( $this->getUnverifiedFilePath(), FileRepo::DELETE_SOURCE );
+		return $this->finishPublish( $this->storage->publishStoredFile(
+			$this->getUnverifiedFilePath(),
+			$this->getFilePath(),
+			$this->getArchiveFilePath()
+		) );
 	}
 
 	/**
@@ -594,10 +589,10 @@ class RequestManager {
 	 * @param Closure( int ): void $onProgress Called with the percentage that is stored.
 	 */
 	public function publishExtractedImages( array $files, Closure $onProgress ): Status {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$directory = $this->getFilePath();
 
-		$status = Status::wrap( $backend->prepare( [ 'dir' => $directory ] ) );
+		$status = $this->storage->prepare( $directory );
 		if ( !$status->isOK() ) {
 			return $status;
 		}
@@ -625,18 +620,14 @@ class RequestManager {
 
 	/** Publishes a file that was extracted from the unverified file, which is then removed. */
 	public function publishExtractedFile( string $extractedPath ): Status {
-		return $this->publishVerified( $extractedPath, 0 );
+		return $this->finishPublish( $this->storage->publishLocalFile(
+			$extractedPath,
+			$this->getFilePath(),
+			$this->getArchiveFilePath()
+		) );
 	}
 
-	private function publishVerified( string $source, int $flags ): Status {
-		$fileName = $this->getFileName();
-		$status = $this->repoGroup->getLocalRepo()->publish(
-			$source,
-			"/ImportDump/$fileName",
-			"/ImportDump/archive/$fileName",
-			$flags
-		);
-
+	private function finishPublish( Status $status ): Status {
 		if ( $status->isOK() ) {
 			$this->deleteUnverifiedFile();
 		}
@@ -645,7 +636,7 @@ class RequestManager {
 	}
 
 	public function deleteUnverifiedFile(): void {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		foreach ( [ $this->getUnverifiedFilePath(), $this->getPartsReferencePath() ] as $path ) {
 			$backend->quickDelete( [ 'src' => $path, 'ignoreMissingSource' => true ] );
 		}
@@ -653,7 +644,7 @@ class RequestManager {
 
 	/** Whether an upload of this request still waits to be checked, as a stored file or as uploaded parts. */
 	public function hasUnverifiedUpload(): bool {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		foreach ( [ $this->getUnverifiedFilePath(), $this->getPartsReferencePath() ] as $path ) {
 			if ( $backend->fileExists( [ 'src' => $path ] ) === true ) {
 				return true;
@@ -670,10 +661,10 @@ class RequestManager {
 
 	/** Notes that the archive of this request was uploaded in parts, which the verification joins. */
 	public function setPartsReference( string $fileKey, int $userID ): Status {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$path = $this->getPartsReferencePath();
 
-		$status = Status::wrap( $backend->prepare( [ 'dir' => FileBackend::parentStoragePath( $path ) ] ) );
+		$status = $this->storage->prepare( FileBackend::parentStoragePath( $path ) );
 		if ( !$status->isOK() ) {
 			return $status;
 		}
@@ -687,7 +678,7 @@ class RequestManager {
 
 	/** @return ?array{filekey: string, user: int} The uploaded parts of the archive, if it has any. */
 	public function getPartsReference(): ?array {
-		$content = $this->repoGroup->getLocalRepo()->getBackend()->getFileContents( [
+		$content = $this->storage->getBackend()->getFileContents( [
 			'src' => $this->getPartsReferencePath(),
 		] );
 
@@ -700,12 +691,10 @@ class RequestManager {
 	}
 
 	public function getArchiveFilePath(): string {
-		$localRepo = $this->repoGroup->getLocalRepo();
-		$zonePath = $localRepo->getZonePath( 'public' ) . '/ImportDump/archive';
-
-		return $zonePath . '/' . $this->getFileName();
+		return $this->storage->getArchivePath( $this->getFileName() );
 	}
 
+	/** The path of the file inside the container of the backend, which is where the hooks read it from. */
 	public function getSplitFilePath(): string {
 		return FileBackend::splitStoragePath( $this->getFilePath() )[2];
 	}
@@ -717,11 +706,11 @@ class RequestManager {
 
 	/** Stores a part of the output of the import. The name has the number of lines, so that nothing else is read. */
 	public function storeOutputPart( int $part, string $text ): Status {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$directory = $this->getOutputDirectory();
 
 		$lines = substr_count( $text, "\n" ) + ( str_ends_with( $text, "\n" ) ? 0 : 1 );
-		$status = Status::wrap( $backend->prepare( [ 'dir' => $directory ] ) );
+		$status = $this->storage->prepare( $directory );
 		if ( !$status->isOK() ) {
 			return $status;
 		}
@@ -749,7 +738,7 @@ class RequestManager {
 
 	/** @return array<int, array{part: int, lines: int, name: string}> The stored parts of the output, by number. */
 	private function getStoredOutput(): array {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$files = $backend->getFileList( [ 'dir' => $this->getOutputDirectory() ] );
 
 		$parts = [];
@@ -777,7 +766,7 @@ class RequestManager {
 			return null;
 		}
 
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$text = $backend->getFileContents( [ 'src' => $this->getOutputDirectory() . '/' . $stored['name'] ] );
 		return $text === false ? null : $text;
 	}
@@ -794,7 +783,7 @@ class RequestManager {
 			return $this->getImageFiles()->valid();
 		}
 
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		return $backend->fileExists( [ 'src' => $this->getFilePath() ] ) === true;
 	}
 
@@ -804,7 +793,7 @@ class RequestManager {
 			return;
 		}
 
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$directory = $this->getFilePath();
 		$files = $backend->getFileList( [ 'dir' => $directory ] );
 		if ( $files === null ) {
@@ -839,10 +828,10 @@ class RequestManager {
 	 * @param array<string, string> $files The name of each file and the path that it is read from.
 	 */
 	public function publishHeldImages( array $files ): Status {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$directory = $this->getHeldDirectory();
 
-		$status = Status::wrap( $backend->prepare( [ 'dir' => $directory ] ) );
+		$status = $this->storage->prepare( $directory );
 		foreach ( array_chunk( $files, self::FILE_BATCH_SIZE, true ) as $batch ) {
 			if ( !$status->isOK() ) {
 				break;
@@ -861,7 +850,7 @@ class RequestManager {
 
 	/** @return list<string> The names of the held files. */
 	public function getHeldImageNames(): array {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$files = $backend->getFileList( [ 'dir' => $this->getHeldDirectory() ] );
 		if ( $files === null ) {
 			return [];
@@ -881,7 +870,7 @@ class RequestManager {
 	 * @return array<string, TempFSFile> The local copy of each held file that could be read.
 	 */
 	public function getHeldImageCopies( array $names ): array {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$directory = $this->getHeldDirectory();
 
 		$sources = [];
@@ -909,11 +898,11 @@ class RequestManager {
 	 * @param list<string> $names
 	 */
 	public function releaseHeldImages( array $names ): Status {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$held = $this->getHeldDirectory();
 		$directory = $this->getFilePath();
 
-		$status = Status::wrap( $backend->prepare( [ 'dir' => $directory ] ) );
+		$status = $this->storage->prepare( $directory );
 		foreach ( array_chunk( $names, self::FILE_BATCH_SIZE ) as $batch ) {
 			if ( !$status->isOK() ) {
 				break;
@@ -936,7 +925,7 @@ class RequestManager {
 
 	/** @param list<string> $names */
 	public function deleteHeldImages( array $names ): bool {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		$directory = $this->getHeldDirectory();
 
 		$success = true;
@@ -954,7 +943,7 @@ class RequestManager {
 	}
 
 	public function deleteFile(): bool {
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 
 		$paths = [ $this->getFilePath(), $this->getArchiveFilePath(), $this->getUnverifiedFilePath() ];
 		$success = true;
@@ -1040,7 +1029,7 @@ class RequestManager {
 			return 0;
 		}
 
-		$backend = $this->repoGroup->getLocalRepo()->getBackend();
+		$backend = $this->storage->getBackend();
 		if ( $this->getType() === RequestType::Images ) {
 			$stored = $this->row->request_file_size ?? null;
 			if ( $stored !== null ) {
@@ -1327,7 +1316,7 @@ class RequestManager {
 
 	/** Removes the stored parts of the output. This has to run on the wiki that stores the requests. */
 	public function clearStoredOutput(): bool {
-		return $this->deleteOutputFiles( $this->repoGroup->getLocalRepo()->getBackend() );
+		return $this->deleteOutputFiles( $this->storage->getBackend() );
 	}
 
 	/** @return ?array{part: int, text: string} The part of the output that is being printed. */

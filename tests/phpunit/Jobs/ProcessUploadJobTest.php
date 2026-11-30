@@ -21,6 +21,7 @@ use Miraheze\RequestImport\Request\RequestType;
 use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
 use Miraheze\RequestImport\Tests\Upload\TarFixture;
 use Miraheze\RequestImport\Tests\Upload\ZipFixture;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Miraheze\RequestImport\Upload\SkippedFile;
 use Wikimedia\FileBackend\FileBackend;
 use Wikimedia\FileBackend\FSFileBackend;
@@ -45,6 +46,7 @@ use function substr_count;
 class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 
 	use IsolatesManageWikiTrait;
+	use UsesTempFileBackendTrait;
 
 	private const string DUMP = '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11">' .
 		'<page><title>A</title><ns>0</ns><id>1</id>' .
@@ -73,6 +75,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 			WANObjectCache::newEmpty(),
 			$this->createMock( MimeAnalyzer::class )
 		) );
+		$this->useTempFileBackend();
 
 		$this->overrideConfigValues( [
 			MainConfigNames::VirtualDomainsMapping => [
@@ -125,7 +128,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 			->execute();
 
 		$manager = $this->getManager( $dbw->insertId() );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 		$path = $manager->getUnverifiedFilePath();
 
 		$this->assertStatusGood( $backend->prepare( [ 'dir' => FileBackend::parentStoragePath( $path ) ] ) );
@@ -151,7 +154,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function fileContents( string $path ): string|false {
-		return $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend()
+		return $this->getFileBackend()
 			->getFileContents( [ 'src' => $path ] );
 	}
 
