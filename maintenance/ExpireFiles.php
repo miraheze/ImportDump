@@ -38,7 +38,7 @@ class ExpireFiles extends Maintenance {
 		$this->addOption( 'dry-run', 'List the files that would be deleted without deleting them.' );
 
 		$this->setBatchSize( 100 );
-		$this->requireExtension( 'ImportDump' );
+		$this->requireExtension( 'RequestImport' );
 	}
 
 	private function initServices(): void {

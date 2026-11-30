@@ -1,7 +1,7 @@
 {
-	"name": "ImportDump",
+	"name": "RequestImport",
 	"author": "Universal Omega",
-	"url": "https://github.com/miraheze/ImportDump",
+	"url": "https://github.com/miraheze/RequestImport",
 	"descriptionmsg": "requestimport-desc",
 	"namemsg": "requestimport-extensionname",
 	"license-name": "GPL-3.0-or-later",
@@ -305,7 +305,7 @@
 	},
 	"ResourceFileModulePaths": {
 		"localBasePath": "modules",
-		"remoteExtPath": "ImportDump/modules"
+		"remoteExtPath": "RequestImport/modules"
 	},
 	"config": {
 		"RequestImportChunkedUploadThreshold": {

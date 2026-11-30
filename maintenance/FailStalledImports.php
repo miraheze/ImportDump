@@ -36,7 +36,7 @@ class FailStalledImports extends Maintenance {
 		$this->addOption( 'dry-run', 'List the imports that would be marked as failed without changing them.' );
 
 		$this->setBatchSize( 100 );
-		$this->requireExtension( 'ImportDump' );
+		$this->requireExtension( 'RequestImport' );
 	}
 
 	private function initServices(): void {

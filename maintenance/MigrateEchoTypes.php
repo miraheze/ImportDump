@@ -29,7 +29,7 @@ class MigrateEchoTypes extends LoggedUpdateMaintenance {
 			'Moves the notification preferences and existing notifications to the new notification types.'
 		);
 
-		$this->requireExtension( 'ImportDump' );
+		$this->requireExtension( 'RequestImport' );
 	}
 
 	/** @inheritDoc */
