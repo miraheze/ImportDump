@@ -2,9 +2,9 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
-use Miraheze\ImportDump\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestHistory;
 use Wikimedia\FileBackend\FSFile\TempFSFile;
 
 final readonly class DumpResult {

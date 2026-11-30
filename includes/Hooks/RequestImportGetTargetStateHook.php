@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Hooks;
+namespace Miraheze\RequestImport\Hooks;
 
 interface RequestImportGetTargetStateHook {
 

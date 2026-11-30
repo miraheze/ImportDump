@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Jobs;
+namespace Miraheze\RequestImport\Jobs;
 
 use InitEditCount;
 use MediaWiki\Config\Config;
@@ -20,14 +20,14 @@ use MediaWiki\Maintenance\FakeMaintenance;
 use MediaWiki\Permissions\UltimateAuthority;
 use MediaWiki\SiteStats\SiteStatsInit;
 use MediaWiki\User\User;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Hooks\HookRunner;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
-use Miraheze\ImportDump\Progress\RefreshLinksWithProgress;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStage;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Upload\PageCounter;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Hooks\HookRunner;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Progress\RefreshLinksWithProgress;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Upload\PageCounter;
 use RebuildRecentchanges;
 use RebuildTextIndex;
 use Throwable;

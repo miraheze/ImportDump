@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use Generator;
 use InvalidArgumentException;
@@ -10,8 +10,8 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Upload\UploadBase;
 use MediaWiki\Upload\UploadVerification;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Upload\RequestImportUploadFromChunks;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Upload\RequestImportUploadFromChunks;
 use Wikimedia\TestingAccessWrapper;
 use function file_exists;
 use function file_put_contents;
@@ -24,7 +24,7 @@ use const PHP_INT_MAX;
  * @group RequestImport
  * @group Database
  * @group medium
- * @coversDefaultClass \Miraheze\ImportDump\Upload\RequestImportUploadFromChunks
+ * @coversDefaultClass \Miraheze\RequestImport\Upload\RequestImportUploadFromChunks
  */
 class RequestImportUploadFromChunksTest extends MediaWikiIntegrationTestCase {
 

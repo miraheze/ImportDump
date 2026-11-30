@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Jobs;
+namespace Miraheze\RequestImport\Jobs;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Context\RequestContext;
@@ -13,11 +13,11 @@ use MediaWiki\Notification\RecipientSet;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use function array_filter;
 use function array_map;
 use function array_values;

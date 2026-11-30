@@ -2,11 +2,11 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Hooks;
+namespace Miraheze\RequestImport\Hooks;
 
 use MediaWiki\HookContainer\HookContainer;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 
 class HookRunner implements
 	RequestImportGetTargetStateHook,

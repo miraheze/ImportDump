@@ -3,7 +3,7 @@
 declare( strict_types = 1 );
 
 // phpcs:disable MediaWiki.NamingConventions.LowerCamelFunctionsName.FunctionName
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Closure;
 use function bin2hex;

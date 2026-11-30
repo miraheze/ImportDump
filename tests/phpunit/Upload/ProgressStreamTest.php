@@ -2,10 +2,10 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Upload\ProgressStream;
+use Miraheze\RequestImport\Upload\ProgressStream;
 use Wikimedia\AtEase\AtEase;
 use XMLReader;
 use function end;
@@ -18,7 +18,7 @@ use const LIBXML_NONET;
 /**
  * @group RequestImport
  * @group medium
- * @covers \Miraheze\ImportDump\Upload\ProgressStream
+ * @covers \Miraheze\RequestImport\Upload\ProgressStream
  */
 class ProgressStreamTest extends MediaWikiIntegrationTestCase {
 

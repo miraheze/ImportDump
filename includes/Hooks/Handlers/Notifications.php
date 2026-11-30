@@ -2,16 +2,16 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Hooks\Handlers;
+namespace Miraheze\RequestImport\Hooks\Handlers;
 
 use MediaWiki\Extension\Notifications\Hooks\BeforeCreateEchoEventHook;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Notifications\EchoImportFailedPresentationModel;
-use Miraheze\ImportDump\Notifications\EchoNewRequestPresentationModel;
-use Miraheze\ImportDump\Notifications\EchoRequestAttentionPresentationModel;
-use Miraheze\ImportDump\Notifications\EchoRequestCommentPresentationModel;
-use Miraheze\ImportDump\Notifications\EchoRequestStatusUpdatePresentationModel;
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Notifications\EchoImportFailedPresentationModel;
+use Miraheze\RequestImport\Notifications\EchoNewRequestPresentationModel;
+use Miraheze\RequestImport\Notifications\EchoRequestAttentionPresentationModel;
+use Miraheze\RequestImport\Notifications\EchoRequestCommentPresentationModel;
+use Miraheze\RequestImport\Notifications\EchoRequestStatusUpdatePresentationModel;
+use Miraheze\RequestImport\Request\RequestManager;
 use Wikimedia\Rdbms\IConnectionProvider;
 
 class Notifications implements BeforeCreateEchoEventHook {

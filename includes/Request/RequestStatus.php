@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Request;
+namespace Miraheze\RequestImport\Request;
 
 enum RequestStatus: string {
 

@@ -2,22 +2,22 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Notices;
+namespace Miraheze\RequestImport\Tests\Unit\Notices;
 
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Language\Language;
 use MediaWiki\Message\Message;
 use MediaWiki\User\User;
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Notices\NoticeAudience;
-use Miraheze\ImportDump\Notices\NoticeSeverity;
-use Miraheze\ImportDump\Notices\RequiredRightsNotices;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Notices\NoticeAudience;
+use Miraheze\RequestImport\Notices\NoticeSeverity;
+use Miraheze\RequestImport\Notices\RequiredRightsNotices;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 use function implode;
 
 /**
- * @covers \Miraheze\ImportDump\Notices\RequiredRightsNotices
+ * @covers \Miraheze\RequestImport\Notices\RequiredRightsNotices
  */
 class RequiredRightsNoticesTest extends MediaWikiUnitTestCase {
 

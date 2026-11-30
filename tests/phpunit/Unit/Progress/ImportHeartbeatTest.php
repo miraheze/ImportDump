@@ -2,14 +2,14 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Progress;
+namespace Miraheze\RequestImport\Tests\Unit\Progress;
 
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
 use Wikimedia\ObjectCache\HashBagOStuff;
 
 /**
- * @covers \Miraheze\ImportDump\Progress\ImportHeartbeat
+ * @covers \Miraheze\RequestImport\Progress\ImportHeartbeat
  */
 class ImportHeartbeatTest extends MediaWikiUnitTestCase {
 

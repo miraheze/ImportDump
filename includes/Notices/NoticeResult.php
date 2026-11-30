@@ -2,9 +2,9 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Notices;
+namespace Miraheze\RequestImport\Notices;
 
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestStatus;
 
 final readonly class NoticeResult {
 

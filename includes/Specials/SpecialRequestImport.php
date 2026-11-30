@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Specials;
+namespace Miraheze\RequestImport\Specials;
 
 use MediaWiki\Api\ApiUpload;
 use MediaWiki\Exception\ErrorPageError;
@@ -33,20 +33,20 @@ use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Api\ApiRequestImportUpload;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Notifications\AttentionNotifier;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
-use Miraheze\ImportDump\Upload\ArchiveReader;
-use Miraheze\ImportDump\Upload\DumpProcessor;
-use Miraheze\ImportDump\Upload\DumpResult;
-use Miraheze\ImportDump\Upload\RequestImportUploadFromChunks;
-use Miraheze\ImportDump\Upload\UploadedParts;
 use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;
+use Miraheze\RequestImport\Api\ApiRequestImportUpload;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Notifications\AttentionNotifier;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Upload\ArchiveReader;
+use Miraheze\RequestImport\Upload\DumpProcessor;
+use Miraheze\RequestImport\Upload\DumpResult;
+use Miraheze\RequestImport\Upload\RequestImportUploadFromChunks;
+use Miraheze\RequestImport\Upload\UploadedParts;
 use Wikimedia\Mime\MimeAnalyzer;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDatabase;

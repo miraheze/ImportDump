@@ -2,24 +2,24 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Notices;
+namespace Miraheze\RequestImport\Tests\Unit\Notices;
 
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Language\Language;
 use MediaWiki\Message\Message;
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Notices\NoticeAudience;
-use Miraheze\ImportDump\Notices\NoticeSeverity;
-use Miraheze\ImportDump\Notices\RequestNotice;
-use Miraheze\ImportDump\Notices\SkippedImageNotices;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\Notices\NoticeAudience;
+use Miraheze\RequestImport\Notices\NoticeSeverity;
+use Miraheze\RequestImport\Notices\RequestNotice;
+use Miraheze\RequestImport\Notices\SkippedImageNotices;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use function implode;
 use function substr_count;
 
 /**
- * @covers \Miraheze\ImportDump\Notices\SkippedImageNotices
+ * @covers \Miraheze\RequestImport\Notices\SkippedImageNotices
  */
 class SkippedImageNoticesTest extends MediaWikiUnitTestCase {
 

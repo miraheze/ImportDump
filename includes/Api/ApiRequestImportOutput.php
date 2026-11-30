@@ -2,11 +2,11 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Api;
+namespace Miraheze\RequestImport\Api;
 
 use MediaWiki\Api\ApiBase;
 use MediaWiki\Api\ApiMain;
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestManager;
 use Wikimedia\ParamValidator\ParamValidator;
 use Wikimedia\ParamValidator\TypeDef\IntegerDef;
 

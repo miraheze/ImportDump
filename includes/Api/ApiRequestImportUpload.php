@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Api;
+namespace Miraheze\RequestImport\Api;
 
 use MediaWiki\Api\ApiBase;
 use MediaWiki\Api\ApiMain;
@@ -15,9 +15,9 @@ use MediaWiki\Upload\UploadBase;
 use MediaWiki\Upload\UploadFromStash;
 use MediaWiki\Upload\UploadStashFile;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Upload\RequestImportUploadFromChunks;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Upload\RequestImportUploadFromChunks;
 use StatusValue;
 use Wikimedia\ParamValidator\ParamValidator;
 use Wikimedia\ParamValidator\TypeDef\IntegerDef;

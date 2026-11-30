@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Api;
+namespace Miraheze\RequestImport\Tests\Api;
 
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\FileRepo\RepoGroup;
@@ -15,10 +15,10 @@ use MediaWiki\Upload\Exception\UploadStashFileNotFoundException;
 use MediaWiki\Upload\UploadBase;
 use MediaWiki\Upload\UploadStash;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Api\ApiRequestImportUpload;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Tests\Upload\ZipFixture;
-use Miraheze\ImportDump\Upload\RequestImportUploadFromChunks;
+use Miraheze\RequestImport\Api\ApiRequestImportUpload;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Tests\Upload\ZipFixture;
+use Miraheze\RequestImport\Upload\RequestImportUploadFromChunks;
 use Wikimedia\FileBackend\FSFile\TempFSFile;
 use Wikimedia\FileBackend\FSFileBackend;
 use Wikimedia\Mime\MimeAnalyzer;
@@ -34,7 +34,7 @@ use function substr;
  * @group RequestImport
  * @group Database
  * @group medium
- * @coversDefaultClass \Miraheze\ImportDump\Api\ApiRequestImportUpload
+ * @coversDefaultClass \Miraheze\RequestImport\Api\ApiRequestImportUpload
  */
 class ApiRequestImportUploadTest extends ApiUploadTestCase {
 

@@ -2,20 +2,20 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Requirements;
+namespace Miraheze\RequestImport\Tests\Requirements;
 
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\MainConfigNames;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Requirements\ExtensionNames;
+use Miraheze\RequestImport\Requirements\ExtensionNames;
 use Wikimedia\ObjectCache\HashBagOStuff;
 use function file_put_contents;
 use function json_encode;
 use function mkdir;
 
 /**
- * @covers \Miraheze\ImportDump\Requirements\ExtensionNames
+ * @covers \Miraheze\RequestImport\Requirements\ExtensionNames
  * @group RequestImport
  * @group medium
  */

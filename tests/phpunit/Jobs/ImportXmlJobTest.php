@@ -2,18 +2,18 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Jobs;
+namespace Miraheze\RequestImport\Tests\Jobs;
 
 use MediaWiki\MainConfigNames;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ImportXmlJob;
-use Miraheze\ImportDump\Jobs\NotifyRequestJob;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStage;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ImportXmlJob;
+use Miraheze\RequestImport\Jobs\NotifyRequestJob;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Request\RequestStatus;
 use RuntimeException;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\TestingAccessWrapper;
@@ -30,7 +30,7 @@ use function wfTempDir;
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Jobs\ImportXmlJob
+ * @covers \Miraheze\RequestImport\Jobs\ImportXmlJob
  */
 class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 
@@ -322,7 +322,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		);
 
 		$progress = $this->getServiceContainer()->getService( 'RequestImport.ImportProgress' );
-		'@phan-var \Miraheze\ImportDump\Progress\ImportProgress $progress';
+		'@phan-var \Miraheze\RequestImport\Progress\ImportProgress $progress';
 		$total = (int)$dbw->newSelectQueryBuilder()
 			->select( 'COUNT(*)' )
 			->from( 'page' )

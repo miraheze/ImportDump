@@ -2,18 +2,18 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Maintenance;
+namespace Miraheze\RequestImport\Tests\Maintenance;
 
 use MediaWiki\MainConfigNames;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Maintenance\MigrateEchoTypes;
+use Miraheze\RequestImport\Maintenance\MigrateEchoTypes;
 
 /**
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Maintenance\MigrateEchoTypes
+ * @covers \Miraheze\RequestImport\Maintenance\MigrateEchoTypes
  */
 class MigrateEchoTypesTest extends MaintenanceBaseTestCase {
 

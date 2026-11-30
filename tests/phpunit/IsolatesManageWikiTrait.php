@@ -4,7 +4,7 @@ declare( strict_types = 1 );
 
 // @phan-file-suppress PhanUndeclaredMethod, PhanPluginUnknownObjectMethodCall
 
-namespace Miraheze\ImportDump\Tests;
+namespace Miraheze\RequestImport\Tests;
 
 use MediaWikiIntegrationTestCase;
 use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;

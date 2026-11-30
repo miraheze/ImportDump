@@ -2,13 +2,13 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Notices;
+namespace Miraheze\RequestImport\Notices;
 
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Html\Html;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use function array_map;
 use function array_slice;
 use function count;

@@ -2,12 +2,12 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Notices;
+namespace Miraheze\RequestImport\Notices;
 
 use MediaWiki\Context\IContextSource;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 
 final class RequesterNotices implements NoticeProvider {
 

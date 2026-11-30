@@ -2,16 +2,16 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Progress;
+namespace Miraheze\RequestImport\Tests\Unit\Progress;
 
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Progress\ImportOutput;
+use Miraheze\RequestImport\Progress\ImportOutput;
 use Wikimedia\ObjectCache\HashBagOStuff;
 use function str_repeat;
 use function strlen;
 
 /**
- * @covers \Miraheze\ImportDump\Progress\ImportOutput
+ * @covers \Miraheze\RequestImport\Progress\ImportOutput
  */
 class ImportOutputTest extends MediaWikiUnitTestCase {
 

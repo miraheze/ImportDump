@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Exception;
 use MediaWiki\Config\ServiceOptions;
@@ -11,7 +11,7 @@ use MediaWiki\Message\Message;
 use MediaWiki\Shell\CommandFactory;
 use MediaWiki\Shell\Shell;
 use MediaWiki\Status\Status;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use Shellbox\Command\BoxedResult;
 use function count;
 use function ctype_digit;

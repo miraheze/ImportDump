@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Progress;
+namespace Miraheze\RequestImport\Progress;
 
 use Closure;
 use RefreshLinks;

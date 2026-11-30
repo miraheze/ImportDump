@@ -2,20 +2,20 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Notices;
+namespace Miraheze\RequestImport\Tests\Unit\Notices;
 
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Message\Message;
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Notices\HistoryNotices;
-use Miraheze\ImportDump\Notices\NoticeAudience;
-use Miraheze\ImportDump\Notices\NoticeSeverity;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Notices\HistoryNotices;
+use Miraheze\RequestImport\Notices\NoticeAudience;
+use Miraheze\RequestImport\Notices\NoticeSeverity;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 
 /**
- * @covers \Miraheze\ImportDump\Notices\HistoryNotices
+ * @covers \Miraheze\RequestImport\Notices\HistoryNotices
  */
 class HistoryNoticesTest extends MediaWikiUnitTestCase {
 

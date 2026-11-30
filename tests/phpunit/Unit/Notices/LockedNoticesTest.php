@@ -2,19 +2,19 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Notices;
+namespace Miraheze\RequestImport\Tests\Unit\Notices;
 
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Message\Message;
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Notices\LockedNotices;
-use Miraheze\ImportDump\Notices\NoticeAudience;
-use Miraheze\ImportDump\Notices\NoticeSeverity;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Notices\LockedNotices;
+use Miraheze\RequestImport\Notices\NoticeAudience;
+use Miraheze\RequestImport\Notices\NoticeSeverity;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 
 /**
- * @covers \Miraheze\ImportDump\Notices\LockedNotices
+ * @covers \Miraheze\RequestImport\Notices\LockedNotices
  */
 class LockedNoticesTest extends MediaWikiUnitTestCase {
 

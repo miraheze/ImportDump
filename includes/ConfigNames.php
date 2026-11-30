@@ -3,7 +3,7 @@
 declare( strict_types = 1 );
 
 // phpcs:disable Generic.NamingConventions.UpperCaseConstantName.ClassConstantNotUpperCase
-namespace Miraheze\ImportDump;
+namespace Miraheze\RequestImport;
 
 /**
  * A class containing constants representing the names of configuration variables,

@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Request;
+namespace Miraheze\RequestImport\Request;
 
 use function array_column;
 use function array_filter;

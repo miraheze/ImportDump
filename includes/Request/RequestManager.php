@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Request;
+namespace Miraheze\RequestImport\Request;
 
 use Closure;
 use Generator;
@@ -25,21 +25,21 @@ use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Hooks\HookRunner;
-use Miraheze\ImportDump\Jobs\ImportImagesJob;
-use Miraheze\ImportDump\Jobs\ImportXmlJob;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Progress\ImportOutput;
-use Miraheze\ImportDump\Progress\ImportProgress;
-use Miraheze\ImportDump\Progress\VerificationProgress;
-use Miraheze\ImportDump\Requirements\RequirementChecker;
-use Miraheze\ImportDump\Requirements\RequirementProblem;
-use Miraheze\ImportDump\Requirements\TargetState;
-use Miraheze\ImportDump\Requirements\TargetStateProvider;
-use Miraheze\ImportDump\Upload\SkippedFile;
 use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Hooks\HookRunner;
+use Miraheze\RequestImport\Jobs\ImportImagesJob;
+use Miraheze\RequestImport\Jobs\ImportXmlJob;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Progress\ImportOutput;
+use Miraheze\RequestImport\Progress\ImportProgress;
+use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Requirements\RequirementChecker;
+use Miraheze\RequestImport\Requirements\RequirementProblem;
+use Miraheze\RequestImport\Requirements\TargetState;
+use Miraheze\RequestImport\Requirements\TargetStateProvider;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use stdClass;
 use Wikimedia\FileBackend\FileBackend;
 use Wikimedia\FileBackend\FSFile\FSFile;

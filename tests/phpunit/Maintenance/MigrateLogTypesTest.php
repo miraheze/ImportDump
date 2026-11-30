@@ -2,21 +2,21 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Maintenance;
+namespace Miraheze\RequestImport\Tests\Maintenance;
 
 use MediaWiki\Logging\ManualLogEntry;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Maintenance\MigrateLogTypes;
+use Miraheze\RequestImport\Maintenance\MigrateLogTypes;
 use const NS_SPECIAL;
 
 /**
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Maintenance\MigrateLogTypes
+ * @covers \Miraheze\RequestImport\Maintenance\MigrateLogTypes
  */
 class MigrateLogTypesTest extends MaintenanceBaseTestCase {
 
