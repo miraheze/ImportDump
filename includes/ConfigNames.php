@@ -13,8 +13,6 @@ class ConfigNames {
 
 	public const string ChunkedUploadThreshold = 'RequestImportChunkedUploadThreshold';
 
-	public const string DumpCommand = 'RequestImportDumpCommand';
-
 	public const string EnableAutomatedJob = 'RequestImportEnableAutomatedJob';
 
 	public const string EnableChunkedUploads = 'RequestImportEnableChunkedUploads';
@@ -56,4 +54,6 @@ class ConfigNames {
 	public const string UsersNotifiedOnAllRequests = 'RequestImportUsersNotifiedOnAllRequests';
 
 	public const string UsersNotifiedOnFailedImports = 'RequestImportUsersNotifiedOnFailedImports';
+
+	public const string XmlCommand = 'RequestImportXmlCommand';
 }
