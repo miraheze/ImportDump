@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use RuntimeException;
 use ZipArchive;

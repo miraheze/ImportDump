@@ -2,15 +2,15 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Upload\PageCounter;
+use Miraheze\RequestImport\Upload\PageCounter;
 use function file_put_contents;
 use function str_repeat;
 
 /**
- * @covers \Miraheze\ImportDump\Upload\PageCounter
+ * @covers \Miraheze\RequestImport\Upload\PageCounter
  */
 class PageCounterTest extends MediaWikiIntegrationTestCase {
 

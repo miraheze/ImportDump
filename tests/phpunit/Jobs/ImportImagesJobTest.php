@@ -2,21 +2,21 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Jobs;
+namespace Miraheze\RequestImport\Tests\Jobs;
 
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\MainConfigNames;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ImportImagesJob;
-use Miraheze\ImportDump\Jobs\NotifyRequestJob;
-use Miraheze\ImportDump\Jobs\StoreImportOutputJob;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ImportImagesJob;
+use Miraheze\RequestImport\Jobs\NotifyRequestJob;
+use Miraheze\RequestImport\Jobs\StoreImportOutputJob;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use RuntimeException;
 use stdClass;
 use Wikimedia\FileBackend\FSFileBackend;
@@ -33,7 +33,7 @@ use function is_dir;
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Jobs\ImportImagesJob
+ * @covers \Miraheze\RequestImport\Jobs\ImportImagesJob
  */
 class ImportImagesJobTest extends MediaWikiIntegrationTestCase {
 

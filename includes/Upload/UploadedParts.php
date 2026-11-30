@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 /** An archive of images that was uploaded in parts, which are joined when it is verified. */
 final readonly class UploadedParts {

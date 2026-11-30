@@ -2,18 +2,18 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use Generator;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Upload\ExternalBinaries;
+use Miraheze\RequestImport\Upload\ExternalBinaries;
 use function get_object_vars;
 use const PHP_INT_MAX;
 
 /**
  * @group RequestImport
  * @group medium
- * @covers \Miraheze\ImportDump\Upload\ExternalBinaries
+ * @covers \Miraheze\RequestImport\Upload\ExternalBinaries
  */
 class ExternalBinariesTest extends MediaWikiIntegrationTestCase {
 

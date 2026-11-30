@@ -2,17 +2,17 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Maintenance;
+namespace Miraheze\RequestImport\Maintenance;
 
 use MediaWiki\JobQueue\JobQueueGroupFactory;
 use MediaWiki\JobQueue\JobSpecification;
 use MediaWiki\Maintenance\Maintenance;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\NotifyRequestJob;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\NotifyRequestJob;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 use Wikimedia\Timestamp\TimestampFormat;

@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 /** A header read from a tar stream. The name is exactly what the archive says and is not checked. */
 final readonly class TarEntry {

@@ -2,13 +2,13 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Hooks\Handlers;
+namespace Miraheze\RequestImport\Hooks\Handlers;
 
 use MediaWiki\Block\Hook\GetAllBlockActionsHook;
 use MediaWiki\Specials\Hook\LoginFormValidErrorMessagesHook;
 use MediaWiki\User\Hook\UserGetReservedNamesHook;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestManager;
 use Wikimedia\Rdbms\IConnectionProvider;
 
 class Main implements

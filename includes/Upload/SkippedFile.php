@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 /** An image file of an archive that is left out of the import, and why. */
 final readonly class SkippedFile {

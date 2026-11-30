@@ -2,12 +2,12 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Notices;
+namespace Miraheze\RequestImport\Notices;
 
 use MediaWiki\Context\IContextSource;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 
 /** Missing revisions are the only thing about the history that the requester needs to know. */
 final class PartialHistoryNotices implements NoticeProvider {

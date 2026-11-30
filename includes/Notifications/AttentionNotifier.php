@@ -2,14 +2,14 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Notifications;
+namespace Miraheze\RequestImport\Notifications;
 
 use MediaWiki\Notification\NotificationService;
 use MediaWiki\Notification\RecipientSet;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\User;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestManager;
 
 class AttentionNotifier {
 

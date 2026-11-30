@@ -2,13 +2,13 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use Generator;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Upload\ArchiveEntry;
-use Miraheze\ImportDump\Upload\ArchiveReader;
-use Miraheze\ImportDump\Upload\ExternalBinaries;
+use Miraheze\RequestImport\Upload\ArchiveEntry;
+use Miraheze\RequestImport\Upload\ArchiveReader;
+use Miraheze\RequestImport\Upload\ExternalBinaries;
 use ZipArchive;
 use function array_map;
 use function bzcompress;
@@ -25,8 +25,8 @@ use const PHP_INT_MAX;
 /**
  * @group RequestImport
  * @group medium
- * @covers \Miraheze\ImportDump\Upload\ArchiveReader
- * @covers \Miraheze\ImportDump\Upload\ArchiveEntry
+ * @covers \Miraheze\RequestImport\Upload\ArchiveReader
+ * @covers \Miraheze\RequestImport\Upload\ArchiveEntry
  */
 class ArchiveReaderTest extends MediaWikiIntegrationTestCase {
 

@@ -2,15 +2,15 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Closure;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Status\Status;
 use MediaWiki\Upload\UploadVerification;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Requirements\ExtensionRequirement;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Requirements\ExtensionRequirement;
 use Wikimedia\FileBackend\FSFile\TempFSFile;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use XMLReader;

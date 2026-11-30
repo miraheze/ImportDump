@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Requirements;
+namespace Miraheze\RequestImport\Requirements;
 
 use function array_all;
 use function array_map;

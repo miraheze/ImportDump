@@ -21,27 +21,27 @@
 		"ImportDumpAliases": "ImportDumpAliases.php"
 	},
 	"AutoloadNamespaces": {
-		"Miraheze\\ImportDump\\": "includes/",
-		"Miraheze\\ImportDump\\Maintenance\\": "maintenance/"
+		"Miraheze\\RequestImport\\": "includes/",
+		"Miraheze\\RequestImport\\Maintenance\\": "maintenance/"
 	},
 	"TestAutoloadNamespaces": {
-		"Miraheze\\ImportDump\\Tests\\": "tests/phpunit/"
+		"Miraheze\\RequestImport\\Tests\\": "tests/phpunit/"
 	},
 	"APIModules": {
 		"requestimportoutput": {
-			"class": "Miraheze\\ImportDump\\Api\\ApiRequestImportOutput",
+			"class": "Miraheze\\RequestImport\\Api\\ApiRequestImportOutput",
 			"services": [
 				"RequestImport.RequestManager"
 			]
 		},
 		"requestimportprogress": {
-			"class": "Miraheze\\ImportDump\\Api\\ApiRequestImportProgress",
+			"class": "Miraheze\\RequestImport\\Api\\ApiRequestImportProgress",
 			"services": [
 				"RequestImport.RequestManager"
 			]
 		},
 		"requestimportupload": {
-			"class": "Miraheze\\ImportDump\\Api\\ApiRequestImportUpload",
+			"class": "Miraheze\\RequestImport\\Api\\ApiRequestImportUpload",
 			"services": [
 				"ConnectionProvider"
 			]
@@ -49,7 +49,7 @@
 	},
 	"JobClasses": {
 		"ImportImagesJob": {
-			"class": "Miraheze\\ImportDump\\Jobs\\ImportImagesJob",
+			"class": "Miraheze\\RequestImport\\Jobs\\ImportImagesJob",
 			"services": [
 				"ConnectionProvider",
 				"RequestImport.Config",
@@ -61,7 +61,7 @@
 			"needsPage": false
 		},
 		"ImportXmlJob": {
-			"class": "Miraheze\\ImportDump\\Jobs\\ImportXmlJob",
+			"class": "Miraheze\\RequestImport\\Jobs\\ImportXmlJob",
 			"services": [
 				"ConnectionProvider",
 				"RequestImport.Config",
@@ -74,7 +74,7 @@
 			"needsPage": false
 		},
 		"NotifyRequestJob": {
-			"class": "Miraheze\\ImportDump\\Jobs\\NotifyRequestJob",
+			"class": "Miraheze\\RequestImport\\Jobs\\NotifyRequestJob",
 			"services": [
 				"RequestImport.Config",
 				"RequestImport.RequestManager",
@@ -84,7 +84,7 @@
 			"needsPage": false
 		},
 		"ProcessUploadJob": {
-			"class": "Miraheze\\ImportDump\\Jobs\\ProcessUploadJob",
+			"class": "Miraheze\\RequestImport\\Jobs\\ProcessUploadJob",
 			"services": [
 				"FormatterFactory",
 				"RequestImport.AttentionNotifier",
@@ -97,7 +97,7 @@
 			"needsPage": false
 		},
 		"StoreImportOutputJob": {
-			"class": "Miraheze\\ImportDump\\Jobs\\StoreImportOutputJob",
+			"class": "Miraheze\\RequestImport\\Jobs\\StoreImportOutputJob",
 			"services": [
 				"RequestImport.RequestManager"
 			],
@@ -116,8 +116,8 @@
 		"view-private-import-requests"
 	],
 	"LogActionsHandlers": {
-		"requestimport/*": "Miraheze\\ImportDump\\Logging\\RequestImportLogFormatter",
-		"requestimportprivate/*": "Miraheze\\ImportDump\\Logging\\RequestImportLogFormatter"
+		"requestimport/*": "Miraheze\\RequestImport\\Logging\\RequestImportLogFormatter",
+		"requestimportprivate/*": "Miraheze\\RequestImport\\Logging\\RequestImportLogFormatter"
 	},
 	"LogHeaders": {
 		"requestimport": "requestimport-log-header",
@@ -166,7 +166,7 @@
 	},
 	"SpecialPages": {
 		"RequestImport": {
-			"class": "Miraheze\\ImportDump\\Specials\\SpecialRequestImport",
+			"class": "Miraheze\\RequestImport\\Specials\\SpecialRequestImport",
 			"services": [
 				"ConnectionProvider",
 				"RequestImport.AttentionNotifier",
@@ -184,7 +184,7 @@
 			]
 		},
 		"RequestImportQueue": {
-			"class": "Miraheze\\ImportDump\\Specials\\SpecialRequestImportQueue",
+			"class": "Miraheze\\RequestImport\\Specials\\SpecialRequestImportQueue",
 			"services": [
 				"ConnectionProvider",
 				"RequestImport.ExtensionNames",
@@ -212,16 +212,16 @@
 	},
 	"HookHandlers": {
 		"Installer": {
-			"class": "Miraheze\\ImportDump\\Hooks\\Handlers\\Installer"
+			"class": "Miraheze\\RequestImport\\Hooks\\Handlers\\Installer"
 		},
 		"Main": {
-			"class": "Miraheze\\ImportDump\\Hooks\\Handlers\\Main",
+			"class": "Miraheze\\RequestImport\\Hooks\\Handlers\\Main",
 			"services": [
 				"ConnectionProvider"
 			]
 		},
 		"Notifications": {
-			"class": "Miraheze\\ImportDump\\Hooks\\Handlers\\Notifications",
+			"class": "Miraheze\\RequestImport\\Hooks\\Handlers\\Notifications",
 			"services": [
 				"ConnectionProvider"
 			]

@@ -2,11 +2,11 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Notices;
+namespace Miraheze\RequestImport\Notices;
 
 use MediaWiki\Context\IContextSource;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 
 /**
  * The results of the action that was just submitted, like a saved change or a refused one.

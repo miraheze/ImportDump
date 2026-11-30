@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Closure;
 use InvalidArgumentException;
@@ -11,7 +11,7 @@ use MediaWiki\Status\Status;
 use MediaWiki\Upload\Exception\UploadStashException;
 use MediaWiki\Upload\UploadFromChunks;
 use MediaWiki\User\User;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use StatusValue;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use function array_keys;

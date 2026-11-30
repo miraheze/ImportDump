@@ -2,11 +2,11 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests;
+namespace Miraheze\RequestImport\Tests;
 
 use Generator;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 
 /**

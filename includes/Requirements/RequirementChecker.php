@@ -2,10 +2,10 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Requirements;
+namespace Miraheze\RequestImport\Requirements;
 
 use MediaWiki\Config\ServiceOptions;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use function array_filter;
 use function array_values;
 use function in_array;

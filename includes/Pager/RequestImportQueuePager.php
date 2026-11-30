@@ -2,15 +2,15 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Pager;
+namespace Miraheze\RequestImport\Pager;
 
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Pager\TablePager;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\UserFactory;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 use Wikimedia\Rdbms\IConnectionProvider;
 use function htmlspecialchars;
 

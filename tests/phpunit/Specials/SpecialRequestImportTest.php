@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Specials;
+namespace Miraheze\RequestImport\Tests\Specials;
 
 use Generator;
 use MediaWiki\Context\DerivativeContext;
@@ -21,16 +21,16 @@ use MediaWiki\Upload\UploadStash;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Api\ApiRequestImportUpload;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Specials\SpecialRequestImport;
-use Miraheze\ImportDump\Tests\Upload\ZipFixture;
-use Miraheze\ImportDump\Upload\UploadedParts;
 use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;
+use Miraheze\RequestImport\Api\ApiRequestImportUpload;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Specials\SpecialRequestImport;
+use Miraheze\RequestImport\Tests\Upload\ZipFixture;
+use Miraheze\RequestImport\Upload\UploadedParts;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\TestingAccessWrapper;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
@@ -51,7 +51,7 @@ use const UPLOAD_ERR_OK;
  * @group RequestImport
  * @group Database
  * @group medium
- * @coversDefaultClass \Miraheze\ImportDump\Specials\SpecialRequestImport
+ * @coversDefaultClass \Miraheze\RequestImport\Specials\SpecialRequestImport
  */
 class SpecialRequestImportTest extends SpecialPageTestBase {
 

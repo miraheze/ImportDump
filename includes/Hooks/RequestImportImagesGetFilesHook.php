@@ -2,9 +2,9 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Hooks;
+namespace Miraheze\RequestImport\Hooks;
 
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestManager;
 
 interface RequestImportImagesGetFilesHook {
 

@@ -2,14 +2,14 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Progress;
+namespace Miraheze\RequestImport\Tests\Unit\Progress;
 
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Progress\ImportProgress;
+use Miraheze\RequestImport\Progress\ImportProgress;
 use Wikimedia\ObjectCache\HashBagOStuff;
 
 /**
- * @covers \Miraheze\ImportDump\Progress\ImportProgress
+ * @covers \Miraheze\RequestImport\Progress\ImportProgress
  */
 class ImportProgressTest extends MediaWikiUnitTestCase {
 

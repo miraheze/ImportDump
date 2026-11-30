@@ -2,14 +2,14 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Requirements;
+namespace Miraheze\RequestImport\Tests\Unit\Requirements;
 
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Requirements\ExtensionRequirement;
+use Miraheze\RequestImport\Requirements\ExtensionRequirement;
 use function array_keys;
 
 /**
- * @covers \Miraheze\ImportDump\Requirements\ExtensionRequirement
+ * @covers \Miraheze\RequestImport\Requirements\ExtensionRequirement
  */
 class ExtensionRequirementTest extends MediaWikiUnitTestCase {
 

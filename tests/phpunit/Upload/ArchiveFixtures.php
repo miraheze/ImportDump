@@ -4,14 +4,14 @@ declare( strict_types = 1 );
 
 // @phan-file-suppress PhanUndeclaredMethod, PhanPluginUnknownObjectMethodCall
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Utils\ExecutableFinder;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Upload\ArchiveReader;
-use Miraheze\ImportDump\Upload\ExternalBinaries;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Upload\ArchiveReader;
+use Miraheze\RequestImport\Upload\ExternalBinaries;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use function file_put_contents;
 use function is_string;

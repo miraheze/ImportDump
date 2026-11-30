@@ -2,10 +2,10 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Jobs;
+namespace Miraheze\RequestImport\Jobs;
 
 use MediaWiki\JobQueue\Job;
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestManager;
 
 /**
  * Stores a part of what the script of an import printed, or with the reset param, removes all the parts.

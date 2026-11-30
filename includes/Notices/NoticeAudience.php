@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Notices;
+namespace Miraheze\RequestImport\Notices;
 
 /** Who a provider shows its notices to. */
 enum NoticeAudience {

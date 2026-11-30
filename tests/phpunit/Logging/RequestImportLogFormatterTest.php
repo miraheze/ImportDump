@@ -2,14 +2,14 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Logging;
+namespace Miraheze\RequestImport\Tests\Logging;
 
 use MediaWiki\Logging\DatabaseLogEntry;
 use MediaWiki\Logging\ManualLogEntry;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Title\TitleValue;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Logging\RequestImportLogFormatter;
+use Miraheze\RequestImport\Logging\RequestImportLogFormatter;
 use function html_entity_decode;
 use const ENT_QUOTES;
 use const NS_SPECIAL;
@@ -18,7 +18,7 @@ use const NS_SPECIAL;
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Logging\RequestImportLogFormatter
+ * @covers \Miraheze\RequestImport\Logging\RequestImportLogFormatter
  */
 class RequestImportLogFormatterTest extends MediaWikiIntegrationTestCase {
 

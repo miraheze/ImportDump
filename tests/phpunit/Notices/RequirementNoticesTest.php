@@ -2,20 +2,20 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Notices;
+namespace Miraheze\RequestImport\Tests\Notices;
 
 use MediaWiki\Context\RequestContext;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Notices\NoticeSeverity;
-use Miraheze\ImportDump\Notices\RequestNotice;
-use Miraheze\ImportDump\Notices\RequirementNotices;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Requirements\RequirementProblem;
-use Miraheze\ImportDump\Requirements\RequirementProblemKind;
+use Miraheze\RequestImport\Notices\NoticeSeverity;
+use Miraheze\RequestImport\Notices\RequestNotice;
+use Miraheze\RequestImport\Notices\RequirementNotices;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Requirements\RequirementProblem;
+use Miraheze\RequestImport\Requirements\RequirementProblemKind;
 
 /**
- * @covers \Miraheze\ImportDump\Notices\RequirementNotices
+ * @covers \Miraheze\RequestImport\Notices\RequirementNotices
  * @group RequestImport
  * @group medium
  */

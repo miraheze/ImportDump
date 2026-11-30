@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Maintenance;
+namespace Miraheze\RequestImport\Tests\Maintenance;
 
 use MediaWiki\Logging\LogEntryBase;
 use MediaWiki\Logging\ManualLogEntry;
@@ -11,7 +11,7 @@ use MediaWiki\Message\Message;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Maintenance\MigrateLogParams;
+use Miraheze\RequestImport\Maintenance\MigrateLogParams;
 use Wikimedia\TestingAccessWrapper;
 use const NS_SPECIAL;
 
@@ -19,7 +19,7 @@ use const NS_SPECIAL;
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Maintenance\MigrateLogParams
+ * @covers \Miraheze\RequestImport\Maintenance\MigrateLogParams
  */
 class MigrateLogParamsTest extends MaintenanceBaseTestCase {
 

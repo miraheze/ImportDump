@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Viewer;
+namespace Miraheze\RequestImport\Viewer;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Context\IContextSource;
@@ -10,12 +10,12 @@ use MediaWiki\Exception\UserNotLoggedIn;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Message\Message;
 use MediaWiki\User\User;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Notices\ActionOutcomeNotices;
-use Miraheze\ImportDump\Notices\NoticeSeverity;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Notices\ActionOutcomeNotices;
+use Miraheze\RequestImport\Notices\NoticeSeverity;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use function array_column;
 use function array_unique;
 use function implode;

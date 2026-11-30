@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Logging;
+namespace Miraheze\RequestImport\Logging;
 
 use MediaWiki\Logging\LogFormatter;
 use MediaWiki\Message\Message;

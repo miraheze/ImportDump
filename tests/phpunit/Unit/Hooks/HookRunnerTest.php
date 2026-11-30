@@ -2,18 +2,18 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Hooks;
+namespace Miraheze\RequestImport\Tests\Unit\Hooks;
 
 use BackedEnum;
 use Generator;
 use MediaWiki\Tests\HookContainer\HookRunnerTestBase;
-use Miraheze\ImportDump\Hooks\HookRunner;
+use Miraheze\RequestImport\Hooks\HookRunner;
 use ReflectionNamedType;
 use ReflectionParameter;
 use function is_subclass_of;
 
 /**
- * @covers \Miraheze\ImportDump\Hooks\HookRunner
+ * @covers \Miraheze\RequestImport\Hooks\HookRunner
  */
 class HookRunnerTest extends HookRunnerTestBase {
 

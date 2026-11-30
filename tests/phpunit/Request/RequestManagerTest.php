@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Request;
+namespace Miraheze\RequestImport\Tests\Request;
 
 use Generator;
 use MediaWiki\FileRepo\LocalRepo;
@@ -22,19 +22,19 @@ use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Notifications\AttentionNotifier;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStage;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
-use Miraheze\ImportDump\Requirements\RequirementProblem;
-use Miraheze\ImportDump\Requirements\RequirementProblemKind;
-use Miraheze\ImportDump\Tests\IsolatesManageWikiTrait;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Notifications\AttentionNotifier;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Requirements\RequirementProblem;
+use Miraheze\RequestImport\Requirements\RequirementProblemKind;
+use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use stdClass;
 use Wikimedia\FileBackend\FileBackend;
 use Wikimedia\FileBackend\FSFileBackend;
@@ -56,7 +56,7 @@ use function wfTimestamp;
  * @group RequestImport
  * @group Database
  * @group medium
- * @coversDefaultClass \Miraheze\ImportDump\Request\RequestManager
+ * @coversDefaultClass \Miraheze\RequestImport\Request\RequestManager
  */
 class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
@@ -1198,7 +1198,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [ 'sysop', 'bureaucrat' ], $received );
 	}
 
-	/** @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify */
+	/** @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify */
 	public function testRequesterIsToldWhenTheImportCannotStart(): void {
 		$captured = [];
 		$service = $this->createMock( NotificationService::class );
@@ -1238,7 +1238,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 * @param string[] $rights
 	 * @param ?string[] $groups
 	 * @param array<string, bool> $requirements
-	 * @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify
+	 * @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify
 	 * @dataProvider provideNoRequirementNotification
 	 */
 	public function testRequesterIsNotToldOtherwise(
@@ -1268,7 +1268,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
-	/** @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify */
+	/** @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify */
 	public function testRequesterIsToldAboutPartialHistory(): void {
 		$captured = [];
 		$service = $this->createMock( NotificationService::class );
@@ -1296,7 +1296,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify
+	 * @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify
 	 * @dataProvider provideHistoryWithoutProblem
 	 */
 	public function testRequesterIsNotToldAboutOtherHistory( ?RequestHistory $history ): void {
@@ -1544,7 +1544,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	public function testGetVerificationProgress(): void {
 		$manager = $this->getRequestManager( id: 1 );
 		$progress = $this->getServiceContainer()->getService( 'RequestImport.VerificationProgress' );
-		'@phan-var \Miraheze\ImportDump\Progress\VerificationProgress $progress';
+		'@phan-var \Miraheze\RequestImport\Progress\VerificationProgress $progress';
 
 		$this->assertNull( $manager->getVerificationProgress() );
 
@@ -1585,7 +1585,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	public function testRetryVerification(): void {
 		$manager = $this->getRequestManager( id: 1 );
 		$progress = $this->getServiceContainer()->getService( 'RequestImport.VerificationProgress' );
-		'@phan-var \Miraheze\ImportDump\Progress\VerificationProgress $progress';
+		'@phan-var \Miraheze\RequestImport\Progress\VerificationProgress $progress';
 
 		$progress->set( 1, 'checking', 40 );
 

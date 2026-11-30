@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Viewer;
+namespace Miraheze\RequestImport\Viewer;
 
 use Closure;
 use MediaWiki\HTMLForm\OOUIHTMLForm;

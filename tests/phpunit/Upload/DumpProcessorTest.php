@@ -2,19 +2,19 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use Generator;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Status\Status;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Upload\ArchiveReader;
-use Miraheze\ImportDump\Upload\DumpProcessor;
-use Miraheze\ImportDump\Upload\DumpResult;
-use Miraheze\ImportDump\Upload\ExternalBinaries;
-use Miraheze\ImportDump\Upload\PageCounter;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Upload\ArchiveReader;
+use Miraheze\RequestImport\Upload\DumpProcessor;
+use Miraheze\RequestImport\Upload\DumpResult;
+use Miraheze\RequestImport\Upload\ExternalBinaries;
+use Miraheze\RequestImport\Upload\PageCounter;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use function array_column;
 use function array_map;
@@ -37,8 +37,8 @@ use function substr_count;
 /**
  * @group RequestImport
  * @group medium
- * @covers \Miraheze\ImportDump\Upload\DumpProcessor
- * @covers \Miraheze\ImportDump\Upload\DumpResult
+ * @covers \Miraheze\RequestImport\Upload\DumpProcessor
+ * @covers \Miraheze\RequestImport\Upload\DumpResult
  */
 class DumpProcessorTest extends MediaWikiIntegrationTestCase {
 

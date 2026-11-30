@@ -2,17 +2,17 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Jobs;
+namespace Miraheze\RequestImport\Tests\Jobs;
 
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\MainConfigNames;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Jobs\StoreImportOutputJob;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\Jobs\StoreImportOutputJob;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use Wikimedia\FileBackend\FSFileBackend;
 use Wikimedia\Mime\MimeAnalyzer;
 use Wikimedia\ObjectCache\WANObjectCache;
@@ -22,7 +22,7 @@ use Wikimedia\Timestamp\ConvertibleTimestamp;
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Jobs\StoreImportOutputJob
+ * @covers \Miraheze\RequestImport\Jobs\StoreImportOutputJob
  */
 class StoreImportOutputJobTest extends MediaWikiIntegrationTestCase {
 

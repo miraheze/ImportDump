@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Jobs;
+namespace Miraheze\RequestImport\Tests\Jobs;
 
 use Generator;
 use MediaWiki\FileRepo\LocalRepo;
@@ -12,16 +12,16 @@ use MediaWiki\Upload\Exception\UploadStashFileNotFoundException;
 use MediaWiki\Upload\UploadStash;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
-use Miraheze\ImportDump\Tests\IsolatesManageWikiTrait;
-use Miraheze\ImportDump\Tests\Upload\TarFixture;
-use Miraheze\ImportDump\Tests\Upload\ZipFixture;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Tests\Upload\TarFixture;
+use Miraheze\RequestImport\Tests\Upload\ZipFixture;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use Wikimedia\FileBackend\FileBackend;
 use Wikimedia\FileBackend\FSFileBackend;
 use Wikimedia\Mime\MimeAnalyzer;
@@ -40,7 +40,7 @@ use function substr_count;
  * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Jobs\ProcessUploadJob
+ * @covers \Miraheze\RequestImport\Jobs\ProcessUploadJob
  */
 class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 

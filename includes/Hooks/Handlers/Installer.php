@@ -2,13 +2,13 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Hooks\Handlers;
+namespace Miraheze\RequestImport\Hooks\Handlers;
 
 use MediaWiki\Installer\Hook\LoadExtensionSchemaUpdatesHook;
-use Miraheze\ImportDump\Maintenance\MigrateEchoTypes;
-use Miraheze\ImportDump\Maintenance\MigrateLogParams;
-use Miraheze\ImportDump\Maintenance\MigrateLogTypes;
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Maintenance\MigrateEchoTypes;
+use Miraheze\RequestImport\Maintenance\MigrateLogParams;
+use Miraheze\RequestImport\Maintenance\MigrateLogTypes;
+use Miraheze\RequestImport\Request\RequestManager;
 
 class Installer implements LoadExtensionSchemaUpdatesHook {
 

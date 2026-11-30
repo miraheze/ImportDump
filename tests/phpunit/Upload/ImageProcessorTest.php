@@ -2,17 +2,17 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use Generator;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Status\Status;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Upload\ImageProcessor;
-use Miraheze\ImportDump\Upload\ImageResult;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Upload\ImageProcessor;
+use Miraheze\RequestImport\Upload\ImageResult;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use Wikimedia\Message\ScalarParam;
 use function array_column;
@@ -28,8 +28,8 @@ use function strlen;
 /**
  * @group RequestImport
  * @group medium
- * @covers \Miraheze\ImportDump\Upload\ImageProcessor
- * @covers \Miraheze\ImportDump\Upload\ImageResult
+ * @covers \Miraheze\RequestImport\Upload\ImageProcessor
+ * @covers \Miraheze\RequestImport\Upload\ImageResult
  */
 class ImageProcessorTest extends MediaWikiIntegrationTestCase {
 

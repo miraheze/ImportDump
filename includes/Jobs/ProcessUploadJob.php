@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Jobs;
+namespace Miraheze\RequestImport\Jobs;
 
 use Closure;
 use MediaWiki\Context\RequestContext;
@@ -14,17 +14,17 @@ use MediaWiki\Status\Status;
 use MediaWiki\Upload\Exception\UploadStashException;
 use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
-use Miraheze\ImportDump\Notifications\AttentionNotifier;
-use Miraheze\ImportDump\Progress\VerificationProgress;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
-use Miraheze\ImportDump\Upload\DumpProcessor;
-use Miraheze\ImportDump\Upload\DumpResult;
-use Miraheze\ImportDump\Upload\ImageProcessor;
-use Miraheze\ImportDump\Upload\ImageResult;
-use Miraheze\ImportDump\Upload\RequestImportUploadFromChunks;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\Notifications\AttentionNotifier;
+use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Upload\DumpProcessor;
+use Miraheze\RequestImport\Upload\DumpResult;
+use Miraheze\RequestImport\Upload\ImageProcessor;
+use Miraheze\RequestImport\Upload\ImageResult;
+use Miraheze\RequestImport\Upload\RequestImportUploadFromChunks;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use Wikimedia\FileBackend\FSFile\TempFSFile;
 use function array_chunk;
 use function array_filter;

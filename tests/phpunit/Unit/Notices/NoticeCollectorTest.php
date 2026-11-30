@@ -2,26 +2,26 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Notices;
+namespace Miraheze\RequestImport\Tests\Unit\Notices;
 
 use MediaWiki\Context\IContextSource;
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Notices\NoticeAudience;
-use Miraheze\ImportDump\Notices\NoticeCollector;
-use Miraheze\ImportDump\Notices\NoticeProvider;
-use Miraheze\ImportDump\Notices\NoticeResult;
-use Miraheze\ImportDump\Notices\NoticeRole;
-use Miraheze\ImportDump\Notices\NoticeSeverity;
-use Miraheze\ImportDump\Notices\RequestNotice;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Notices\NoticeAudience;
+use Miraheze\RequestImport\Notices\NoticeCollector;
+use Miraheze\RequestImport\Notices\NoticeProvider;
+use Miraheze\RequestImport\Notices\NoticeResult;
+use Miraheze\RequestImport\Notices\NoticeRole;
+use Miraheze\RequestImport\Notices\NoticeSeverity;
+use Miraheze\RequestImport\Notices\RequestNotice;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 use function array_map;
 use function array_merge;
 
 /**
- * @covers \Miraheze\ImportDump\Notices\NoticeCollector
- * @covers \Miraheze\ImportDump\Notices\NoticeResult
- * @covers \Miraheze\ImportDump\Notices\RequestNotice
+ * @covers \Miraheze\RequestImport\Notices\NoticeCollector
+ * @covers \Miraheze\RequestImport\Notices\NoticeResult
+ * @covers \Miraheze\RequestImport\Notices\RequestNotice
  */
 class NoticeCollectorTest extends MediaWikiUnitTestCase {
 
