@@ -312,10 +312,6 @@
 			"value": null,
 			"description": "Size in bytes from which files are uploaded in chunks. It can only lower the point that PHP's upload limit and $wgMaxUploadSize already set. Leave as null to chunk only the files that are too big to be uploaded at once."
 		},
-		"RequestImportDumpCommand": {
-			"value": "php {IP}/maintenance/importDump.php --wiki={wiki} --username-prefix=\"{username-prefix}\" {file-path}",
-			"description": "Generated maintenance script command to use. If $wgRequestImportEnableAutomatedJob is enabled, this is not displayed unless the status is 'failed'."
-		},
 		"RequestImportEnableAutomatedJob": {
 			"value": false,
 			"description": "Whether to enable a job where a reviewer just has to 'approve' an import and job handles everything else. You can use the RequestImportXmlGetFile hook to manipulate how the job gets the XML file."
@@ -402,6 +398,10 @@
 		"RequestImportUsersNotifiedOnFailedImports": {
 			"value": [],
 			"description": "Array of usernames to send email notifications to for failed imports. Users listed here must have a verified email address on their account. Notifications are sent through the notification system of MediaWiki, so they are only delivered if an extension that handles notifications, such as Echo, is installed. This doesn't do anything if $wgRequestImportEnableAutomatedJob is not enabled."
+		},
+		"RequestImportXmlCommand": {
+			"value": "php {IP}/maintenance/importDump.php --wiki={wiki} --username-prefix=\"{username-prefix}\" {file-path}",
+			"description": "Generated maintenance script command to use. If $wgRequestImportEnableAutomatedJob is enabled, this is not displayed unless the status is 'failed'."
 		}
 	},
 	"ConfigRegistry": {
