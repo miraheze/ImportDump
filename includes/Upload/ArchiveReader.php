@@ -417,7 +417,7 @@ final class ArchiveReader {
 			return Status::newFatal( 'requestimport-archive-binary-unavailable' );
 		}
 
-		$temp = $this->tempFSFileFactory->newTempFSFile( 'importdump-xz', 'tmp' );
+		$temp = $this->tempFSFileFactory->newTempFSFile( 'requestimport-xz', 'tmp' );
 		if ( !$temp ) {
 			return Status::newFatal( 'requestimport-archive-unreadable' );
 		}
@@ -473,7 +473,7 @@ final class ArchiveReader {
 		}
 
 		if ( !$this->xz || $this->xz['path'] !== $path ) {
-			$temp = $this->tempFSFileFactory->newTempFSFile( 'importdump-xz', 'tmp' );
+			$temp = $this->tempFSFileFactory->newTempFSFile( 'requestimport-xz', 'tmp' );
 			if ( !$temp ) {
 				return Status::newFatal( 'requestimport-archive-unreadable' );
 			}
@@ -508,7 +508,7 @@ final class ArchiveReader {
 			return Status::newFatal( 'requestimport-archive-binary-unavailable' );
 		}
 
-		$temp = $this->tempFSFileFactory->newTempFSFile( 'importdump-7z', 'tmp' );
+		$temp = $this->tempFSFileFactory->newTempFSFile( 'requestimport-7z', 'tmp' );
 		if ( !$temp ) {
 			return Status::newFatal( 'requestimport-archive-unreadable' );
 		}
@@ -629,7 +629,7 @@ final class ArchiveReader {
 			return null;
 		}
 
-		$temp = $this->tempFSFileFactory->newTempFSFile( 'importdump-7z', 'tmp' );
+		$temp = $this->tempFSFileFactory->newTempFSFile( 'requestimport-7z', 'tmp' );
 		if ( !$temp ) {
 			return null;
 		}

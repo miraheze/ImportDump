@@ -218,7 +218,7 @@ class DumpProcessor {
 			return $this->extractAndMerge( $path, $format, $entries, $onProgress );
 		}
 
-		$tempFile = $this->tempFSFileFactory->newTempFSFile( 'importdump', 'xml' );
+		$tempFile = $this->tempFSFileFactory->newTempFSFile( 'requestimport', 'xml' );
 		if ( !$tempFile ) {
 			return Status::newFatal( 'requestimport-archive-unreadable' );
 		}
@@ -258,7 +258,7 @@ class DumpProcessor {
 		$maxSize = (int)$this->options->get( ConfigNames::MaxExtractedSize );
 		$total = count( $entries );
 
-		$merged = $this->tempFSFileFactory->newTempFSFile( 'importdump', 'xml' );
+		$merged = $this->tempFSFileFactory->newTempFSFile( 'requestimport', 'xml' );
 		if ( !$merged ) {
 			return Status::newFatal( 'requestimport-archive-unreadable' );
 		}
@@ -271,7 +271,7 @@ class DumpProcessor {
 				$onProgress( self::STAGE_EXTRACTING, intdiv( $position * 100, $total ) );
 			}
 
-			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'importdump', 'xml' );
+			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'requestimport', 'xml' );
 			if ( !$tempFile ) {
 				return Status::newFatal( 'requestimport-archive-unreadable' );
 			}

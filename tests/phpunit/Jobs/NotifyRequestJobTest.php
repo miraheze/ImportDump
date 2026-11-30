@@ -21,7 +21,7 @@ use Wikimedia\Timestamp\ConvertibleTimestamp;
 use function array_map;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Jobs\NotifyRequestJob

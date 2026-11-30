@@ -10,7 +10,7 @@ use MediaWiki\WikiMap\WikiMap;
 use Miraheze\ImportDump\Maintenance\MigrateEchoTypes;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Maintenance\MigrateEchoTypes

@@ -19,7 +19,7 @@ use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Jobs\StoreImportOutputJob

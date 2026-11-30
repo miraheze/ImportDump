@@ -15,7 +15,7 @@ use const ENT_QUOTES;
 use const NS_SPECIAL;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Logging\RequestImportLogFormatter

@@ -116,7 +116,7 @@ class RequestImportUploadFromChunks extends UploadFromChunks {
 
 		$factory = $services->get( 'RequestImport.TempFSFileFactory' );
 		'@phan-var TempFSFileFactory $factory';
-		$file = $factory->newTempFSFile( 'importdump-chunks', '' );
+		$file = $factory->newTempFSFile( 'requestimport-chunks', '' );
 		$target = $file ? fopen( $file->getPath(), 'wb' ) : false;
 		if ( !$file || $target === false ) {
 			return Status::newFatal( 'requestimport-archive-unreadable' );

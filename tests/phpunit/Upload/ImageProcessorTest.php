@@ -26,7 +26,7 @@ use function str_repeat;
 use function strlen;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group medium
  * @covers \Miraheze\ImportDump\Upload\ImageProcessor
  * @covers \Miraheze\ImportDump\Upload\ImageResult

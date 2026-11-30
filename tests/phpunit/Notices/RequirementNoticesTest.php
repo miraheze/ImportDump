@@ -16,7 +16,7 @@ use Miraheze\ImportDump\Requirements\RequirementProblemKind;
 
 /**
  * @covers \Miraheze\ImportDump\Notices\RequirementNotices
- * @group ImportDump
+ * @group RequestImport
  * @group medium
  */
 class RequirementNoticesTest extends MediaWikiIntegrationTestCase {

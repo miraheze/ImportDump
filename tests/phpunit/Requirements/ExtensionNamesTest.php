@@ -16,7 +16,7 @@ use function mkdir;
 
 /**
  * @covers \Miraheze\ImportDump\Requirements\ExtensionNames
- * @group ImportDump
+ * @group RequestImport
  * @group medium
  */
 class ExtensionNamesTest extends MediaWikiIntegrationTestCase {
@@ -24,7 +24,7 @@ class ExtensionNamesTest extends MediaWikiIntegrationTestCase {
 	private function getExtensionNames(): ExtensionNames {
 		$directory = $this->getNewTempDirectory();
 		$this->addExtension( $directory, 'Named', [ 'namemsg' => 'mainpage' ] );
-		$this->addExtension( $directory, 'MissingMessage', [ 'namemsg' => 'importdump-no-such-message' ] );
+		$this->addExtension( $directory, 'MissingMessage', [ 'namemsg' => 'requestimport-no-such-message' ] );
 		$this->addExtension( $directory, 'Unnamed', [] );
 
 		return new ExtensionNames(

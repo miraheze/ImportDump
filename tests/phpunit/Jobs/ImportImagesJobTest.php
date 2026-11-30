@@ -30,7 +30,7 @@ use function file_put_contents;
 use function is_dir;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  * @covers \Miraheze\ImportDump\Jobs\ImportImagesJob

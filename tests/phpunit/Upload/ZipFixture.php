@@ -19,7 +19,7 @@ final class ZipFixture {
 	 * @return string The bytes of the ZIP.
 	 */
 	public static function build( array $entries ): string {
-		$path = tempnam( sys_get_temp_dir(), 'importdump' );
+		$path = tempnam( sys_get_temp_dir(), 'requestimport' );
 		if ( $path === false ) {
 			throw new RuntimeException( 'Could not create a temporary file.' );
 		}

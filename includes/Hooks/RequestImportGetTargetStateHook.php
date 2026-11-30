@@ -12,7 +12,7 @@ interface RequestImportGetTargetStateHook {
 	 * not known, in which case handlers are only told to check it themselves.
 	 *
 	 * It also reports the rights that the requester has on the target wiki. Requesters are only
-	 * shown what the target wiki is missing if they have the rights that ImportDump needs there,
+	 * shown what the target wiki is missing if they have the rights that RequestImport needs there,
 	 * because it would otherwise reveal how a wiki that they have no access to is set up.
 	 *
 	 * @param string $target The database name of the target wiki.

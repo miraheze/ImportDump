@@ -11,7 +11,7 @@ use function get_object_vars;
 use const PHP_INT_MAX;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group medium
  * @covers \Miraheze\ImportDump\Upload\ExternalBinaries
  */
