@@ -68,7 +68,7 @@
 	"requestimport-duplicate-comment": "Unable to resubmit the same comment as your previous request.",
 	"requestimport-duplicate-request": "Unable to submit this request. It is too similar to an already open request.",
 	"requestimport-edit-success": "Request successfully edited.",
-	"requestimport-extensionname": "ImportDump",
+	"requestimport-extensionname": "RequestImport",
 	"requestimport-header-comment-withtimestamp": "Comment given by $1 at $2",
 	"requestimport-help-overwrite": "Files that are already on the wiki are skipped unless this is checked. Checking it replaces them with the imported files. It cannot be changed once the import has started.",
 	"requestimport-help-reason": "Please describe in detail the reason you are making this import request.",
