@@ -26,7 +26,7 @@ class MigrateLogTypes extends LoggedUpdateMaintenance {
 
 	/** @inheritDoc */
 	protected function getUpdateKey(): string {
-		return 'ImportDump-MigrateLogTypes';
+		return 'RequestImport-MigrateLogTypes';
 	}
 
 	/** @inheritDoc */
