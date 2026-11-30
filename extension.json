@@ -13,12 +13,12 @@
 		}
 	},
 	"MessagesDirs": {
-		"ImportDump": [
+		"RequestImport": [
 			"i18n"
 		]
 	},
 	"ExtensionMessagesFiles": {
-		"ImportDumpAliases": "ImportDumpAliases.php"
+		"RequestImportAliases": "RequestImportAliases.php"
 	},
 	"AutoloadNamespaces": {
 		"Miraheze\\RequestImport\\": "includes/",
