@@ -54,7 +54,7 @@ class OOUIHTMLFormTabs extends OOUIHTMLForm {
 		$tabPanels = [];
 		foreach ( $this->mFieldTree as $key => $val ) {
 			if ( !is_array( $val ) ) {
-				LoggerFactory::getInstance( 'ImportDump' )->debug(
+				LoggerFactory::getInstance( 'RequestImport' )->debug(
 					'Encountered a field not attached to a section: {key}',
 					[ 'key' => $key ]
 				);
