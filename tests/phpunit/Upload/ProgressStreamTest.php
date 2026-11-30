@@ -83,7 +83,7 @@ class ProgressStreamTest extends MediaWikiIntegrationTestCase {
 		// @phan-suppress-next-line PhanUnusedPublicNoOverrideMethodParameter
 		ProgressStream::url( $this->newFile( 'content' ), static fn ( int $percent ) => null );
 
-		$this->assertFalse( AtEase::quietCall( 'file_get_contents', 'importdump-progress://unknown' ) );
+		$this->assertFalse( AtEase::quietCall( 'file_get_contents', 'requestimport-progress://unknown' ) );
 	}
 
 	public function testReleasedUrlCannotBeOpened(): void {

@@ -30,7 +30,7 @@ use function substr;
  */
 final class ProgressStream {
 
-	private const string PROTOCOL = 'importdump-progress';
+	private const string PROTOCOL = 'requestimport-progress';
 
 	/** @var array<string, array{string, Closure}> */
 	private static array $sources = [];
