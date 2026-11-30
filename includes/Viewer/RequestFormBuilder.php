@@ -94,7 +94,7 @@ class RequestFormBuilder {
 				'label-message' => 'requestimport-label-reason',
 				'default' => $this->requestManager->getReason(),
 				'raw' => true,
-				'cssclass' => 'ext-importdump-infuse',
+				'cssclass' => 'ext-requestimport-infuse',
 				'section' => 'details',
 			],
 		];
@@ -249,7 +249,7 @@ class RequestFormBuilder {
 						] ),
 						'default' => $status->value,
 						'disabled' => !$validRequest,
-						'cssclass' => 'ext-importdump-infuse',
+						'cssclass' => 'ext-requestimport-infuse',
 						'section' => 'handling',
 					],
 					'submit-handle' => [
@@ -345,7 +345,7 @@ class RequestFormBuilder {
 						],
 						'default' => $status->value,
 						'disabled' => !$validRequest,
-						'cssclass' => 'ext-importdump-infuse',
+						'cssclass' => 'ext-requestimport-infuse',
 						'section' => 'handling',
 					],
 					'handle-comment' => [
@@ -396,13 +396,13 @@ class RequestFormBuilder {
 
 	/** The tab with what the script of the import printed, which only handlers see. */
 	private function getOutputDescriptor(): array {
-		$this->context->getOutput()->addModules( [ 'ext.importdump.output' ] );
+		$this->context->getOutput()->addModules( [ 'ext.requestimport.output' ] );
 
 		return [
 			'output' => [
 				'type' => 'info',
 				'default' => Html::element( 'pre', [
-					'class' => 'ext-importdump-output',
+					'class' => 'ext-requestimport-output',
 					'data-request-id' => $this->requestManager->getID(),
 				] ),
 				'raw' => true,

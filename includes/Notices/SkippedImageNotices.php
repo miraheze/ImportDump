@@ -110,6 +110,6 @@ final class SkippedImageNotices implements NoticeProvider {
 			);
 		}
 
-		return Html::rawElement( 'details', [ 'class' => 'ext-importdump-skipped' ], $html );
+		return Html::rawElement( 'details', [ 'class' => 'ext-requestimport-skipped' ], $html );
 	}
 }

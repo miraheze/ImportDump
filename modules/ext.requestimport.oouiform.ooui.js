@@ -2,11 +2,11 @@
 	$( () => {
 		let switchingNoHash;
 
-		const tabs = OO.ui.infuse( $( '.ext-importdump-tabs' ) );
-		tabs.$element.addClass( 'ext-importdump-tabs-infused' );
+		const tabs = OO.ui.infuse( $( '.ext-requestimport-tabs' ) );
+		tabs.$element.addClass( 'ext-requestimport-tabs-infused' );
 
 		function enhancePanel( panel ) {
-			const $infuse = $( panel.$element ).find( '.ext-importdump-infuse' );
+			const $infuse = $( panel.$element ).find( '.ext-requestimport-infuse' );
 			$infuse.each( function () {
 				try {
 					OO.ui.infuse( this );
@@ -47,7 +47,7 @@
 		 * @param {boolean} [noHash] A hash will be set according to the current
 		 *  open section. Use this flag to suppress this.
 		 */
-		function switchImportDumpTab( name, noHash ) {
+		function switchRequestImportTab( name, noHash ) {
 			if ( noHash ) {
 				switchingNoHash = true;
 			}
@@ -64,15 +64,15 @@
 			const hash = location.hash;
 			let matchedElement, $parentSection;
 			if ( hash.match( /^#mw-section-[\w-]+$/ ) ) {
-				mw.storage.session.remove( 'importdump-prevTab' );
-				switchImportDumpTab( hash.slice( 1 ) );
+				mw.storage.session.remove( 'requestimport-prevTab' );
+				switchRequestImportTab( hash.slice( 1 ) );
 			} else if ( hash.match( /^#mw-[\w-]+$/ ) ) {
 				matchedElement = document.getElementById( hash.slice( 1 ) );
-				$parentSection = $( matchedElement ).closest( '.ext-importdump-section-fieldset' );
+				$parentSection = $( matchedElement ).closest( '.ext-requestimport-section-fieldset' );
 				if ( $parentSection.length ) {
-					mw.storage.session.remove( 'importdump-prevTab' );
+					mw.storage.session.remove( 'requestimport-prevTab' );
 					// Switch to proper tab and scroll to selected item.
-					switchImportDumpTab( $parentSection.attr( 'id' ), true );
+					switchRequestImportTab( $parentSection.attr( 'id' ), true );
 					matchedElement.scrollIntoView();
 				}
 			}
@@ -83,23 +83,23 @@
 			if ( hash.match( /^#mw-[\w-]+/ ) ) {
 				detectHash();
 			} else if ( hash === '' ) {
-				switchImportDumpTab( $( '[id*=mw-section-]' ).attr( 'id' ), true );
+				switchRequestImportTab( $( '[id*=mw-section-]' ).attr( 'id' ), true );
 			}
 		} )
 			// Run the function immediately to select the proper tab on startup.
 			.trigger( 'hashchange' );
 
 		// Restore the active tab after saving
-		const previousTab = mw.storage.session.get( 'importdump-prevTab' );
+		const previousTab = mw.storage.session.get( 'requestimport-prevTab' );
 		if ( previousTab ) {
-			switchImportDumpTab( previousTab, true );
+			switchRequestImportTab( previousTab, true );
 			// Deleting the key, the tab states should be reset until we press Save
-			mw.storage.session.remove( 'importdump-prevTab' );
+			mw.storage.session.remove( 'requestimport-prevTab' );
 		}
 
-		$( '#importdump-form' ).on( 'submit', () => {
+		$( '#requestimport-request-viewer' ).on( 'submit', () => {
 			const value = tabs.getCurrentTabPanelName();
-			mw.storage.session.set( 'importdump-prevTab', value );
+			mw.storage.session.set( 'requestimport-prevTab', value );
 		} );
 	} );
 }() );

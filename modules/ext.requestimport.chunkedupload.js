@@ -173,9 +173,9 @@
 		}
 
 		const progress = new OO.ui.ProgressBarWidget( { progress: 0 } );
-		const $status = $( '<p>' ).addClass( 'ext-importdump-chunkedupload-status' );
+		const $status = $( '<p>' ).addClass( 'ext-requestimport-chunkedupload-status' );
 		const $wrapper = $( '<div>' )
-			.addClass( 'ext-importdump-chunkedupload' )
+			.addClass( 'ext-requestimport-chunkedupload' )
 			.append( progress.$element, $status )
 			.hide();
 

@@ -505,7 +505,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 		$specialRequestImport->addChunkedUploadModule();
 
 		$out = $this->specialRequestImport->getOutput();
-		$this->assertContains( 'ext.importdump.chunkedupload', $out->getModules() );
+		$this->assertContains( 'ext.requestimport.chunkedupload', $out->getModules() );
 
 		$vars = $out->getJsConfigVars()['wgRequestImportChunkedUpload'];
 		$this->assertSame( 'xml', $vars['type'] );
