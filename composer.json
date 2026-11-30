@@ -1,8 +1,8 @@
 {
-	"name": "miraheze/import-dump",
+	"name": "miraheze/request-import",
 	"type": "mediawiki-extension",
 	"description": "A MediaWiki extension designed to automate user import requests.",
-	"homepage": "https://www.mediawiki.org/wiki/Extension:ImportDump",
+	"homepage": "https://www.mediawiki.org/wiki/Extension:RequestImport",
 	"license": "GPL-3.0-or-later",
 	"authors": [
 		{
@@ -10,8 +10,8 @@
 		}
 	],
 	"support": {
-		"issues": "https://issue-tracker.miraheze.org/tag/importdump/",
-		"wiki": "https://www.mediawiki.org/wiki/Extension:ImportDump"
+		"issues": "https://issue-tracker.miraheze.org/tag/requestimport/",
+		"wiki": "https://www.mediawiki.org/wiki/Extension:RequestImport"
 	},
 	"require": {
 		"composer/installers": ">=1.0.1"

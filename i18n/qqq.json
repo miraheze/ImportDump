@@ -68,7 +68,7 @@
 	"requestimport-chunkedupload-error": "Error shown on [[Special:RequestImport]] when a chunked upload fails. Parameters:\n* $1 - the error message returned by the API",
 	"requestimport-chunkedupload-progress": "Status text shown under the progress bar on [[Special:RequestImport]] while a large file is uploaded in chunks.",
 	"requestimport-comment-success": "Message displayed when a comment is successfully added to the request.",
-	"requestimport-desc": "{{desc|name=ImportDump|url=https://github.com/miraheze/ImportDump}}",
+	"requestimport-desc": "{{desc|name=RequestImport|url=https://github.com/miraheze/RequestImport}}",
 	"requestimport-duplicate-comment": "Message displayed when the user attempts to resubmit the same comment as the their previous request.",
 	"requestimport-duplicate-request": "Message displayed when user attempts to submit a request that is to similar to an existing open request.",
 	"requestimport-edit-success": "Message displayed when the request is successfully edited.",

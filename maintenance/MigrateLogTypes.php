@@ -21,7 +21,7 @@ class MigrateLogTypes extends LoggedUpdateMaintenance {
 		parent::__construct();
 
 		$this->addDescription( 'Moves the old import request log entries to the log types that replaced them.' );
-		$this->requireExtension( 'ImportDump' );
+		$this->requireExtension( 'RequestImport' );
 	}
 
 	/** @inheritDoc */

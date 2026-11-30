@@ -36,7 +36,7 @@ class MigrateLogParams extends LoggedUpdateMaintenance {
 		);
 
 		$this->setBatchSize( 200 );
-		$this->requireExtension( 'ImportDump' );
+		$this->requireExtension( 'RequestImport' );
 	}
 
 	/** @inheritDoc */
