@@ -19,6 +19,7 @@ use Miraheze\RequestImport\Notices\NoticeCollector;
 use Miraheze\RequestImport\Notices\NoticeResult;
 use Miraheze\RequestImport\Notices\NoticeRole;
 use Miraheze\RequestImport\Notices\PartialHistoryNotices;
+use Miraheze\RequestImport\Notices\RemoteNotices;
 use Miraheze\RequestImport\Notices\RequesterNotices;
 use Miraheze\RequestImport\Notices\RequestNotice;
 use Miraheze\RequestImport\Notices\RequiredRightsNotices;
@@ -220,6 +221,7 @@ class RequestViewer {
 			new HistoryNotices(),
 			new PartialHistoryNotices(),
 			new SkippedImageNotices(),
+			new RemoteNotices(),
 			new RequiredRightsNotices(),
 			new LockedNotices(),
 			new LinkedNotices(),

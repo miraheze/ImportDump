@@ -7,5 +7,6 @@ namespace Miraheze\RequestImport\Request;
 enum RequestType: string {
 
 	case Images = 'images';
+	case Remote = 'remote';
 	case Xml = 'xml';
 }

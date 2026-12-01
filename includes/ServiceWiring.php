@@ -18,6 +18,9 @@ use Miraheze\RequestImport\Remote\DnsHostResolver;
 use Miraheze\RequestImport\Remote\HttpRemoteFetcher;
 use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
+use Miraheze\RequestImport\Remote\RemoteIdMap;
+use Miraheze\RequestImport\Remote\RemoteRequestStore;
+use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
@@ -89,6 +92,7 @@ return [
 			$services->getInterwikiLookup(),
 			$services->getJobQueueGroupFactory(),
 			$services->getNotificationService(),
+			$services->get( 'RequestImport.RemoteRequestStore' ),
 			$services->get( 'RequestImport.Storage' ),
 			RequestContext::getMain(),
 			new ServiceOptions(
@@ -144,6 +148,25 @@ return [
 			new RemoteUrlGuard( new DnsHostResolver() ),
 			new ServiceOptions(
 				HttpRemoteFetcher::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			)
+		);
+	},
+	'RequestImport.RemoteIdMap' => static function ( MediaWikiServices $services ): RemoteIdMap {
+		return new RemoteIdMap( $services->getConnectionProvider() );
+	},
+	'RequestImport.RemoteRequestStore' => static function ( MediaWikiServices $services ): RemoteRequestStore {
+		return new RemoteRequestStore( $services->getConnectionProvider() );
+	},
+	'RequestImport.RemoteRequestSubmitter' => static function (
+		MediaWikiServices $services
+	): RemoteRequestSubmitter {
+		return new RemoteRequestSubmitter(
+			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.PreflightChecker' ),
+			$services->get( 'RequestImport.RemoteRequestStore' ),
+			new ServiceOptions(
+				RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )
 			)
 		);

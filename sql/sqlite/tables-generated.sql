@@ -57,3 +57,34 @@ CREATE TABLE /*_*/import_request_handlers (
     request_id, request_handler_actor
   )
 );
+
+
+CREATE TABLE /*_*/import_request_remote (
+  request_id BIGINT UNSIGNED NOT NULL,
+  remote_api_url VARCHAR(255) NOT NULL,
+  remote_site_name VARCHAR(255) NOT NULL,
+  remote_license_url VARCHAR(255) DEFAULT '' NOT NULL,
+  remote_license_text VARCHAR(255) DEFAULT '' NOT NULL,
+  remote_pages INTEGER UNSIGNED NOT NULL,
+  remote_revisions BIGINT UNSIGNED NOT NULL,
+  remote_files INTEGER UNSIGNED NOT NULL,
+  remote_options BLOB NOT NULL,
+  PRIMARY KEY(request_id)
+);
+
+
+CREATE TABLE /*_*/import_remote_map (
+  map_source VARCHAR(255) NOT NULL,
+  map_target VARCHAR(64) NOT NULL,
+  map_type VARCHAR(16) NOT NULL,
+  map_remote_id BIGINT UNSIGNED NOT NULL,
+  map_local_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY(
+    map_source, map_target, map_type,
+    map_remote_id
+  )
+);
+
+CREATE INDEX map_local ON /*_*/import_remote_map (
+  map_target, map_type, map_local_id
+);

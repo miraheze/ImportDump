@@ -77,10 +77,12 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertCount( 7, $xml );
 		$this->assertSame( RequestStage::Download, $xml[0] );
 		$this->assertNotContains( RequestStage::Images, $xml );
+
+		$this->assertSame( $xml, RequestStage::forType( RequestType::Remote ) );
 	}
 
 	public function testTypesKeepTheirStoredValues(): void {
-		$this->assertSame( [ 'images', 'xml' ], array_column( RequestType::cases(), 'value' ) );
+		$this->assertSame( [ 'images', 'remote', 'xml' ], array_column( RequestType::cases(), 'value' ) );
 	}
 
 	public function testStageLabelKey(): void {

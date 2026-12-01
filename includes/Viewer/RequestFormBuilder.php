@@ -15,11 +15,13 @@ use Miraheze\RequestImport\Notices\NoticeResult;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Request\RequestType;
+use function array_map;
 use function array_unique;
 use function ctype_space;
 use function htmlspecialchars;
 use function in_array;
 use function parse_url;
+use function preg_match;
 use const PHP_URL_HOST;
 use const PHP_URL_SCHEME;
 
@@ -85,6 +87,7 @@ class RequestFormBuilder {
 		];
 
 		$formDescriptor += $this->getStageDescriptor();
+		$formDescriptor += $this->getRemoteDescriptor();
 
 		$formDescriptor += [
 			'reason' => [
@@ -407,6 +410,69 @@ class RequestFormBuilder {
 				] ),
 				'raw' => true,
 				'section' => 'output',
+			],
+		];
+	}
+
+	/** Describes the wiki of a request that imports a wiki from its address. */
+	private function getRemoteDescriptor(): array {
+		$remote = $this->requestManager->getRemoteRequest();
+		if ( $remote === null ) {
+			return [];
+		}
+
+		$license = $remote->licenseText !== '' ? $remote->licenseText : $remote->licenseUrl;
+		$licenseHtml = preg_match( '#^https?://#i', $remote->licenseUrl ) === 1 ?
+			Html::element(
+				'a',
+				[ 'href' => $remote->licenseUrl, 'class' => 'external', 'rel' => 'nofollow' ],
+				$license
+			) :
+			htmlspecialchars( $license );
+
+		// Messages that can be used here:
+		// * requestimport-label-remote-option-abusefilters
+		// * requestimport-label-remote-option-deleted
+		// * requestimport-label-remote-option-interwiki
+		// * requestimport-label-remote-option-logs
+		// * requestimport-label-remote-option-preserveids
+		// * requestimport-label-remote-option-protections
+		$options = array_map(
+			fn ( string $name ): string => $this->context->msg( 'requestimport-label-remote-option-' . $name )->text(),
+			$remote->options->getEnabled()
+		);
+
+		return [
+			'remote-wiki' => [
+				'label-message' => 'requestimport-label-remote-wiki',
+				'type' => 'info',
+				'section' => 'details',
+				'default' => $this->context->msg( 'requestimport-remote-wiki' )
+					->plaintextParams( $remote->siteName, $remote->apiUrl )
+					->text(),
+			],
+			'remote-license' => [
+				'label-message' => 'requestimport-label-remote-license',
+				'type' => 'info',
+				'section' => 'details',
+				'default' => $licenseHtml,
+				'raw' => true,
+			],
+			'remote-size' => [
+				'label-message' => 'requestimport-label-remote-size',
+				'type' => 'info',
+				'section' => 'details',
+				'default' => $this->context->msg( 'requestimport-remote-size' )
+					->numParams( $remote->pages, $remote->revisions, $remote->files )
+					->text(),
+			],
+			'remote-options' => [
+				'label-message' => 'requestimport-label-remote-options',
+				'type' => 'info',
+				'section' => 'details',
+				'default' => $options ?
+					$this->context->getLanguage()->commaList( $options ) :
+					$this->context->msg( 'requestimport-remote-none' )->text(),
 			],
 		];
 	}

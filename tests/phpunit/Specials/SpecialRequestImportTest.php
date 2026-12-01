@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Tests\Specials;
 
 use Generator;
+use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Exception\UserNotLoggedIn;
 use MediaWiki\MainConfigNames;
@@ -26,9 +27,13 @@ use Miraheze\RequestImport\Api\ApiRequestImportUpload;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Jobs\ProcessUploadJob;
 use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Remote\PreflightChecker;
+use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
+use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Specials\SpecialRequestImport;
+use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
 use Miraheze\RequestImport\Tests\Upload\ZipFixture;
 use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Miraheze\RequestImport\Upload\UploadedParts;
@@ -45,6 +50,7 @@ use function file_put_contents;
 use function filesize;
 use function gzencode;
 use function is_string;
+use function json_encode;
 use function unlink;
 use const UPLOAD_ERR_OK;
 
@@ -83,6 +89,26 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getJobQueueGroup(),
 			$services->getMimeAnalyzer(),
 			$notifications,
+			$services->getService( 'RequestImport.RemoteRequestSubmitter' ),
+			$services->getRepoGroup(),
+			$services->getUploadVerification(),
+			$services->getUserFactory(),
+			$this->createMock( ModuleFactory::class )
+		);
+	}
+
+	private function newSpecialPageWithSubmitter( RemoteRequestSubmitter $submitter ): SpecialRequestImport {
+		$services = $this->getServiceContainer();
+		return new SpecialRequestImport(
+			$services->getConnectionProvider(),
+			$services->getService( 'RequestImport.AttentionNotifier' ),
+			$services->getService( 'RequestImport.DumpProcessor' ),
+			$services->getService( 'RequestImport.RequestManager' ),
+			$services->getService( 'RequestImport.Storage' ),
+			$services->getJobQueueGroup(),
+			$services->getMimeAnalyzer(),
+			$services->getNotificationService(),
+			$submitter,
 			$services->getRepoGroup(),
 			$services->getUploadVerification(),
 			$services->getUserFactory(),
@@ -806,6 +832,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getJobQueueGroup(),
 			$services->getMimeAnalyzer(),
 			$services->getNotificationService(),
+			$services->getService( 'RequestImport.RemoteRequestSubmitter' ),
 			$services->getRepoGroup(),
 			$services->getUploadVerification(),
 			$services->getUserFactory(),
@@ -1247,5 +1274,107 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 
 		$this->newSpecialPageWithNotifications( $service )
 			->sendNotifications( 'A reason', '12', 'wikidb', $this->getMutableTestUser()->getUser() );
+	}
+
+	/**
+	 * @covers ::getFormFields
+	 * @covers ::getRemoteFields
+	 */
+	public function testRemoteFieldsAreOnlyThereWhenRemoteImportsAreEnabled(): void {
+		$page = TestingAccessWrapper::newFromObject( $this->specialRequestImport );
+		$this->assertArrayNotHasKey( 'RemoteImport', $page->getFormFields() );
+
+		$this->overrideConfigValues( [
+			ConfigNames::EnableRemoteImports => true,
+			ConfigNames::RemoteOptions => [ 'deleted' => false, 'logs' => true ],
+		] );
+
+		$fields = $page->getFormFields();
+		$this->assertArrayHasKey( 'RemoteImport', $fields );
+		$this->assertArrayHasKey( 'RemotePreflight', $fields );
+		$this->assertArrayHasKey( 'RemoteOption-logs', $fields );
+		$this->assertArrayNotHasKey( 'RemoteOption-deleted', $fields );
+		$this->assertArrayNotHasKey( 'RemoteOption-protections', $fields );
+		$this->assertSame( [ '!==', 'wpRemoteImport', '1' ], $fields['RemoteOption-logs']['hide-if'] );
+	}
+
+	/**
+	 * @covers ::onSubmit
+	 * @covers ::submitRemote
+	 * @covers ::logRequest
+	 */
+	public function testWikiIsRequestedFromItsAddress(): void {
+		$license = 'https://creativecommons.org/licenses/by-sa/4.0/';
+		$this->overrideConfigValues( [
+			ConfigNames::EnableRemoteImports => true,
+			ConfigNames::LicenseCompatibility => [ $license => [] ],
+			ConfigNames::RemoteOptions => [ 'deleted' => true, 'logs' => false ],
+			MainConfigNames::LocalDatabases => [ WikiMap::getCurrentWikiId() ],
+		] );
+
+		$this->setTemporaryHook(
+			'RequestImportGetTargetState',
+			/**
+			 * @param string $target @phan-unused-param
+			 * @param string[] $groups @phan-unused-param
+			 */
+			static function (
+				string $target,
+				array $groups,
+				?array &$extensions,
+				array &$settings,
+				array &$rights
+			) use ( $license ): void {
+				$settings['license'] = [ $license ];
+			}
+		);
+
+		$fetcher = new FakeRemoteFetcher( [
+			'https://example.org/w/api.php?' => json_encode( [
+				'query' => [
+					'general' => [ 'sitename' => 'Example', 'generator' => 'MediaWiki 1.43.0', 'lang' => 'en' ],
+					'rightsinfo' => [ 'url' => $license, 'text' => 'CC BY-SA 4.0' ],
+					'statistics' => [ 'pages' => 3, 'edits' => 9, 'images' => 1 ],
+				],
+			] ),
+		] );
+
+		$services = $this->getServiceContainer();
+		$config = $services->getService( 'RequestImport.Config' );
+		$submitter = new RemoteRequestSubmitter(
+			$services->getConnectionProvider(),
+			new PreflightChecker(
+				new RemoteWikiClient( $fetcher ),
+				new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, $config ),
+				$services->getService( 'RequestImport.TargetStateProvider' )
+			),
+			$services->getService( 'RequestImport.RemoteRequestStore' ),
+			new ServiceOptions( RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS, $config )
+		);
+
+		$page = $this->newSpecialPageWithSubmitter( $submitter );
+		$status = $this->submitStashKeysTo( $page, $this->getMutableTestUser()->getUser(), [
+			'RemoteImport' => true,
+			'RemoteOption-deleted' => true,
+			'RemoteOption-logs' => true,
+			'source' => 'https://example.org/w/api.php',
+			'target' => WikiMap::getCurrentWikiId(),
+		] );
+		$this->assertStatusGood( $status );
+
+		$row = $this->getDb()->newSelectQueryBuilder()
+			->select( [ 'request_id', 'request_type', 'request_status' ] )
+			->from( 'import_requests' )
+			->orderBy( 'request_id', SelectQueryBuilder::SORT_DESC )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		$this->assertSame( 'remote', $row->request_type );
+		$this->assertSame( RequestStatus::Pending->value, $row->request_status );
+
+		$remote = $services->getService( 'RequestImport.RemoteRequestStore' )->get( (int)$row->request_id );
+		$this->assertNotNull( $remote );
+		$this->assertSame( 'Example', $remote->siteName );
+		$this->assertSame( [ 'deleted' ], $remote->options->getEnabled() );
 	}
 }
