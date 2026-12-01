@@ -60,7 +60,7 @@ final class RemoteUrlGuard {
 	/** @throws RemoteWikiException If the address cannot be fetched. */
 	public function assertSafe( string $url ): void {
 		$parts = parse_url( $url );
-		if ( !is_array( $parts ) || !isset( $parts['scheme'], $parts['host'] ) ) {
+		if ( !is_array( $parts ) || !isset( $parts['scheme'] ) || !isset( $parts['host'] ) ) {
 			throw new RemoteWikiException( PreflightProblemKind::InvalidUrl, "Not a full address: $url" );
 		}
 

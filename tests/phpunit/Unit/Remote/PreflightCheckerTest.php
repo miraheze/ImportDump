@@ -50,6 +50,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	private const TARGET = 'https://creativecommons.org/licenses/by-sa/4.0/';
 
 	/**
+	 * @param RemoteWikiInfo|RemoteWikiException $answer
 	 * @param array<string, list<string>> $map
 	 * @param ?string $targetLicense What the target wiki reports, or null if it reports nothing.
 	 * @param ?list<string> $groups The groups of the requester on the target wiki, or null without an account.

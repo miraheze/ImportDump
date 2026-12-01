@@ -59,6 +59,7 @@ class RemoteWikiClient {
 	}
 
 	/**
+	 * @param string $apiUrl
 	 * @param array<string, string|int> $params
 	 * @return array<string, mixed>
 	 * @throws RemoteWikiException

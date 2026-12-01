@@ -14,7 +14,7 @@ final class RemoteUrl {
 	/** The scheme, host and port of an address, without a path. */
 	public static function getOrigin( string $url ): ?string {
 		$parts = parse_url( $url );
-		if ( !is_array( $parts ) || !isset( $parts['scheme'], $parts['host'] ) ) {
+		if ( !is_array( $parts ) || !isset( $parts['scheme'] ) || !isset( $parts['host'] ) ) {
 			return null;
 		}
 
