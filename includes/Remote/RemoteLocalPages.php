@@ -81,7 +81,6 @@ class RemoteLocalPages {
 				'rev_len',
 				'rev_minor_edit',
 				'rev_parent_id',
-				'rev_sha1',
 				'rev_timestamp',
 			] )
 			->from( 'revision' )
@@ -103,7 +102,6 @@ class RemoteLocalPages {
 				'ar_len' => $row->rev_len,
 				'ar_page_id' => $pageId,
 				'ar_deleted' => $row->rev_deleted,
-				'ar_sha1' => $row->rev_sha1,
 			];
 		}
 
