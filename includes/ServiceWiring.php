@@ -14,6 +14,12 @@ use Miraheze\RequestImport\Progress\ImportHeartbeat;
 use Miraheze\RequestImport\Progress\ImportOutput;
 use Miraheze\RequestImport\Progress\ImportProgress;
 use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Remote\DnsHostResolver;
+use Miraheze\RequestImport\Remote\HttpRemoteFetcher;
+use Miraheze\RequestImport\Remote\PreflightChecker;
+use Miraheze\RequestImport\Remote\RemoteFetcher;
+use Miraheze\RequestImport\Remote\RemoteUrlGuard;
+use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
 use Miraheze\RequestImport\Requirements\RequirementChecker;
@@ -121,6 +127,29 @@ return [
 	},
 	'RequestImport.ImportProgress' => static function ( MediaWikiServices $services ): ImportProgress {
 		return new ImportProgress( $services->getMainObjectStash() );
+	},
+	'RequestImport.PreflightChecker' => static function ( MediaWikiServices $services ): PreflightChecker {
+		return new PreflightChecker(
+			$services->get( 'RequestImport.RemoteWikiClient' ),
+			new ServiceOptions(
+				PreflightChecker::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			),
+			$services->get( 'RequestImport.TargetStateProvider' )
+		);
+	},
+	'RequestImport.RemoteFetcher' => static function ( MediaWikiServices $services ): RemoteFetcher {
+		return new HttpRemoteFetcher(
+			$services->getHttpRequestFactory(),
+			new RemoteUrlGuard( new DnsHostResolver() ),
+			new ServiceOptions(
+				HttpRemoteFetcher::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			)
+		);
+	},
+	'RequestImport.RemoteWikiClient' => static function ( MediaWikiServices $services ): RemoteWikiClient {
+		return new RemoteWikiClient( $services->get( 'RequestImport.RemoteFetcher' ) );
 	},
 	'RequestImport.RequirementChecker' => static function ( MediaWikiServices $services ): RequirementChecker {
 		return new RequirementChecker( new ServiceOptions(

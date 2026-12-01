@@ -1,0 +1,182 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Tests\Unit\Remote;
+
+use MediaWiki\Config\ServiceOptions;
+use MediaWiki\Http\HttpRequestFactory;
+use MediaWiki\Http\MWHttpRequest;
+use MediaWikiUnitTestCase;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Remote\HttpRemoteFetcher;
+use Miraheze\RequestImport\Remote\PreflightProblemKind;
+use Miraheze\RequestImport\Remote\RemoteUrlGuard;
+use Miraheze\RequestImport\Remote\RemoteWikiException;
+use StatusValue;
+use function array_shift;
+
+/**
+ * @covers \Miraheze\RequestImport\Remote\HttpRemoteFetcher
+ */
+class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
+
+	/** @var list<array{string, array<string, mixed>}> The address and options of every request that was made. */
+	private array $requests = [];
+
+	/** @param list<array{int, string, ?string}> $answers The status, body and location of each answer in turn. */
+	private function newFetcher( array $answers, int $maxSize, string $userAgent ): HttpRemoteFetcher {
+		$this->requests = [];
+
+		$factory = $this->createMock( HttpRequestFactory::class );
+		$factory->method( 'create' )->willReturnCallback(
+			function ( string $url, array $options ) use ( &$answers ): MWHttpRequest {
+				$this->requests[] = [ $url, $options ];
+				[ $code, $body, $location ] = array_shift( $answers );
+
+				$callback = null;
+				$request = $this->createMock( MWHttpRequest::class );
+				$request->method( 'setCallback' )->willReturnCallback(
+					static function ( callable $given ) use ( &$callback ): void {
+						$callback = $given;
+					}
+				);
+
+				$request->method( 'execute' )->willReturnCallback(
+					static function () use ( &$callback, $body ): StatusValue {
+						$callback( null, $body );
+						return StatusValue::newGood();
+					}
+				);
+
+				$request->method( 'getStatus' )->willReturn( $code );
+				$request->method( 'getResponseHeader' )->willReturn( $location );
+				return $request;
+			}
+		);
+
+		return new HttpRemoteFetcher(
+			$factory,
+			new RemoteUrlGuard( new FakeHostResolver( [
+				'example.org' => [ '93.184.216.34' ],
+				'internal.example.org' => [ '10.1.2.3' ],
+			] ) ),
+			new ServiceOptions( HttpRemoteFetcher::CONSTRUCTOR_OPTIONS, [
+				ConfigNames::RemoteMaxResponseSize => $maxSize,
+				ConfigNames::RemoteTimeout => 7,
+				ConfigNames::RemoteUserAgent => $userAgent,
+			] )
+		);
+	}
+
+	private function assertFails( PreflightProblemKind $kind, HttpRemoteFetcher $fetcher, string $url ): void {
+		try {
+			$fetcher->fetch( $url );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( $kind, $e->kind );
+			return;
+		}
+
+		$this->fail( 'The address was fetched' );
+	}
+
+	public function testBodyIsReturned(): void {
+		$fetcher = $this->newFetcher( [ [ 200, '{"ok":true}', null ] ], 1000, '' );
+
+		$this->assertSame( '{"ok":true}', $fetcher->fetch( 'https://example.org/w/api.php' ) );
+	}
+
+	public function testRequestIsMadeWithoutFollowingRedirectsOnItsOwn(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'x', null ] ], 1000, '' );
+		$fetcher->fetch( 'https://example.org/w/api.php' );
+
+		$this->assertSame( 'https://example.org/w/api.php', $this->requests[0][0] );
+		$this->assertFalse( $this->requests[0][1]['followRedirects'] );
+		$this->assertSame( 7, $this->requests[0][1]['timeout'] );
+		$this->assertSame( 7, $this->requests[0][1]['connectTimeout'] );
+		$this->assertArrayNotHasKey( 'userAgent', $this->requests[0][1] );
+	}
+
+	public function testConfiguredUserAgentIsSent(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'x', null ] ], 1000, 'ImportBot/1.0' );
+		$fetcher->fetch( 'https://example.org/w/api.php' );
+
+		$this->assertSame( 'ImportBot/1.0', $this->requests[0][1]['userAgent'] );
+	}
+
+	public function testRedirectIsFollowedWithTheAddressChecked(): void {
+		$fetcher = $this->newFetcher(
+			[ [ 301, '', '/w/api.php' ], [ 200, 'moved', null ] ],
+			1000,
+			''
+		);
+
+		$this->assertSame( 'moved', $fetcher->fetch( 'http://example.org/api.php' ) );
+		$this->assertSame( 'http://example.org/w/api.php', $this->requests[1][0] );
+	}
+
+	public function testRedirectToAnAddressInsideTheNetworkIsRefused(): void {
+		$fetcher = $this->newFetcher(
+			[ [ 302, '', 'http://internal.example.org/admin' ], [ 200, 'secret', null ] ],
+			1000,
+			''
+		);
+
+		$this->assertFails( PreflightProblemKind::UnsafeHost, $fetcher, 'https://example.org/' );
+		$this->assertCount( 1, $this->requests );
+	}
+
+	public function testRedirectWithoutAWhereToIsRefused(): void {
+		$fetcher = $this->newFetcher( [ [ 302, '', null ] ], 1000, '' );
+
+		$this->assertFails( PreflightProblemKind::BadResponse, $fetcher, 'https://example.org/' );
+	}
+
+	public function testEndlessRedirectsAreStopped(): void {
+		$answers = [];
+		for ( $i = 0; $i < 6; $i++ ) {
+			$answers[] = [ 302, '', "/loop$i" ];
+		}
+
+		$fetcher = $this->newFetcher( $answers, 1000, '' );
+
+		$this->assertFails( PreflightProblemKind::BadResponse, $fetcher, 'https://example.org/' );
+		$this->assertCount( 4, $this->requests );
+	}
+
+	public function testRefusedAddressIsNeverRequested(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'secret', null ] ], 1000, '' );
+
+		$this->assertFails( PreflightProblemKind::UnsafeHost, $fetcher, 'http://internal.example.org/' );
+		$this->assertSame( [], $this->requests );
+	}
+
+	public function testTooManyRequestsIsReported(): void {
+		$fetcher = $this->newFetcher( [ [ 429, '', null ] ], 1000, '' );
+
+		$this->assertFails( PreflightProblemKind::RateLimited, $fetcher, 'https://example.org/' );
+	}
+
+	/** @dataProvider provideFailingStatuses */
+	public function testErrorStatusesAreUnreachable( int $code ): void {
+		$fetcher = $this->newFetcher( [ [ $code, 'error page', null ] ], 1000, '' );
+
+		$this->assertFails( PreflightProblemKind::Unreachable, $fetcher, 'https://example.org/' );
+	}
+
+	public static function provideFailingStatuses(): array {
+		return [
+			'forbidden' => [ 403 ],
+			'not found' => [ 404 ],
+			'server error' => [ 500 ],
+			'unavailable' => [ 503 ],
+			'no answer' => [ 0 ],
+		];
+	}
+
+	public function testAnswerThatIsTooBigIsRefused(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'more than ten bytes', null ] ], 10, '' );
+
+		$this->assertFails( PreflightProblemKind::BadResponse, $fetcher, 'https://example.org/' );
+	}
+}

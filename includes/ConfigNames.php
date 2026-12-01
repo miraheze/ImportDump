@@ -39,6 +39,8 @@ class ConfigNames {
 
 	public const string InterwikiMap = 'RequestImportInterwikiMap';
 
+	public const string LicenseCompatibility = 'RequestImportLicenseCompatibility';
+
 	public const string MaintenanceCommand = 'RequestImportMaintenanceCommand';
 
 	public const string MaxArchiveEntries = 'RequestImportMaxArchiveEntries';
@@ -48,6 +50,18 @@ class ConfigNames {
 	public const string MaxSkippedImages = 'RequestImportMaxSkippedImages';
 
 	public const string MaxUploadSize = 'RequestImportMaxUploadSize';
+
+	public const string RemoteMaxFiles = 'RequestImportRemoteMaxFiles';
+
+	public const string RemoteMaxPages = 'RequestImportRemoteMaxPages';
+
+	public const string RemoteMaxResponseSize = 'RequestImportRemoteMaxResponseSize';
+
+	public const string RemoteMaxRevisions = 'RequestImportRemoteMaxRevisions';
+
+	public const string RemoteTimeout = 'RequestImportRemoteTimeout';
+
+	public const string RemoteUserAgent = 'RequestImportRemoteUserAgent';
 
 	public const string RequiredRights = 'RequestImportRequiredRights';
 
