@@ -9,6 +9,7 @@ use MediaWiki\Context\IContextSource;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Permissions\Authority;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\User;
 use Miraheze\RequestImport\Notices\ActionOutcomeNotices;
 use Miraheze\RequestImport\Notices\FileNotices;
@@ -27,12 +28,12 @@ use Miraheze\RequestImport\Notices\SkippedImageNotices;
 use Miraheze\RequestImport\Notices\TargetNotices;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
 use OOUI\HtmlSnippet;
 use OOUI\MessageWidget;
 use OOUI\ProgressBarWidget;
-use function array_search;
-use function count;
+use function json_encode;
 
 class RequestViewer {
 
@@ -76,11 +77,20 @@ class RequestViewer {
 		$requestStatus = $this->requestManager->getStatus();
 		if ( $requestStatus === RequestStatus::Verifying ) {
 			$this->addVerificationProgress();
-		} elseif ( $requestStatus->isRunning() ) {
-			$this->addImportProgress();
+		} elseif ( $requestStatus->isRunning() || $this->showsFinishedPanel( $requestStatus ) ) {
+			$this->addImportPanel();
 		}
 
 		return $this->formBuilder->build( $noticeResult, $this->renderNotices( $noticeResult->notices ) );
+	}
+
+	/** Whether a request that is over still shows its steps, which a wiki imported from its address does. */
+	private function showsFinishedPanel( RequestStatus $status ): bool {
+		return $this->requestManager->getType() === RequestType::Remote && (
+			$status === RequestStatus::Complete ||
+			$status === RequestStatus::Partial ||
+			$status === RequestStatus::Failed
+		);
 	}
 
 	/** Shows how far the check of the uploaded file has come. The script keeps the bar up to date. */
@@ -126,54 +136,69 @@ class RequestViewer {
 		) );
 	}
 
-	/** Shows which stage the import is on and how far it has come. The script keeps the bar up to date. */
-	private function addImportProgress(): void {
+	/** Shows which stage the import is on and how far it has come. The script keeps it up to date. */
+	private function addImportPanel(): void {
 		$out = $this->context->getOutput();
-		$out->enableOOUI();
 		$out->addModules( [ 'ext.requestimport.importprogress' ] );
 
+		$status = $this->requestManager->getStatus();
 		$stage = $this->requestManager->getStage();
-		$percent = $this->requestManager->getImportPercent();
 		$pages = $this->requestManager->getImportPages();
-		$stages = $this->requestManager->getStages();
+		$remote = $this->requestManager->getRemoteRequest();
+		$id = $this->requestManager->getID();
 
-		if ( $stage === null ) {
-			$label = $this->context->msg( 'requestimport-import-waiting' )->text();
-		} else {
-			// Messages that can be used here:
-			// * requestimport-import-step
-			// * requestimport-import-step-pages
-			// * requestimport-import-step-percent
-			$message = $this->context->msg( match ( true ) {
-				$percent === null => 'requestimport-import-step',
-				$pages !== null => 'requestimport-import-step-pages',
-				default => 'requestimport-import-step-percent',
-			} )->numParams( (int)array_search( $stage, $stages, true ) + 1, count( $stages ) )
-				->params( $this->context->msg( $stage->getLabelKey() )->text() );
-
-			if ( $percent !== null && $pages !== null ) {
-				$message->numParams( $pages['done'], $pages['total'], $percent );
-			} elseif ( $percent !== null ) {
-				$message->numParams( $percent );
-			}
-
-			$label = $message->text();
+		$stages = [];
+		foreach ( $this->requestManager->getStages() as $name ) {
+			$stages[] = [
+				'key' => $name->value,
+				'label' => $this->context->msg( $name->getLabelKey() )->text(),
+			];
 		}
 
-		$bar = new ProgressBarWidget( [
-			'progress' => $stage === null ? false : ( $percent ?? false ),
-			'id' => 'ext-requestimport-import-bar',
-		] );
-		$bar->setInfusable( true );
+		$syncUrl = null;
+		if ( $remote !== null && !$status->isRunning() && $this->context->getUser()->isRegistered() ) {
+			$syncUrl = SpecialPage::getTitleFor( 'RequestImport' )->getFullURL( [
+				'remote' => '1',
+				'source' => $remote->apiUrl,
+				'target' => $this->requestManager->getTarget(),
+			] );
+		}
+
+		$outputUrl = null;
+		if (
+			$remote !== null &&
+			$this->context->getAuthority()->isAllowed( 'handle-import-requests' )
+		) {
+			$outputUrl = '#mw-section-output';
+		}
+
+		$config = [
+			'requestId' => $id,
+			'status' => $status->value,
+			'statusLabel' => $this->context->msg( $status->getLabelKey() )->text(),
+			'title' => $this->context->msg( 'requestimport-panel-title' )->numParams( $id )->text(),
+			'stages' => $stages,
+			'preflight' => $remote !== null,
+			'stage' => $stage?->value,
+			'percent' => $this->requestManager->getImportPercent(),
+			'done' => $pages['done'] ?? null,
+			'total' => $pages['total'] ?? null,
+			'syncUrl' => $syncUrl,
+			'outputUrl' => $outputUrl,
+		];
+
+		// What is shown without scripts, which also shows until the script has made the panel.
+		$fallback = $stage === null ?
+			$this->context->msg( 'requestimport-import-waiting' )->text() :
+			$this->context->msg( $stage->getLabelKey() )->text();
 
 		$out->addHTML( Html::rawElement(
 			'div',
 			[
 				'class' => 'ext-requestimport-import',
-				'data-request-id' => $this->requestManager->getID(),
+				'data-config' => json_encode( $config ),
 			],
-			Html::element( 'p', [ 'class' => 'ext-requestimport-import-label' ], $label ) .
-			$bar->toString()
+			Html::element( 'p', [], $fallback )
 		) );
 	}
 

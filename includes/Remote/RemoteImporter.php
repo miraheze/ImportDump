@@ -35,6 +35,7 @@ class RemoteImporter {
 		private readonly RemoteRevisionReader $reader,
 		private readonly RemoteRevisionWriter $writer,
 		private readonly RemoteSyncState $syncState,
+		private readonly RemoteTargetPreparer $targetPreparer,
 		private readonly RemoteTitleMapper $titleMapper,
 		private readonly RemoteVerifier $verifier,
 		private readonly RemoteWikiClient $client,
@@ -48,6 +49,8 @@ class RemoteImporter {
 	 * @param string $userPrefix The prefix of the names of users that are not on this wiki.
 	 * @param callable(int, int): void $onBatch Called after each batch has been written, with how many edits
 	 *  are done and how many there are, and which is the time to commit.
+	 * @param bool $createNamespaces Whether the namespaces that this wiki lacks are asked for.
+	 * @throws RemoteNamespacesCreated If namespaces were added, as the import then has to start again.
 	 * @throws RemoteWikiException If the wiki cannot be read.
 	 */
 	public function import(
@@ -55,7 +58,8 @@ class RemoteImporter {
 		RemoteRequest $remote,
 		string $target,
 		string $userPrefix,
-		callable $onBatch
+		callable $onBatch,
+		bool $createNamespaces = true
 	): RemoteImportResult {
 		$credentials = $this->credentialStore->get( $requestId );
 		if ( $credentials === null && $this->credentialStore->getUsername( $requestId ) !== null ) {
@@ -73,7 +77,16 @@ class RemoteImporter {
 		);
 
 		$userNames = new ExternalUserNames( $userPrefix, true );
-		$preserveIds = $remote->options->preserveIds;
+		// A namespace that was added is only known to a wiki when it starts, so the job starts again to use it.
+		if ( $createNamespaces ) {
+			$created = $this->targetPreparer->createNamespaces( $target, $info->namespaces );
+			if ( $created ) {
+				throw new RemoteNamespacesCreated( $created );
+			}
+		}
+
+		// The IDs would be taken already on a wiki that has content, so they are only kept on one without.
+		$preserveIds = $remote->options->preserveIds && $this->targetPreparer->isEmpty( $target );
 		$source = $remote->apiUrl;
 
 		$resumedFrom = $this->syncState->get( $source, $target, RemoteSyncKind::Revisions );

@@ -13,6 +13,7 @@ use function array_values;
 enum RequestStage: string {
 
 	case Download = 'download';
+	case Namespaces = 'namespaces';
 	case Import = 'import';
 	case SiteStats = 'sitestats';
 	case TextIndex = 'textindex';
@@ -33,7 +34,8 @@ enum RequestStage: string {
 
 		return array_values( array_filter(
 			self::cases(),
-			static fn ( self $stage ): bool => $stage !== self::Images
+			static fn ( self $stage ): bool => $stage !== self::Images &&
+				( $stage !== self::Namespaces || $type === RequestType::Remote )
 		) );
 	}
 
@@ -44,7 +46,10 @@ enum RequestStage: string {
 
 	/** Whether the pages are already in the wiki when this stage starts. */
 	public function hasImported(): bool {
-		return $this !== self::Download && $this !== self::Import && $this !== self::Images;
+		return $this !== self::Download &&
+			$this !== self::Namespaces &&
+			$this !== self::Import &&
+			$this !== self::Images;
 	}
 
 	/** The message key of the name of this stage. */

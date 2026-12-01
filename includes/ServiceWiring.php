@@ -40,6 +40,7 @@ use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Remote\RemoteRevisionReader;
 use Miraheze\RequestImport\Remote\RemoteRevisionWriter;
 use Miraheze\RequestImport\Remote\RemoteSyncState;
+use Miraheze\RequestImport\Remote\RemoteTargetPreparer;
 use Miraheze\RequestImport\Remote\RemoteTitleMapper;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteUserResolver;
@@ -232,6 +233,10 @@ return [
 				$services->getWikiPageFactory()
 			),
 			new RemoteSyncState( $connectionProvider ),
+			new RemoteTargetPreparer(
+				$services->get( 'RequestImport.HookRunner' ),
+				$services->getNamespaceInfo()
+			),
 			$titleMapper,
 			new RemoteVerifier(
 				$connectionProvider,
@@ -254,6 +259,10 @@ return [
 			$services->get( 'RequestImport.PreflightChecker' ),
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.RemoteRequestStore' ),
+			new RemoteTargetPreparer(
+				$services->get( 'RequestImport.HookRunner' ),
+				$services->getNamespaceInfo()
+			),
 			new ServiceOptions(
 				RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )

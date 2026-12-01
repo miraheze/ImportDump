@@ -27,6 +27,7 @@ use Miraheze\RequestImport\Progress\ImportHeartbeat;
 use Miraheze\RequestImport\Progress\RefreshLinksWithProgress;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportReport;
+use Miraheze\RequestImport\Remote\RemoteNamespacesCreated;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Request\RequestStatus;
@@ -40,6 +41,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use function error_get_last;
 use function file_exists;
 use function get_class;
+use function implode;
 use function intdiv;
 use function is_dir;
 use function max;
@@ -140,6 +142,7 @@ class ImportXmlJob extends Job {
 			$this->queueNotification( RequestStatus::InProgress, '' );
 
 			if ( $isRemote && !$this->startStage->hasImported() ) {
+				$this->enterStage( RequestStage::Namespaces );
 				$this->enterStage( RequestStage::Import );
 				$this->importRemotePages();
 			} elseif ( $importStreamSource ) {
@@ -150,6 +153,9 @@ class ImportXmlJob extends Job {
 
 			$this->updateSiteStats();
 			$this->runMaintenanceScripts();
+		} catch ( RemoteNamespacesCreated $e ) {
+			$this->startAgain( $e );
+			return true;
 		} catch ( Throwable $t ) {
 			// We want to handle any potential errors gracefully.
 			MWExceptionHandler::rollbackPrimaryChangesAndLog( $t );
@@ -251,10 +257,34 @@ class ImportXmlJob extends Job {
 
 				$lastUpdate = $now;
 				$this->requestManager->setImportPercent( intdiv( $done * 100, $total ), $done, $total );
-			}
+			},
+			// Namespaces are only added once, in case the wiki does not take them up.
+			!( $this->params['namespacesCreated'] ?? false )
 		);
 
 		$this->storeReport( RemoteImportReport::format( $remote, $result ) );
+		$this->beat( force: true );
+	}
+
+	/**
+	 * Starts the import again in a new job, which is how the wiki gets to know the namespaces that were added.
+	 * What was imported so far is not lost, as an import can pick up where an earlier one stopped.
+	 */
+	private function startAgain( RemoteNamespacesCreated $created ): void {
+		$text = 'Created the namespaces ' . implode( ', ', $created->ids ) . ".\n";
+		$this->requestManager->appendImportOutput( 0, $text );
+
+		$this->jobQueueGroupFactory->makeJobQueueGroup()->push(
+			new JobSpecification(
+				self::JOB_NAME,
+				[
+					'namespacesCreated' => true,
+					'requestid' => $this->requestID,
+					'username' => $this->username,
+				]
+			)
+		);
+
 		$this->beat( force: true );
 	}
 

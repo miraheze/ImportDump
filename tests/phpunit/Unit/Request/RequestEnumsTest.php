@@ -11,6 +11,7 @@ use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Request\RequestType;
 use function array_column;
+use function array_slice;
 
 /**
  * @covers \Miraheze\RequestImport\Request\RequestHistory
@@ -47,14 +48,14 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 	public function testStagesRunInOrder(): void {
 		$this->assertSame(
 			[
-				'download', 'import', 'sitestats', 'textindex',
+				'download', 'namespaces', 'import', 'sitestats', 'textindex',
 				'recentchanges', 'refreshlinks', 'counts', 'images',
 			],
 			array_column( RequestStage::cases(), 'value' )
 		);
 
 		$this->assertSame( 0, RequestStage::Download->getPosition() );
-		$this->assertSame( 6, RequestStage::Counts->getPosition() );
+		$this->assertSame( 7, RequestStage::Counts->getPosition() );
 	}
 
 	/** @dataProvider provideHasImported */
@@ -64,6 +65,7 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 
 	public static function provideHasImported(): Generator {
 		yield 'download' => [ RequestStage::Download, false ];
+		yield 'namespaces' => [ RequestStage::Namespaces, false ];
 		yield 'import' => [ RequestStage::Import, false ];
 		yield 'sitestats' => [ RequestStage::SiteStats, true ];
 		yield 'counts' => [ RequestStage::Counts, true ];
@@ -78,7 +80,11 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertSame( RequestStage::Download, $xml[0] );
 		$this->assertNotContains( RequestStage::Images, $xml );
 
-		$this->assertSame( $xml, RequestStage::forType( RequestType::Remote ) );
+		$this->assertNotContains( RequestStage::Namespaces, $xml );
+
+		$remote = RequestStage::forType( RequestType::Remote );
+		$this->assertCount( 8, $remote );
+		$this->assertSame( [ RequestStage::Download, RequestStage::Namespaces ], array_slice( $remote, 0, 2 ) );
 	}
 
 	public function testTypesKeepTheirStoredValues(): void {
