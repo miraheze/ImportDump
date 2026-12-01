@@ -10,6 +10,7 @@ use MediaWiki\MainConfigNames;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Requirements\TargetStateProvider;
 use function in_array;
+use function preg_match;
 use function preg_replace;
 use function rtrim;
 use function str_starts_with;
@@ -95,7 +96,9 @@ class PreflightChecker {
 			return new PreflightProblem( PreflightProblemKind::TargetLicenseUnknown, [] );
 		}
 
-		if ( !$this->isCompatible( $info->rightsUrl, $targetLicense ) ) {
+		if ( !$this->isCompatible( $info->rightsUrl, $targetLicense ) &&
+			!$this->isCompatible( $this->getAddressFromName( $info->rightsText ), $targetLicense )
+		) {
 			return new PreflightProblem(
 				PreflightProblemKind::LicenseNotAllowed,
 				[ $info->rightsUrl !== '' ? $info->rightsUrl : $info->rightsText, $targetLicense ]
@@ -131,6 +134,18 @@ class PreflightChecker {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Some wikis link to their own page about the license, so the name is used then.
+	 * A name without a version is taken to be version 3.0, as that is what those wikis use.
+	 */
+	private function getAddressFromName( string $name ): string {
+		if ( !preg_match( '/^cc[ -]by(-sa)?(?:[ -](\d\.\d))?$/', strtolower( trim( $name ) ), $matches ) ) {
+			return '';
+		}
+
+		return 'https://creativecommons.org/licenses/by' . $matches[1] . '/' . ( $matches[2] ?? '3.0' ) . '/';
 	}
 
 	/** Whether an address is the prefix itself or continues it, so that by-sa/4.0 does not match by-sa/4.01. */
