@@ -35,7 +35,6 @@ class RemoteImporter {
 	public function __construct(
 		private readonly Closure $sleep,
 		private readonly RemoteCredentialStore $credentialStore,
-		private readonly RemoteWikiCleaner $wikiCleaner,
 		private readonly RemoteExtrasImporter $extrasImporter,
 		private readonly RemoteFileImporter $fileImporter,
 		private readonly RemoteIdMap $idMap,
@@ -47,6 +46,7 @@ class RemoteImporter {
 		private readonly RemoteTargetPreparer $targetPreparer,
 		private readonly RemoteTitleMapper $titleMapper,
 		private readonly RemoteVerifier $verifier,
+		private readonly RemoteWikiCleaner $wikiCleaner,
 		private readonly RemoteWikiClient $client,
 	) {
 	}

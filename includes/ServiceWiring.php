@@ -200,7 +200,6 @@ return [
 				usleep( $milliseconds * 1000 );
 			},
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
-			$services->get( 'RequestImport.RemoteWikiCleaner' ),
 			new RemoteExtrasImporter(
 				new RemoteAbuseFilterReader( $client ),
 				$abuseFilterWriter,
@@ -261,6 +260,7 @@ return [
 				$client,
 				$services->getRevisionStore()
 			),
+			$services->get( 'RequestImport.RemoteWikiCleaner' ),
 			$client
 		);
 	},
