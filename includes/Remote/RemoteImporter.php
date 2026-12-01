@@ -303,7 +303,7 @@ class RemoteImporter {
 	 * @param ExternalUserNames $userNames
 	 * @param callable(int, int): void $onBatch
 	 * @param int $total
-	 * @param array<string, int> $unsupported What cannot be kept, by name, which this adds to.
+	 * @param array<string, int> &$unsupported What cannot be kept, by name, which this adds to.
 	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
 	 */
 	private function importDeleted(
