@@ -170,13 +170,12 @@ class RemoteImporter {
 
 			$done += count( $batch['revisions'] ) + $batch['skipped'];
 
-			// The edits are saved before they are remembered. An edit that is written twice after a crash
-			// is found again by its time and text.
-			$onBatch( min( $done, $total ), $total );
-
+			// What was reached is written with the edits and committed with them, so no row stays locked
+			// while the next batch is read.
 			$this->idMap->setMany( $source, $target, RemoteIdType::Page, $pages );
 			$this->idMap->setMany( $source, $target, RemoteIdType::Revision, $revisions );
 			$this->remember( $source, $target, RemoteSyncKind::Revisions, $latest, $resumedFrom );
+			$onBatch( min( $done, $total ), $total );
 
 			if ( $shouldStop !== null && $shouldStop() ) {
 				throw new RemoteTimeLimitReached();
@@ -221,12 +220,13 @@ class RemoteImporter {
 						$logsAdded++;
 					}
 
-					$onBatch( $total, $total );
 					$this->idMap->setMany( $source, $target, RemoteIdType::Log, $logs );
+					$onBatch( $total, $total );
 				}
 			}
 
 			$this->remember( $source, $target, RemoteSyncKind::Logs, $latestLog, $logsBefore );
+			$onBatch( $total, $total );
 		}
 
 		$extras = $pagesDone ?
@@ -273,6 +273,7 @@ class RemoteImporter {
 			$filesAdded = $files['added'];
 			$filesSkipped = $files['skipped'];
 			$this->remember( $source, $target, RemoteSyncKind::Files, $files['latest'], $filesBefore );
+			$onBatch( $fileTotal, $fileTotal );
 		}
 
 		return new RemoteImportResult(
@@ -346,8 +347,8 @@ class RemoteImporter {
 				}
 			}
 
-			$onBatch( $total, $total );
 			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Archive, $archived );
+			$onBatch( $total, $total );
 		}
 
 		return [ $added, $skipped ];
