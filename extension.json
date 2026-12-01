@@ -295,8 +295,8 @@
 		},
 		"ext.requestimport.preflight": {
 			"packageFiles": [
-				"ext.requestimport.preflight.js",
-				"PreflightPanel.vue"
+				"ext.requestimport.preflight/index.js",
+				"ext.requestimport.preflight/App.vue"
 			],
 			"dependencies": [
 				"@wikimedia/codex",

@@ -61,6 +61,51 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		return iterator_to_array( $reader->read( $fetcher, self::API ), false );
 	}
 
+	public function testDeletedEditsAreReadWithTheirOwnParameters(): void {
+		$params = [
+			'action' => 'query',
+			'format' => 'json',
+			'formatversion' => 2,
+			'list' => 'alldeletedrevisions',
+			'adrdir' => 'newer',
+			'adrlimit' => 50,
+			'adrprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
+			'adrslots' => '*',
+		];
+
+		$fetcher = new FakeRemoteFetcher( [
+			self::API . '?' . http_build_query( $params + [ 'adrcontinue' => 'next|1' ] ) => json_encode( [
+				'query' => [ 'alldeletedrevisions' => [ $this->newPage( 2, 20 ) ] ],
+			] ),
+			self::API . '?' . http_build_query( $params ) => json_encode( [
+				'continue' => [ 'adrcontinue' => 'next|1' ],
+				'query' => [ 'alldeletedrevisions' => [ $this->newPage( 1, 10 ) ] ],
+			] ),
+		] );
+
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false );
+
+		$this->assertCount( 2, $batches );
+		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
+		$this->assertSame( 20, $batches[1]['revisions'][0]->id );
+	}
+
+	public function testPermissionErrorIsReported(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			self::API => json_encode( [ 'error' => [ 'code' => 'permissiondenied', 'info' => 'No' ] ] ),
+		] );
+
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+
+		try {
+			iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false );
+			$this->fail( 'The error was ignored' );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::PermissionDenied, $e->kind );
+		}
+	}
+
 	public function testAnswersAreReadUntilNothingContinues(): void {
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 50, 'next|1' ) => json_encode( [

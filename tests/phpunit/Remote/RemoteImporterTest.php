@@ -35,6 +35,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	private const API = 'https://example.org/w/api.php';
 	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
 
+	/** @var list<array<string, mixed>> What the wiki answers for its deleted pages. */
+	private array $deleted = [];
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -65,6 +68,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		}
 
 		return $responses + [
+			self::QUERY . '&list=alldeletedrevisions' => json_encode( [
+				'query' => [ 'alldeletedrevisions' => $this->deleted ],
+			] ),
 			self::QUERY . '&list=allrevisions' => json_encode( [ 'query' => [ 'allrevisions' => $pages ] ] ),
 			self::QUERY . '&meta=siteinfo' => json_encode( [
 				'query' => [
@@ -194,6 +200,79 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'Second text', $this->getText( $title ) );
 		$this->assertSame( [ '192.0.2.1', 'remote>RemoteWriter' ], $this->getRevisionUsers( $title ) );
 		$this->assertSame( 'Other text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote other page' ) ) );
+	}
+
+	/** @return list<array<string, mixed>> */
+	private function newDeletedPages(): array {
+		return [ [
+			'pageid' => 555,
+			'ns' => 0,
+			'title' => 'Remote deleted page',
+			'revisions' => [
+				$this->newRevision( 800, '2019-01-01T00:00:00Z', 'RemoteWriter', 'Old text' ),
+				$this->newRevision( 801, '2019-01-02T00:00:00Z', 'RemoteWriter', 'Newer old text' ),
+			],
+		] ];
+	}
+
+	/** @return list<object> */
+	private function getArchiveRows(): array {
+		return iterator_to_array( $this->getDb()->newSelectQueryBuilder()
+			->select( [ 'ar_page_id', 'ar_parent_id', 'ar_rev_id', 'ar_title' ] )
+			->from( 'archive' )
+			->where( [ 'ar_title' => 'Remote_deleted_page' ] )
+			->orderBy( 'ar_timestamp' )
+			->caller( __METHOD__ )
+			->fetchResultSet(), false );
+	}
+
+	public function testDeletedPagesAreNotImportedUnlessAskedFor(): void {
+		$this->deleted = $this->newDeletedPages();
+		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
+
+		$this->assertSame( 0, $result->deletedAdded );
+		$this->assertSame( [], $this->getArchiveRows() );
+	}
+
+	public function testDeletedPagesAreArchivedAndStayDeleted(): void {
+		$this->deleted = $this->newDeletedPages();
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 2, $result->deletedAdded );
+		$this->assertSame( 0, $result->deletedSkipped );
+		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote deleted page' )->exists() );
+
+		$rows = $this->getArchiveRows();
+		$this->assertCount( 2, $rows );
+		$this->assertSame( (int)$rows[0]->ar_rev_id, (int)$rows[1]->ar_parent_id );
+		$this->assertNull( $rows[0]->ar_page_id );
+		$this->assertSame(
+			[],
+			$this->getDb()->newSelectQueryBuilder()
+				->select( 'rev_id' )
+				->from( 'revision' )
+				->where( [ 'rev_id' => array_map( static fn ( object $row ): int => (int)$row->ar_rev_id, $rows ) ] )
+				->caller( __METHOD__ )
+				->fetchFieldValues()
+		);
+	}
+
+	public function testDeletedPagesKeepTheirIdsWhenAskedFor(): void {
+		$this->deleted = $this->newDeletedPages();
+		$this->import( $this->newPages(), [ 'deleted' => true, 'preserveids' => true ], 3, [] );
+
+		$rows = $this->getArchiveRows();
+		$this->assertSame( [ 800, 801 ], array_map( static fn ( object $row ): int => (int)$row->ar_rev_id, $rows ) );
+		$this->assertSame( 555, (int)$rows[0]->ar_page_id );
+	}
+
+	public function testDeletedPagesAreNotArchivedTwice(): void {
+		$this->deleted = $this->newDeletedPages();
+		$this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 0, $result->deletedAdded );
+		$this->assertCount( 2, $this->getArchiveRows() );
 	}
 
 	public function testIdsAreKeptWhenAskedFor(): void {

@@ -121,9 +121,11 @@ class RemoteWikiClient {
 
 		$error = is_array( $response['error'] ?? null ) ? $response['error'] : [];
 		if ( isset( $error['code'] ) ) {
-			$kind = $error['code'] === 'readapidenied' ?
-				PreflightProblemKind::PrivateWiki :
-				PreflightProblemKind::BadResponse;
+			$kind = match ( $error['code'] ) {
+				'permissiondenied' => PreflightProblemKind::PermissionDenied,
+				'readapidenied' => PreflightProblemKind::PrivateWiki,
+				default => PreflightProblemKind::BadResponse,
+			};
 
 			throw new RemoteWikiException( $kind, "$apiUrl answered with the error {$error['code']}" );
 		}

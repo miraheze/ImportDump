@@ -30,6 +30,9 @@ enum PreflightProblemKind: string {
 	/** The login would have been sent to a wiki that does not use https. */
 	case LoginInsecure = 'login-insecure';
 
+	/** The login is not allowed to read what was asked for, such as deleted pages. */
+	case PermissionDenied = 'permission-denied';
+
 	/** The wiki needs a login to be read. */
 	case PrivateWiki = 'private-wiki';
 
@@ -66,6 +69,7 @@ enum PreflightProblemKind: string {
 	 * * requestimport-preflight-license-not-allowed
 	 * * requestimport-preflight-login-failed
 	 * * requestimport-preflight-login-insecure
+	 * * requestimport-preflight-permission-denied
 	 * * requestimport-preflight-private-wiki
 	 * * requestimport-preflight-rate-limited
 	 * * requestimport-preflight-target-license-unknown
