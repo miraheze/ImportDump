@@ -74,7 +74,12 @@ final class RemoteLogParams {
 
 				foreach ( [ 'oldmetadata', 'newmetadata' ] as $key ) {
 					if ( isset( $params[$key] ) ) {
-						$converted[$key] = self::mapToTransformations( $params[$key], [], [ 'expiry' => null ] );
+						$converted[$key] = self::mapToTransformations(
+							$params[$key],
+							[],
+							[ 'expiry' => null ],
+							[]
+						);
 					}
 				}
 				break;
@@ -220,7 +225,6 @@ final class RemoteLogParams {
 		return Title::makeTitle( $namespace, $title )->getPrefixedDBkey();
 	}
 
-	/** @return mixed */
 	private static function makeGroupArray( mixed $group ): mixed {
 		if ( $group === '' ) {
 			return [];
@@ -239,8 +243,8 @@ final class RemoteLogParams {
 	private static function mapToTransformations(
 		mixed $origin,
 		array $passThroughKeys,
-		array $timestampKeys = [],
-		array $booleanKeys = []
+		array $timestampKeys,
+		array $booleanKeys
 	): array {
 		$transform = static function ( mixed $item ) use ( $passThroughKeys, $timestampKeys, $booleanKeys ): array {
 			$item = is_array( $item ) ? $item : [];

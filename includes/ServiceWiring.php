@@ -24,7 +24,6 @@ use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteAbuseFilterReader;
 use Miraheze\RequestImport\Remote\RemoteAbuseFilterWriter;
 use Miraheze\RequestImport\Remote\RemoteCredentialStore;
-use Miraheze\RequestImport\Remote\RemoteDefaultContent;
 use Miraheze\RequestImport\Remote\RemoteExtrasImporter;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
 use Miraheze\RequestImport\Remote\RemoteFileImporter;
@@ -48,6 +47,7 @@ use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteUserResolver;
 use Miraheze\RequestImport\Remote\RemoteVerifier;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
+use Miraheze\RequestImport\Remote\RemoteWikiCleaner;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
 use Miraheze\RequestImport\Requirements\RequirementChecker;
@@ -182,6 +182,7 @@ return [
 		$connectionProvider = $services->getConnectionProvider();
 		$fileReader = new RemoteFileReader( $client );
 		$idMap = $services->get( 'RequestImport.RemoteIdMap' );
+		$syncState = new RemoteSyncState( $connectionProvider );
 		$titleMapper = new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() );
 		$userResolver = new RemoteUserResolver( $services->getUserFactory() );
 
@@ -199,11 +200,7 @@ return [
 				usleep( $milliseconds * 1000 );
 			},
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
-			new RemoteDefaultContent(
-				$services->getDeletePageFactory(),
-				$connectionProvider,
-				$services->getWikiPageFactory()
-			),
+			$services->get( 'RequestImport.RemoteWikiCleaner' ),
 			new RemoteExtrasImporter(
 				new RemoteAbuseFilterReader( $client ),
 				$abuseFilterWriter,
@@ -250,8 +247,9 @@ return [
 				$services->getSlotRoleRegistry(),
 				$services->getWikiPageFactory()
 			),
-			new RemoteSyncState( $connectionProvider ),
+			$syncState,
 			new RemoteTargetPreparer(
+				$services->getConnectionProvider(),
 				$services->get( 'RequestImport.HookRunner' ),
 				$services->getNamespaceInfo()
 			),
@@ -278,6 +276,7 @@ return [
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.RemoteRequestStore' ),
 			new RemoteTargetPreparer(
+				$services->getConnectionProvider(),
 				$services->get( 'RequestImport.HookRunner' ),
 				$services->getNamespaceInfo()
 			),
@@ -285,6 +284,14 @@ return [
 				RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )
 			)
+		);
+	},
+	'RequestImport.RemoteWikiCleaner' => static function ( MediaWikiServices $services ): RemoteWikiCleaner {
+		return new RemoteWikiCleaner(
+			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.RemoteIdMap' ),
+			$services->getRepoGroup(),
+			new RemoteSyncState( $services->getConnectionProvider() )
 		);
 	},
 	'RequestImport.RemoteWikiClient' => static function ( MediaWikiServices $services ): RemoteWikiClient {

@@ -36,6 +36,7 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 	public function testFromArrayReadsEachOption(): void {
 		$options = RemoteImportOptions::fromArray( [
 			'abusefilters' => true,
+			'clearwiki' => true,
 			'logs' => 1,
 			'preserveids' => true,
 			'unknown' => true,
@@ -47,7 +48,7 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 		$this->assertTrue( $options->logs );
 		$this->assertTrue( $options->preserveIds );
 		$this->assertFalse( $options->protections );
-		$this->assertSame( [ 'abusefilters', 'logs', 'preserveids' ], $options->getEnabled() );
+		$this->assertSame( [ 'abusefilters', 'clearwiki', 'logs', 'preserveids' ], $options->getEnabled() );
 	}
 
 	public function testJsonKeepsEveryOption(): void {

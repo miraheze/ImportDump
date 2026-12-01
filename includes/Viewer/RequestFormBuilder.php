@@ -433,6 +433,7 @@ class RequestFormBuilder {
 
 		// Messages that can be used here:
 		// * requestimport-label-remote-option-abusefilters
+		// * requestimport-label-remote-option-clearwiki
 		// * requestimport-label-remote-option-deleted
 		// * requestimport-label-remote-option-interlanguage
 		// * requestimport-label-remote-option-interwiki

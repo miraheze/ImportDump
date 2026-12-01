@@ -8,6 +8,8 @@ use function array_filter;
 use function array_keys;
 use function array_values;
 use function is_array;
+use function is_int;
+use function is_string;
 use function json_decode;
 use function json_encode;
 use function preg_match;
@@ -21,6 +23,7 @@ final readonly class RemoteImportOptions {
 	/** The names of the options, which are also the keys of the setting that says which are allowed. */
 	public const array NAMES = [
 		'abusefilters',
+		'clearwiki',
 		'deleted',
 		'interlanguage',
 		'interwiki',
@@ -42,6 +45,7 @@ final readonly class RemoteImportOptions {
 	 */
 	public function __construct(
 		public bool $abuseFilters,
+		public bool $clearWiki,
 		public bool $deleted,
 		public bool $interlanguage,
 		public bool $interwiki,
@@ -56,13 +60,14 @@ final readonly class RemoteImportOptions {
 
 	/** No extra content, which is what a request gets when nothing else is allowed. */
 	public static function none(): self {
-		return new self( false, false, false, false, false, false, false, false, [], [] );
+		return new self( false, false, false, false, false, false, false, false, false, [], [] );
 	}
 
 	/** @param array<string, mixed> $values Whether each option is on, by name. A name that is left out is off. */
 	public static function fromArray( array $values ): self {
 		return new self(
 			(bool)( $values['abusefilters'] ?? false ),
+			(bool)( $values['clearwiki'] ?? false ),
 			(bool)( $values['deleted'] ?? false ),
 			(bool)( $values['interlanguage'] ?? false ),
 			(bool)( $values['interwiki'] ?? false ),
@@ -85,6 +90,7 @@ final readonly class RemoteImportOptions {
 	public function toArray(): array {
 		return [
 			'abusefilters' => $this->abuseFilters,
+			'clearwiki' => $this->clearWiki,
 			'deleted' => $this->deleted,
 			'interlanguage' => $this->interlanguage,
 			'interwiki' => $this->interwiki,

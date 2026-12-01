@@ -38,7 +38,7 @@ class RemoteAbuseFilterWriter {
 	 *  already has that ID here is not added, as it would replace what is there.
 	 * @return ?int The ID of the filter here, or null if it could not be added.
 	 */
-	public function write( RemoteAbuseFilter $remote, bool $preserveId = false ): ?int {
+	public function write( RemoteAbuseFilter $remote, bool $preserveId ): ?int {
 		$actions = $remote->actions ?
 			implode( ', ', $remote->actions ) :
 			Message::newFromKey( 'requestimport-abusefilter-no-actions' )->inContentLanguage()->text();

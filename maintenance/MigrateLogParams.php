@@ -79,7 +79,6 @@ class MigrateLogParams extends LoggedUpdateMaintenance {
 				$count++;
 				$lastID = (int)$row->log_id;
 
-				// @phan-suppress-next-line SecurityCheck-PHPSerializeInjection Classes are not allowed
 				$params = LogEntryBase::extractParams( (string)$row->log_params );
 				if ( !is_array( $params ) || !$this->needsMigration( $params ) ) {
 					continue;

@@ -380,6 +380,35 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 778, $other->getArticleID( IDBAccessObject::READ_LATEST ) );
 	}
 
+	public function testIdsAreNotKeptOnAWikiWithContentUnlessItIsEmptiedFirst(): void {
+		$this->editPage( 'Existing page', 'Text' );
+
+		$this->import( $this->newPages(), [ 'preserveids' => true ], 3, [] );
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$this->assertNotSame( 777, $title->getArticleID( IDBAccessObject::READ_LATEST ) );
+	}
+
+	public function testWikiIsEmptiedFirstWhenAskedFor(): void {
+		$this->editPage( 'Existing page', 'Text' );
+
+		$this->import( $this->newPages(), [ 'clearwiki' => true, 'preserveids' => true ], 3, [] );
+
+		$existing = Title::makeTitle( NS_MAIN, 'Existing page' );
+		$this->assertSame( 0, $existing->getArticleID( IDBAccessObject::READ_LATEST ) );
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$this->assertSame( 777, $title->getArticleID( IDBAccessObject::READ_LATEST ) );
+	}
+
+	public function testWikiIsEmptiedOnlyOnceForARequest(): void {
+		$this->import( $this->newPages(), [ 'clearwiki' => true ], 3, [] );
+		$this->editPage( 'Later page', 'Text' );
+
+		$this->import( $this->newPages(), [ 'clearwiki' => true ], 3, [] );
+
+		$later = Title::makeTitle( NS_MAIN, 'Later page' );
+		$this->assertGreaterThan( 0, $later->getArticleID( IDBAccessObject::READ_LATEST ) );
+	}
+
 	public function testIdsAreNotKeptUnlessAskedFor(): void {
 		$this->import( $this->newPages(), [], 3, [] );
 

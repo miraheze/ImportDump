@@ -35,7 +35,7 @@ class RemoteImporter {
 	public function __construct(
 		private readonly Closure $sleep,
 		private readonly RemoteCredentialStore $credentialStore,
-		private readonly RemoteDefaultContent $defaultContent,
+		private readonly RemoteWikiCleaner $wikiCleaner,
 		private readonly RemoteExtrasImporter $extrasImporter,
 		private readonly RemoteFileImporter $fileImporter,
 		private readonly RemoteIdMap $idMap,
@@ -106,16 +106,19 @@ class RemoteImporter {
 
 		$source = $remote->apiUrl;
 
+		// The wiki is emptied once for a request, before anything is read, so that a job that carries on keeps what
+		// the one before it imported.
+		if ( $remote->options->clearWiki && !$this->syncState->isCleared( $remote->requestId, $target ) ) {
+			$this->wikiCleaner->clear( $target );
+			$this->syncState->markCleared( $remote->requestId, $target );
+		}
+
 		$resumedFrom = $this->syncState->get( $source, $target, RemoteSyncKind::Revisions );
 
 		// The IDs would be taken already on a wiki that has content, so they are only kept on one without. An
 		// import that carries on has made the wiki not empty itself, and keeps them as it did when it started.
 		$preserveIds = $remote->options->preserveIds &&
 			( $resumedFrom !== null || $this->targetPreparer->isEmpty( $target ) );
-		if ( $preserveIds && $resumedFrom === null ) {
-			// What a new wiki comes with would use the first IDs.
-			$this->defaultContent->clear();
-		}
 
 		$since = $this->getStart( $resumedFrom );
 
@@ -428,13 +431,12 @@ class RemoteImporter {
 		}
 	}
 
-	/** The time to start reading from, as the wiki writes a time, a little before the time that was reached. */
-
 	/** Whether an edit is left out, which is so for the pages that Fandom makes for its comments, if asked. */
 	private function isSkipped( RemoteRequest $remote, RemoteRevision $revision ): bool {
 		return $remote->options->skipComments && str_contains( $revision->title, '@comment-' );
 	}
 
+	/** The time to start reading from, as the wiki writes a time, a little before the time that was reached. */
 	private function getStart( ?string $reached ): ?string {
 		if ( $reached === null ) {
 			return null;

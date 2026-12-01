@@ -7,8 +7,11 @@ namespace Miraheze\RequestImport\Remote;
 use function array_map;
 use function parse_url;
 use function preg_match;
+use function str_contains;
 use function str_ends_with;
+use function stripos;
 use function strtolower;
+use function strtoupper;
 use const PHP_URL_HOST;
 use const PHP_URL_PATH;
 

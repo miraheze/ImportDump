@@ -64,6 +64,7 @@ use function get_class;
 use function in_array;
 use function max;
 use function min;
+use function trim;
 use const PHP_INT_MAX;
 use const UPLOAD_ERR_NO_FILE;
 
@@ -338,8 +339,14 @@ class SpecialRequestImport extends FormSpecialPage {
 				continue;
 			}
 
+			// Emptying the wiki is only offered to those who may do it.
+			if ( $name === 'clearwiki' && !$this->getAuthority()->isAllowed( 'requestimport-clearwiki' ) ) {
+				continue;
+			}
+
 			// Messages that can be used here:
 			// * requestimport-help-remote-option-abusefilters
+			// * requestimport-help-remote-option-clearwiki
 			// * requestimport-help-remote-option-deleted
 			// * requestimport-help-remote-option-interlanguage
 			// * requestimport-help-remote-option-interwiki
@@ -348,6 +355,7 @@ class SpecialRequestImport extends FormSpecialPage {
 			// * requestimport-help-remote-option-protections
 			// * requestimport-help-remote-option-skipcomments
 			// * requestimport-label-remote-option-abusefilters
+			// * requestimport-label-remote-option-clearwiki
 			// * requestimport-label-remote-option-deleted
 			// * requestimport-label-remote-option-interlanguage
 			// * requestimport-label-remote-option-interwiki
@@ -375,6 +383,19 @@ class SpecialRequestImport extends FormSpecialPage {
 			}
 
 			$fields["RemoteOption-$name"] = $field;
+
+			if ( $name === 'clearwiki' ) {
+				// Everything that is on the wiki is removed, so the name of the wiki has to be typed.
+				$fields['RemoteClearConfirm'] = [
+					'type' => 'text',
+					'label-message' => 'requestimport-label-remote-clear-confirm',
+					'help-message' => 'requestimport-help-remote-clear-confirm',
+					'default' => '',
+					'maxlength' => 255,
+					'cssclass' => 'ext-requestimport-option',
+					'hide-if' => [ 'OR', $hideUnlessRemote, [ '!==', 'wpRemoteOption-clearwiki', '1' ] ],
+				];
+			}
 		}
 
 		foreach ( RemoteImportOptions::LIST_NAMES as $name ) {
@@ -694,6 +715,10 @@ class SpecialRequestImport extends FormSpecialPage {
 
 		foreach ( RemoteImportOptions::LIST_NAMES as $name ) {
 			$requested[$name] = (string)( $data["RemoteOption-$name"] ?? '' );
+		}
+
+		if ( $requested['clearwiki'] && trim( (string)( $data['RemoteClearConfirm'] ?? '' ) ) !== $data['target'] ) {
+			return Status::newFatal( 'requestimport-remote-clear-unconfirmed' );
 		}
 
 		$submitted = $this->remoteSubmitter->submit(

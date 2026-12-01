@@ -235,8 +235,8 @@ class RemoteFileImporter {
 				'log_type' => 'upload',
 				'log_namespace' => $title->getNamespace(),
 				'log_title' => $title->getDBkey(),
-				$dbw->expr( 'log_id', '>', $after ),
 			] )
+			->andWhere( $dbw->expr( 'log_id', '>', $after ) )
 			->caller( __METHOD__ )
 			->fetchFieldValues() );
 

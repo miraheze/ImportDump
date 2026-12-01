@@ -59,6 +59,26 @@ class RemoteSyncState {
 			->execute();
 	}
 
+	/** Whether a request emptied the wiki that it imports into already. */
+	public function isCleared( int $requestId, string $target ): bool {
+		return $this->get( "request-$requestId", $target, RemoteSyncKind::Cleared ) !== null;
+	}
+
+	/** Remembers that a request emptied the wiki that it imports into. */
+	public function markCleared( int $requestId, string $target ): void {
+		$this->set( "request-$requestId", $target, RemoteSyncKind::Cleared, wfTimestamp( TimestampFormat::MW ) );
+	}
+
+	/** Forgets how far any wiki was read into a target wiki. */
+	public function clearTarget( string $target ): void {
+		$this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN )
+			->newDeleteQueryBuilder()
+			->deleteFrom( 'import_remote_sync' )
+			->where( [ 'sync_target' => $target ] )
+			->caller( __METHOD__ )
+			->execute();
+	}
+
 	/** Forgets how far a wiki was read, for importing it from scratch. */
 	public function clear( string $source, string $target ): void {
 		$this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN )

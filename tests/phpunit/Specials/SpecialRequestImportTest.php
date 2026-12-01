@@ -1353,6 +1353,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getService( 'RequestImport.RemoteCredentialStore' ),
 			$services->getService( 'RequestImport.RemoteRequestStore' ),
 			new RemoteTargetPreparer(
+				$services->getConnectionProvider(),
 				$services->getService( 'RequestImport.HookRunner' ),
 				$services->getNamespaceInfo()
 			),
