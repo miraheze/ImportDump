@@ -113,6 +113,25 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [], $result->problems );
 	}
 
+	/** @dataProvider provideLicenseNames */
+	public function testLicenseIsReadFromItsNameWhenTheAddressIsNotOne( string $name, bool $allowed ): void {
+		$info = $this->newInfo( 'https://www.fandom.com/licensing', $name, 1, 1, 0 );
+
+		$result = $this->check( $info, self::TARGET );
+
+		$this->assertSame( $allowed, $result->problems === [] );
+	}
+
+	public static function provideLicenseNames(): array {
+		return [
+			'without a version' => [ 'CC-BY-SA', true ],
+			'with a version' => [ 'CC BY-SA 4.0', true ],
+			'older version' => [ 'cc-by-sa 3.0', true ],
+			'attribution only' => [ 'CC-BY 4.0', false ],
+			'another license' => [ 'All rights reserved', false ],
+		];
+	}
+
 	public static function provideCompatibleLicenses(): array {
 		return [
 			'same license' => [ self::TARGET, self::TARGET ],
