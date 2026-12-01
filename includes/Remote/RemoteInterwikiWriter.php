@@ -27,19 +27,23 @@ class RemoteInterwikiWriter {
 	) {
 	}
 
+	/** Whether a prefix can be added, which it cannot if its name or its address is not what the wiki allows. */
+	public function isValid( RemoteInterwiki $interwiki ): bool {
+		$prefix = strtolower( $interwiki->prefix );
+		return strlen( $prefix ) <= self::MAX_PREFIX_LENGTH &&
+			preg_match( '/^[a-z0-9][a-z0-9_.-]*$/', $prefix ) === 1 &&
+			strlen( $interwiki->url ) <= self::MAX_URL_LENGTH &&
+			preg_match( '#^(https?:)?//#i', $interwiki->url ) === 1 &&
+			str_contains( $interwiki->url, '$1' );
+	}
+
 	/** @return bool Whether the prefix was added, which it is not if it is not valid or is here already. */
 	public function write( RemoteInterwiki $interwiki ): bool {
-		$prefix = strtolower( $interwiki->prefix );
-		if (
-			strlen( $prefix ) > self::MAX_PREFIX_LENGTH ||
-			!preg_match( '/^[a-z0-9][a-z0-9_.-]*$/', $prefix ) ||
-			strlen( $interwiki->url ) > self::MAX_URL_LENGTH ||
-			!preg_match( '#^(https?:)?//#i', $interwiki->url ) ||
-			!str_contains( $interwiki->url, '$1' )
-		) {
+		if ( !$this->isValid( $interwiki ) ) {
 			return false;
 		}
 
+		$prefix = strtolower( $interwiki->prefix );
 		$api = preg_match( '#^https?://#i', $interwiki->api ) ? $interwiki->api : '';
 
 		$dbw = $this->connectionProvider->getPrimaryDatabase();

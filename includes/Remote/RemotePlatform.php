@@ -21,6 +21,10 @@ use const PHP_URL_PATH;
  */
 final readonly class RemotePlatform {
 
+	public const string FANDOM_LOGIN_URL = 'https://services.fandom.com/mobile-fandom-app/fandom-auth/login';
+
+	private const string FANDOM_REFERER = 'https://fandom.com';
+
 	/** A path that starts with a language code, as the wikis of those services in other languages do. */
 	private const string LANGUAGE_PATH = '#^/([a-z]{2,3}(?:-[a-z]{2,8})?)(?:/|$)#';
 
@@ -55,6 +59,36 @@ final readonly class RemotePlatform {
 		}
 
 		return $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . 'format=original';
+	}
+
+	/**
+	 * The address to download a file from, which also has the time, so that the newest version of the file is
+	 * served and not one that a cache kept. Fandom uses a parameter named cb already, so this one is another.
+	 */
+	public function getDownloadUrl( string $url, int $time ): string {
+		$url = $this->getFileUrl( $url );
+		return $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . "purge=$time";
+	}
+
+	/** What the files of the service are asked for from, or null if they are asked for from nowhere. */
+	public function getReferer(): ?string {
+		return $this->name === 'fandom' ? self::FANDOM_REFERER : null;
+	}
+
+	/**
+	 * Whether a file can be a different one than the wiki says, as Fandom optimises what it serves, so that
+	 * a hash that is not the same is no reason to leave the file out.
+	 */
+	public function ignoresHash(): bool {
+		return $this->name === 'fandom';
+	}
+
+	/**
+	 * Where to log in, for a service that does not use the login of MediaWiki, or null for one that does.
+	 * What it is given is the username and the password, and the cookies that it answers with are what logs in.
+	 */
+	public function getLoginUrl(): ?string {
+		return $this->name === 'fandom' ? self::FANDOM_LOGIN_URL : null;
 	}
 
 	/** Whether a file links to a video on another site, which Fandom lists as a file with nothing to download. */

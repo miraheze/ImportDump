@@ -5,10 +5,13 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use Generator;
+use function array_chunk;
 use function implode;
 use function intdiv;
 use function is_array;
+use function is_int;
 use function is_string;
+use function usort;
 
 /** Reads the edits of every page of a wiki, oldest first, a few at a time. */
 class RemoteRevisionReader {
@@ -117,6 +120,168 @@ class RemoteRevisionReader {
 
 			$continue = $next;
 		}
+	}
+
+	/**
+	 * Reads every edit without its text, which is all that is needed to compare the edits with those of this wiki.
+	 *
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
+	 * @param ?string $since Only the edits from this time on, as the wiki writes a time, or null for all of them.
+	 * @param list<int> $namespaces Only the edits of pages in these namespaces, or none to read all of them.
+	 * @return Generator<int, list<array{id: int, pageId: int, title: string, timestamp: string, sha1: string}>> The
+	 *  edits of each answer, oldest first. The hash is empty if the wiki hides it.
+	 * @throws RemoteWikiException
+	 */
+	public function readHeaders(
+		RemoteFetcher $fetcher,
+		string $apiUrl,
+		?string $since,
+		array $namespaces
+	): Generator {
+		return $this->readHeaderList( $fetcher, $apiUrl, 'allrevisions', 'arv', $since, $namespaces );
+	}
+
+	/**
+	 * Reads the edits of the pages that were deleted without their text. Only a login that may see deleted edits can.
+	 *
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
+	 * @param list<int> $namespaces Only the edits of pages in these namespaces, or none to read all of them.
+	 * @return Generator<int, list<array{id: int, pageId: int, title: string, timestamp: string, sha1: string}>> The
+	 *  edits of each answer, oldest first.
+	 * @throws RemoteWikiException
+	 */
+	public function readDeletedHeaders( RemoteFetcher $fetcher, string $apiUrl, array $namespaces ): Generator {
+		return $this->readHeaderList( $fetcher, $apiUrl, 'alldeletedrevisions', 'adr', null, $namespaces );
+	}
+
+	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param string $apiUrl
+	 * @param string $list
+	 * @param string $prefix What the parameters of that list start with.
+	 * @param ?string $since
+	 * @param list<int> $namespaces
+	 * @return Generator<int, list<array{id: int, pageId: int, title: string, timestamp: string, sha1: string}>>
+	 * @throws RemoteWikiException
+	 */
+	private function readHeaderList(
+		RemoteFetcher $fetcher,
+		string $apiUrl,
+		string $list,
+		string $prefix,
+		?string $since,
+		array $namespaces
+	): Generator {
+		$limit = 'max';
+		$continue = null;
+
+		while ( true ) {
+			$params = [
+				'list' => $list,
+				"{$prefix}dir" => 'newer',
+				"{$prefix}limit" => $limit,
+				"{$prefix}prop" => 'ids|timestamp|sha1',
+			];
+
+			if ( $since !== null ) {
+				$params["{$prefix}start"] = $since;
+			}
+
+			if ( $namespaces ) {
+				$params["{$prefix}namespace"] = implode( '|', $namespaces );
+			}
+
+			if ( $continue !== null ) {
+				$params["{$prefix}continue"] = $continue;
+			}
+
+			try {
+				$response = $this->client->query( $fetcher, $apiUrl, $params );
+			} catch ( RemoteWikiException $e ) {
+				if ( $e->kind === PreflightProblemKind::BadResponse && $limit !== 1 ) {
+					$limit = $limit === 'max' ? self::BATCH_SIZE : intdiv( $limit, 2 );
+					continue;
+				}
+
+				throw $e;
+			}
+
+			$headers = [];
+			$pages = $response['query'][$list] ?? [];
+			foreach ( is_array( $pages ) ? $pages : [] as $page ) {
+				if ( !is_array( $page ) || !is_array( $page['revisions'] ?? null ) ) {
+					continue;
+				}
+
+				foreach ( $page['revisions'] as $data ) {
+					if (
+						!is_array( $data ) ||
+						!is_int( $data['revid'] ?? null ) ||
+						!is_string( $data['timestamp'] ?? null )
+					) {
+						continue;
+					}
+
+					$headers[] = [
+						'id' => $data['revid'],
+						'pageId' => (int)( $page['pageid'] ?? 0 ),
+						'title' => (string)( $page['title'] ?? '' ),
+						'timestamp' => $data['timestamp'],
+						'sha1' => ( $data['sha1hidden'] ?? false ) === true ? '' : (string)( $data['sha1'] ?? '' ),
+					];
+				}
+			}
+
+			yield $headers;
+
+			$next = $response['continue']["{$prefix}continue"] ?? null;
+			if ( !is_string( $next ) ) {
+				return;
+			}
+
+			$continue = $next;
+		}
+	}
+
+	/**
+	 * Reads edits that are asked for by their IDs, for those that this wiki lacks.
+	 *
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
+	 * @param list<int> $ids The IDs that the edits have on the imported wiki.
+	 * @return list<RemoteRevision> The edits that could be read, oldest first.
+	 * @throws RemoteWikiException
+	 */
+	public function readByIds( RemoteFetcher $fetcher, string $apiUrl, array $ids ): array {
+		$revisions = [];
+
+		foreach ( array_chunk( $ids, 10 ) as $chunk ) {
+			$response = $this->client->query( $fetcher, $apiUrl, [
+				'prop' => 'revisions',
+				'revids' => implode( '|', $chunk ),
+				'rvprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
+				'rvslots' => '*',
+			] );
+
+			$pages = $response['query']['pages'] ?? [];
+			foreach ( is_array( $pages ) ? $pages : [] as $page ) {
+				if ( !is_array( $page ) || !is_array( $page['revisions'] ?? null ) ) {
+					continue;
+				}
+
+				foreach ( $page['revisions'] as $data ) {
+					$revision = is_array( $data ) ? RemoteRevision::newFromApi( $page, $data ) : null;
+					if ( $revision !== null ) {
+						$revisions[] = $revision;
+					}
+				}
+			}
+		}
+
+		usort( $revisions, static fn ( RemoteRevision $a, RemoteRevision $b ): int => $a->timestamp <=> $b->timestamp );
+		return $revisions;
 	}
 
 	/**

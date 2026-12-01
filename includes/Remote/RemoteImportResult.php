@@ -13,6 +13,7 @@ final readonly class RemoteImportResult {
 	 *  content model is not on this wiki.
 	 * @param int $deletedAdded How many edits of deleted pages were put in the archive.
 	 * @param int $deletedSkipped How many edits of deleted pages could not be put in the archive.
+	 * @param RemoteDeletedFilesResult $deletedFiles What was done with the files that were deleted.
 	 * @param int $filesAdded How many versions of files were uploaded.
 	 * @param int $filesSkipped How many versions of files could not be uploaded, such as when they are too big
 	 *  or are not allowed.
@@ -32,6 +33,7 @@ final readonly class RemoteImportResult {
 		public int $skipped,
 		public int $deletedAdded,
 		public int $deletedSkipped,
+		public RemoteDeletedFilesResult $deletedFiles,
 		public int $filesAdded,
 		public int $filesSkipped,
 		public int $logsAdded,

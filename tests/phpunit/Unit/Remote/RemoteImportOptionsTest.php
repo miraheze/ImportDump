@@ -119,4 +119,22 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 
 		$this->assertSame( [ 'skipcomments' ], $options->getEnabled() );
 	}
+
+	public function testPageIdsAreReadFromTextAndFromLists(): void {
+		$fromText = RemoteImportOptions::fromArray( [ 'pageids' => "12\n7|12, 0 x 30\n-4" ] );
+		$fromList = RemoteImportOptions::fromArray( [ 'pageids' => [ 5, '6', 'a', 0, -2 ] ] );
+
+		$this->assertSame( [ 12, 7, 30 ], $fromText->pageIds );
+		$this->assertSame( [ 5, 6 ], $fromList->pageIds );
+		$this->assertEquals( $fromText, RemoteImportOptions::fromJson( $fromText->toJson() ) );
+		$this->assertSame( [], RemoteImportOptions::none()->pageIds );
+	}
+
+	public function testPageIdsAreOnlyKeptWhenAllowed(): void {
+		$requested = RemoteImportOptions::fromArray( [ 'pageids' => '1|2' ] );
+
+		$this->assertSame( [], $requested->limitTo( [] )->pageIds );
+		$this->assertSame( [ 1, 2 ], $requested->limitTo( [ 'pageids' => true ] )->pageIds );
+		$this->assertSame( [], $requested->getEnabled() );
+	}
 }

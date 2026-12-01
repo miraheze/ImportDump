@@ -9,8 +9,11 @@ enum RemoteSyncKind: string {
 
 	/** Set when a request has emptied the wiki that it imports into, so that it does so once. */
 	case Cleared = 'cleared';
+	case FileCheck = 'filecheck';
 	case Files = 'files';
+	case LogCheck = 'logcheck';
 	case Logs = 'logs';
 	case Replay = 'replay';
+	case RevisionCheck = 'revisioncheck';
 	case Revisions = 'revisions';
 }

@@ -7,7 +7,6 @@ namespace Miraheze\RequestImport\Remote;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_merge;
 use function arsort;
-use function count;
 use function implode;
 use function number_format;
 use function wfTimestamp;
@@ -41,6 +40,16 @@ final class RemoteImportReport {
 		}
 
 		$lines[] = self::row( 'File versions', $result->filesAdded, $result->filesSkipped, 'uploaded' );
+
+		if ( $remote->options->deleted ) {
+			$deletedFiles = $result->deletedFiles;
+			$lines[] = self::row(
+				'Deleted file versions',
+				$deletedFiles->added,
+				$deletedFiles->skipped,
+				'archived'
+			) . ', ' . number_format( $deletedFiles->missing ) . ' without their file';
+		}
 
 		if ( $remote->options->logs ) {
 			$lines[] = self::row( 'Log lines', $result->logsAdded, $result->logsSkipped, 'added' );
@@ -84,15 +93,35 @@ final class RemoteImportReport {
 		$lines[] = '  Edits: ' . self::ratio( $verification->revisionsImported, $verification->revisionsExpected );
 		$lines[] = '  Pages: ' . self::ratio( $verification->pagesImported, $verification->pagesExpected );
 		$lines[] = '  Files: ' . self::ratio( $verification->filesPresent, $verification->filesExpected );
-		$lines[] = '  Edits compared one by one: ' . self::ratio( $verification->matched, $verification->sampled );
 
-		foreach ( $verification->mismatches as $mismatch ) {
-			$lines[] = '  ' . $mismatch;
+		$same = $verification->error === '';
+		foreach ( $verification->checks as $check ) {
+			if ( $check->error !== '' ) {
+				$same = false;
+				$lines[] = "  {$check->name} could not be compared ({$check->error}).";
+				continue;
+			}
+
+			$text = "  {$check->name} compared one by one: " . number_format( $check->checked );
+			if ( $check->repaired > 0 ) {
+				$text .= ', ' . number_format( $check->repaired ) . ' put back';
+			}
+
+			if ( $check->problems > 0 ) {
+				$text .= ', ' . number_format( $check->problems ) . ' not the same';
+			}
+
+			$lines[] = $text;
+			foreach ( $check->examples as $example ) {
+				$lines[] = '    ' . $example;
+			}
+
+			$same = $same && $check->problems === 0 && $check->repaired === 0;
 		}
 
 		if ( $verification->error !== '' ) {
-			$lines[] = "  The check could not be finished ({$verification->error}).";
-		} elseif ( count( $verification->mismatches ) === 0 && $verification->sampled === $verification->matched ) {
+			$lines[] = "  The counts could not be read ({$verification->error}).";
+		} elseif ( $same ) {
 			$lines[] = '  Everything that was compared is the same.';
 		}
 

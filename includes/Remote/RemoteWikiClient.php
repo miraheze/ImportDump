@@ -83,6 +83,11 @@ class RemoteWikiClient {
 	 * @throws RemoteWikiException If the wiki does not give a login, such as when it refuses the password.
 	 */
 	public function openSession( string $apiUrl, RemoteCredentials $credentials ): RemoteFetcher {
+		$loginUrl = RemotePlatforms::find( $apiUrl )->getLoginUrl();
+		if ( $loginUrl !== null ) {
+			return $this->openServiceSession( $apiUrl, $loginUrl, $credentials );
+		}
+
 		$session = $this->fetcher->newSession();
 
 		$tokens = $this->query( $session, $apiUrl, [ 'meta' => 'tokens', 'type' => 'login' ] );
@@ -106,6 +111,42 @@ class RemoteWikiClient {
 		$result = is_array( $response['login'] ?? null ) ? ( $response['login']['result'] ?? null ) : null;
 		if ( $result !== 'Success' ) {
 			throw new RemoteWikiException( PreflightProblemKind::LoginFailed, "$apiUrl refused the login" );
+		}
+
+		return $session;
+	}
+
+	/**
+	 * Logs in to a service that has a login of its own, which gives the cookies that the wikis of the service
+	 * accept, and then makes sure that the wiki does see the login.
+	 *
+	 * @throws RemoteWikiException If the service refuses the login, or the wiki does not see it.
+	 */
+	private function openServiceSession(
+		string $apiUrl,
+		string $loginUrl,
+		RemoteCredentials $credentials
+	): RemoteFetcher {
+		$session = $this->fetcher->newSession();
+
+		try {
+			$session->post( $loginUrl, [
+				'username' => $credentials->username,
+				'password' => $credentials->password,
+			] );
+		} catch ( RemoteWikiException $e ) {
+			// A service that is busy or limits the requests can be asked again later, but a refusal is final.
+			if ( $e->transient || $e->kind === PreflightProblemKind::RateLimited ) {
+				throw $e;
+			}
+
+			throw new RemoteWikiException( PreflightProblemKind::LoginFailed, "$loginUrl refused the login" );
+		}
+
+		$info = $this->query( $session, $apiUrl, [ 'meta' => 'userinfo' ] );
+		$user = $info['query']['userinfo'] ?? null;
+		if ( !is_array( $user ) || ( $user['anon'] ?? false ) === true ) {
+			throw new RemoteWikiException( PreflightProblemKind::LoginFailed, "$apiUrl did not see the login" );
 		}
 
 		return $session;

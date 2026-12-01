@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Tests\Unit\Remote;
 use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\Remote\PreflightProblemKind;
 use Miraheze\RequestImport\Remote\RemoteCredentials;
+use Miraheze\RequestImport\Remote\RemotePlatform;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
 use function json_encode;
@@ -239,6 +240,92 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 		}
 
 		$this->fail( 'The login was accepted' );
+	}
+
+	private const string FANDOM_API = 'https://terraria.fandom.com/api.php';
+
+	private const string FANDOM_USER = self::FANDOM_API . '?action=query&format=json&formatversion=2&meta=userinfo';
+
+	/** @return array<string, string|RemoteWikiException> */
+	private function fandomResponses( string|RemoteWikiException $login, string $user ): array {
+		return [
+			'POST ' . RemotePlatform::FANDOM_LOGIN_URL => $login,
+			self::FANDOM_USER => $user,
+			self::FANDOM_API . '?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
+		];
+	}
+
+	public function testFandomIsLoggedInToWithItsOwnLogin(): void {
+		$fetcher = new FakeRemoteFetcher( $this->fandomResponses(
+			'{}',
+			json_encode( [ 'query' => [ 'userinfo' => [ 'id' => 5, 'name' => 'Name' ] ] ] )
+		) );
+
+		$info = new RemoteWikiClient( $fetcher )->connect(
+			self::FANDOM_API,
+			new RemoteCredentials( 'Name', 'hunter2' )
+		);
+
+		$this->assertSame( 'Example', $info->siteName );
+		$this->assertSame( 1, $fetcher->sessions );
+		$this->assertCount( 1, $fetcher->posted );
+		$this->assertSame( RemotePlatform::FANDOM_LOGIN_URL, $fetcher->posted[0]['url'] );
+		$this->assertSame( [ 'username' => 'Name', 'password' => 'hunter2' ], $fetcher->posted[0]['fields'] );
+	}
+
+	public function testFandomThatRefusesTheLoginIsReported(): void {
+		$fetcher = new FakeRemoteFetcher( $this->fandomResponses(
+			new RemoteWikiException( PreflightProblemKind::Unreachable, 'answered with 401' ),
+			'{}'
+		) );
+
+		try {
+			new RemoteWikiClient( $fetcher )->openSession(
+				self::FANDOM_API,
+				new RemoteCredentials( 'Name', 'wrong' )
+			);
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::LoginFailed, $e->kind );
+			return;
+		}
+
+		$this->fail( 'The login was accepted' );
+	}
+
+	public function testFandomThatIsBusyIsNotTakenToHaveRefusedTheLogin(): void {
+		$busy = new RemoteWikiException( PreflightProblemKind::RateLimited, 'answered with 429', transient: true );
+		$fetcher = new FakeRemoteFetcher( $this->fandomResponses( $busy, '{}' ) );
+
+		try {
+			new RemoteWikiClient( $fetcher )->openSession(
+				self::FANDOM_API,
+				new RemoteCredentials( 'Name', 'hunter2' )
+			);
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::RateLimited, $e->kind );
+			return;
+		}
+
+		$this->fail( 'The login was taken to be refused' );
+	}
+
+	public function testWikiThatDoesNotSeeTheLoginIsReported(): void {
+		$fetcher = new FakeRemoteFetcher( $this->fandomResponses(
+			'{}',
+			json_encode( [ 'query' => [ 'userinfo' => [ 'id' => 0, 'name' => '127.0.0.1', 'anon' => true ] ] ] )
+		) );
+
+		try {
+			new RemoteWikiClient( $fetcher )->openSession(
+				self::FANDOM_API,
+				new RemoteCredentials( 'Name', 'hunter2' )
+			);
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::LoginFailed, $e->kind );
+			return;
+		}
+
+		$this->fail( 'The login was taken to be seen' );
 	}
 
 	public function testLoginIsNotUsedOnAnotherAddressThanTheOneGiven(): void {

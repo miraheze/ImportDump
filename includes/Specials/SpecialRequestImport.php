@@ -406,17 +406,19 @@ class SpecialRequestImport extends FormSpecialPage {
 			// Messages that can be used here:
 			// * requestimport-help-remote-option-logtypes
 			// * requestimport-help-remote-option-namespaces
+			// * requestimport-help-remote-option-pageids
 			// * requestimport-label-remote-option-logtypes
 			// * requestimport-label-remote-option-namespaces
+			// * requestimport-label-remote-option-pageids
 			$fields["RemoteOption-$name"] = [
-				'type' => 'text',
+				'type' => $name === 'pageids' ? 'textarea' : 'text',
 				'label-message' => "requestimport-label-remote-option-$name",
 				'help-message' => "requestimport-help-remote-option-$name",
 				'default' => '',
-				'maxlength' => 255,
+				'maxlength' => $name === 'pageids' ? 50000 : 255,
 				'cssclass' => 'ext-requestimport-option',
 				'hide-if' => $hideUnlessRemote,
-			];
+			] + ( $name === 'pageids' ? [ 'rows' => 4 ] : [] );
 		}
 
 		$fields['RemoteLoginTitle'] = $this->getGroupTitle( 'requestimport-label-remote-login-title' );

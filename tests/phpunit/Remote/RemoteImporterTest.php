@@ -10,6 +10,7 @@ use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
+use Miraheze\RequestImport\Remote\RemoteCheckResult;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteIdType;
 use Miraheze\RequestImport\Remote\RemoteImporter;
@@ -23,10 +24,17 @@ use Wikimedia\Rdbms\IDBAccessObject;
 use function array_map;
 use function array_merge;
 use function array_values;
+use function bin2hex;
 use function http_build_query;
 use function iterator_to_array;
 use function json_encode;
+use function ltrim;
+use function random_bytes;
+use function sha1;
+use function strlen;
 use function unserialize;
+use function Wikimedia\base_convert;
+use const NS_FILE;
 use const NS_MAIN;
 
 /**
@@ -36,6 +44,17 @@ use const NS_MAIN;
  * @covers \Miraheze\RequestImport\Remote\RemoteImporter
  * @covers \Miraheze\RequestImport\Remote\RemoteLogWriter
  * @covers \Miraheze\RequestImport\Remote\RemoteRevisionWriter
+ * @covers \Miraheze\RequestImport\Remote\RemoteDeletedFile
+ * @covers \Miraheze\RequestImport\Remote\RemoteDeletedFileImporter
+ * @covers \Miraheze\RequestImport\Remote\RemoteDeletedFilesResult
+ * @covers \Miraheze\RequestImport\Remote\RemoteExtrasChecker
+ * @covers \Miraheze\RequestImport\Remote\RemoteFileChecker
+ * @covers \Miraheze\RequestImport\Remote\RemoteFileReader
+ * @covers \Miraheze\RequestImport\Remote\RemoteInterwikiWriter
+ * @covers \Miraheze\RequestImport\Remote\RemoteRevisionChecker
+ * @covers \Miraheze\RequestImport\Remote\RemoteRevisionReader
+ * @covers \Miraheze\RequestImport\Remote\RemoteSyncTime
+ * @covers \Miraheze\RequestImport\Remote\RemoteVerifier
  */
 class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
@@ -46,6 +65,12 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/** @var list<array<string, mixed>> What the wiki answers for its deleted pages. */
 	private array $deleted = [];
+
+	/** @var list<array<string, mixed>> What the wiki answers for its deleted files. */
+	private array $deletedFiles = [];
+
+	/** @var array<string, string> What addresses answer with in place of what they do, by what they start with. */
+	private array $overrides = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -92,7 +117,11 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			] );
 		}
 
-		return $responses + [
+		return $this->overrides + $responses + [
+			self::QUERY . '&list=filearchive' => json_encode( [
+				'query' => [ 'filearchive' => $this->deletedFiles ],
+			] ),
+			self::QUERY . '&generator=allimages' => json_encode( [ 'query' => [ 'pages' => [] ] ] ),
 			self::QUERY . '&list=alldeletedrevisions' => json_encode( [
 				'query' => [ 'alldeletedrevisions' => $this->deleted ],
 			] ),
@@ -150,7 +179,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @param list<array<string, mixed>> $pages
-	 * @param array<string, bool> $options
+	 * @param array<string, mixed> $options
 	 * @param int $revisions
 	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
@@ -161,7 +190,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @param list<array<string, mixed>> $pages
-	 * @param array<string, bool> $options
+	 * @param array<string, mixed> $options
 	 * @param int $revisions
 	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @param ?callable(): bool $shouldStop
@@ -389,6 +418,352 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( 0, $result->deletedAdded );
 		$this->assertCount( 2, $this->getArchiveRows() );
+	}
+
+	/** @return array{0: string, 1: string, 2: string} The content of a deleted file, its name, and its storage key. */
+	private function newDeletedFile( string $content ): array {
+		return $this->newDeletedFileAs( $content, 'png', 'png' );
+	}
+
+	/**
+	 * @param string $content
+	 * @param string $extension The extension of the name of the file, or empty for a name with none.
+	 * @param string $stored The extension that the wiki keeps the file under.
+	 * @return array{0: string, 1: string, 2: string} The content of a deleted file, its name, and its storage key.
+	 */
+	private function newDeletedFileAs( string $content, string $extension, string $stored ): array {
+		// The files that are kept stay between tests, so each one is of its own and is not here already.
+		$name = 'Remote_deleted_' . bin2hex( random_bytes( 6 ) ) . ( $extension === '' ? '' : ".$extension" );
+		$content .= ' ' . bin2hex( random_bytes( 6 ) );
+		$sha1 = sha1( $content );
+		$key = ltrim( base_convert( $sha1, 16, 36, 40 ), '0' ) . ".$stored";
+
+		$this->deletedFiles = [ [
+			'name' => $name,
+			'timestamp' => '2019-05-06T07:08:09Z',
+			'user' => 'RemoteWriter',
+			'description' => 'Why it was uploaded',
+			'size' => strlen( $content ),
+			'width' => 10,
+			'height' => 20,
+			'bitdepth' => 8,
+			'mime' => 'image/png',
+			'mediatype' => 'BITMAP',
+			'sha1' => $sha1,
+		] ];
+
+		return [ $content, $name, $key ];
+	}
+
+	/** Makes the page for restoring the file give an address that the file can be saved from. */
+	private function offerDeletedFile( string $content, string $name, string $key ): void {
+		$this->offerDeletedFileAt( $content, $name, $key, '' );
+	}
+
+	/**
+	 * @param string $content
+	 * @param string $name
+	 * @param string $key
+	 * @param string $start What comes before the path in the address that the page gives, if it gives it in full.
+	 */
+	private function offerDeletedFileAt( string $content, string $name, string $key, string $start ): void {
+		$base = 'https://example.org/w/index.php?title=Special';
+		$link = "$start/w/index.php?title=Special:Undelete&amp;target=File%3A$name&amp;file=$key&amp;token=abc%2B%5C";
+
+		$this->overrides = [
+			"$base:Undelete&target=File%3A$name&file=" => $content,
+			"$base%3AUndelete&target=File%3A$name" => "<html><body><a href=\"$link\">Restore</a></body></html>",
+		];
+	}
+
+	/** @return list<object> */
+	private function getDeletedFileRows( string $name ): array {
+		return iterator_to_array( $this->getDb()->newSelectQueryBuilder()
+			->select( '*' )
+			->from( 'filearchive' )
+			->where( [ 'fa_name' => $name ] )
+			->caller( __METHOD__ )
+			->fetchResultSet(), false );
+	}
+
+	private function hasDeletedFile( string $key ): bool {
+		$repo = $this->getServiceContainer()->getRepoGroup()->getLocalRepo();
+		return $repo->fileExists( $repo->getZonePath( 'deleted' ) . '/' . $repo->getDeletedHashPath( $key ) . $key );
+	}
+
+	public function testDeletedFilesAreNotImportedUnlessAskedFor(): void {
+		[ $content, $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+		$this->offerDeletedFile( $content, $name, $key );
+
+		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
+
+		$this->assertSame( 0, $result->deletedFiles->added );
+		$this->assertSame( [], $this->getDeletedFileRows( $name ) );
+	}
+
+	public function testDeletedFilesAreKeptWithTheirFile(): void {
+		[ $content, $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+		$this->offerDeletedFile( $content, $name, $key );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 1, $result->deletedFiles->added );
+		$this->assertSame( 0, $result->deletedFiles->skipped );
+		$this->assertSame( 0, $result->deletedFiles->missing );
+
+		$rows = $this->getDeletedFileRows( $name );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( $key, $rows[0]->fa_storage_key );
+		$this->assertSame( 'deleted', $rows[0]->fa_storage_group );
+		$this->assertSame( strlen( $content ), (int)$rows[0]->fa_size );
+		$this->assertSame( 10, (int)$rows[0]->fa_width );
+		$this->assertSame( 20, (int)$rows[0]->fa_height );
+		$this->assertSame( 'image', $rows[0]->fa_major_mime );
+		$this->assertSame( 'png', $rows[0]->fa_minor_mime );
+		$this->assertSame( 'BITMAP', $rows[0]->fa_media_type );
+		$this->assertTrue( $this->hasDeletedFile( $key ) );
+		$this->assertFalse( Title::makeTitle( NS_FILE, $name )->exists() );
+	}
+
+	public function testDeletedFilesAreNotKeptTwice(): void {
+		[ $content, $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+		$this->offerDeletedFile( $content, $name, $key );
+
+		$this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 0, $result->deletedFiles->added );
+		$this->assertSame( 0, $result->deletedFiles->missing );
+		$this->assertCount( 1, $this->getDeletedFileRows( $name ) );
+	}
+
+	public function testDeletedFileThatTheWikiDoesNotGiveIsToldOf(): void {
+		[ , $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 1, $result->deletedFiles->added );
+		$this->assertSame( 1, $result->deletedFiles->missing );
+		$this->assertCount( 1, $this->getDeletedFileRows( $name ) );
+		$this->assertFalse( $this->hasDeletedFile( $key ) );
+	}
+
+	public function testDeletedFileWithAnotherFileThanItsHashIsNotSaved(): void {
+		[ , $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+		$this->offerDeletedFile( 'A page that says the file is not there', $name, $key );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 1, $result->deletedFiles->missing );
+		$this->assertFalse( $this->hasDeletedFile( $key ) );
+	}
+
+	/** @return array<string, array{string}> */
+	public static function provideDeletedFileAddresses(): array {
+		return [
+			'from the root of the wiki' => [ '' ],
+			'without a scheme' => [ '//example.org' ],
+			'in full' => [ 'https://example.org' ],
+		];
+	}
+
+	/** @dataProvider provideDeletedFileAddresses */
+	public function testDeletedFileIsSavedFromAddressesOfAnyKind( string $start ): void {
+		[ $content, $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+		$this->offerDeletedFileAt( $content, $name, $key, $start );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 1, $result->deletedFiles->added );
+		$this->assertSame( 0, $result->deletedFiles->missing );
+		$this->assertTrue( $this->hasDeletedFile( $key ) );
+	}
+
+	/** @return array<string, array{string, string}> */
+	public static function provideExtensionsThatAreKeptUnderAnother(): array {
+		return [
+			'jpeg' => [ 'jpeg', 'jpg' ],
+			'jpeg in capitals' => [ 'JPEG', 'jpg' ],
+			'ogv' => [ 'ogv', 'ogg' ],
+			'an extension that is kept' => [ 'gif', 'gif' ],
+		];
+	}
+
+	/** @dataProvider provideExtensionsThatAreKeptUnderAnother */
+	public function testDeletedFileIsKeptUnderTheExtensionThatTheWikiKeepsItUnder(
+		string $extension,
+		string $stored
+	): void {
+		[ $content, $name, $key ] = $this->newDeletedFileAs( 'Content of a deleted file', $extension, $stored );
+		$this->offerDeletedFile( $content, $name, $key );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$rows = $this->getDeletedFileRows( $name );
+		$this->assertSame( 1, $result->deletedFiles->added );
+		$this->assertCount( 1, $rows );
+		$this->assertStringEndsWith( ".$stored", $rows[0]->fa_storage_key );
+		$this->assertSame( $key, $rows[0]->fa_storage_key );
+		$this->assertTrue( $this->hasDeletedFile( $key ) );
+	}
+
+	public function testDeletedFileWithoutAnExtensionIsLeftOut(): void {
+		[ , $name ] = $this->newDeletedFileAs( 'Content of a deleted file', '', 'png' );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 0, $result->deletedFiles->added );
+		$this->assertSame( 1, $result->deletedFiles->skipped );
+		$this->assertSame( [], $this->getDeletedFileRows( $name ) );
+	}
+
+	public function testEveryVersionOfADeletedFileIsKept(): void {
+		[ $first, $name, $firstKey ] = $this->newDeletedFile( 'First version' );
+		$firstVersion = $this->deletedFiles[0];
+		[ $second, , $secondKey ] = $this->newDeletedFile( 'Second version' );
+		$secondVersion = [ 'name' => $name, 'timestamp' => '2019-06-07T07:08:09Z' ] + $this->deletedFiles[0];
+		$this->deletedFiles = [ $firstVersion, $secondVersion ];
+
+		$base = 'https://example.org/w/index.php?title=Special';
+		$links = '';
+		foreach ( [ $firstKey, $secondKey ] as $key ) {
+			$links .= '<a href="/w/index.php?title=Special:Undelete&amp;target=File%3A' . $name .
+				"&amp;file=$key&amp;token=abc\">Restore</a>";
+		}
+
+		$this->overrides = [
+			"$base:Undelete&target=File%3A$name&file=$firstKey" => $first,
+			"$base:Undelete&target=File%3A$name&file=$secondKey" => $second,
+			"$base%3AUndelete&target=File%3A$name" => "<html><body>$links</body></html>",
+		];
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 2, $result->deletedFiles->added );
+		$this->assertSame( 0, $result->deletedFiles->missing );
+		$this->assertCount( 2, $this->getDeletedFileRows( $name ) );
+		$this->assertTrue( $this->hasDeletedFile( $firstKey ) );
+		$this->assertTrue( $this->hasDeletedFile( $secondKey ) );
+	}
+
+	public function testOnlyThePagesInTheListAreImported(): void {
+		[ $result ] = $this->import( $this->newPages(), [ 'pageids' => '778' ], 3, [] );
+
+		$this->assertSame( 1, $result->added );
+		$this->assertSame( 0, $result->skipped );
+		$this->assertTrue( Title::makeTitle( NS_MAIN, 'Remote other page' )->exists() );
+		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote import page' )->exists() );
+	}
+
+	public function testEveryPageIsImportedWithoutAList(): void {
+		[ $result ] = $this->import( $this->newPages(), [ 'pageids' => '' ], 3, [] );
+
+		$this->assertSame( 3, $result->added );
+	}
+
+	private function getCheck( RemoteImportResult $result, string $name ): RemoteCheckResult {
+		foreach ( $result->verification->checks as $check ) {
+			if ( $check->name === $name ) {
+				return $check;
+			}
+		}
+
+		$this->fail( "The import did not compare $name" );
+	}
+
+	public function testEditsAreAllComparedAfterTheImport(): void {
+		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
+
+		$check = $this->getCheck( $result, 'Edits' );
+		$this->assertSame( 3, $check->checked );
+		$this->assertSame( 0, $check->problems );
+		$this->assertSame( 0, $check->repaired );
+		$this->assertSame( '', $check->error );
+	}
+
+	public function testOnlyEditsOfThePagesInTheListAreCompared(): void {
+		[ $result ] = $this->import( $this->newPages(), [ 'pageids' => '778' ], 3, [] );
+
+		$check = $this->getCheck( $result, 'Edits' );
+		$this->assertSame( 1, $check->checked );
+		$this->assertSame( 0, $check->problems );
+	}
+
+	public function testWhatIsKeptNextToEditsIsOnlyComparedWhenItWasImported(): void {
+		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
+
+		$names = array_map(
+			static fn ( RemoteCheckResult $check ): string => $check->name,
+			$result->verification->checks
+		);
+
+		$this->assertSame( [ 'Edits', 'File versions' ], $names );
+	}
+
+	public function testLogLinesAreComparedAfterTheImport(): void {
+		[ $result ] = $this->import( $this->newPages(), [ 'logs' => true ], 3, $this->newLogs() );
+
+		$check = $this->getCheck( $result, 'Log lines' );
+		$this->assertGreaterThan( 0, $check->checked );
+		$this->assertSame( 0, $check->problems );
+		$this->assertSame( '', $check->error );
+	}
+
+	public function testDeletedEditsAreComparedAfterTheImport(): void {
+		$this->deleted = $this->newDeletedPages();
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$check = $this->getCheck( $result, 'Deleted edits' );
+		$this->assertSame( 2, $check->checked );
+		$this->assertSame( 0, $check->problems );
+	}
+
+	public function testInterwikiIsComparedAfterTheImport(): void {
+		$this->overrides = [
+			self::QUERY . '&meta=siteinfo&siprop=interwikimap' => json_encode( [ 'query' => [ 'interwikimap' => [
+				[ 'prefix' => 'remoteother', 'url' => 'https://other.example.org/wiki/$1' ],
+			] ] ] ),
+		];
+
+		[ $result ] = $this->import( $this->newPages(), [ 'interwiki' => true ], 3, [] );
+
+		$check = $this->getCheck( $result, 'Interwiki' );
+		$this->assertSame( 1, $check->checked );
+		$this->assertSame( 0, $check->problems );
+	}
+
+	private function useProtectedPage( string $level ): void {
+		$this->overrides = [
+			self::QUERY . '&generator=allpages&gapnamespace=0' => json_encode( [ 'query' => [ 'pages' => [ [
+				'pageid' => 777,
+				'ns' => 0,
+				'title' => 'Remote import page',
+				'protection' => [ [ 'type' => 'edit', 'level' => $level, 'expiry' => 'infinity' ] ],
+			] ] ] ] ),
+			self::QUERY . '&list=protectedtitles' => json_encode( [ 'query' => [ 'protectedtitles' => [] ] ] ),
+		];
+	}
+
+	public function testProtectionsAreComparedAfterTheImport(): void {
+		$this->useProtectedPage( 'sysop' );
+		[ $result ] = $this->import( $this->newPages(), [ 'protections' => true ], 3, [] );
+
+		$check = $this->getCheck( $result, 'Protections' );
+		$this->assertSame( 1, $check->checked );
+		$this->assertSame( 0, $check->problems );
+	}
+
+	public function testProtectionThatCouldNotBeKeptIsToldOf(): void {
+		$this->useProtectedPage( 'a-level-that-is-not-here' );
+		[ $result ] = $this->import( $this->newPages(), [ 'protections' => true ], 3, [] );
+
+		$check = $this->getCheck( $result, 'Protections' );
+		$this->assertSame( 1, $check->checked );
+		$this->assertSame( 1, $check->problems );
+		$this->assertSame(
+			[ 'Remote import page is not protected from edit at the level a-level-that-is-not-here on this wiki' ],
+			$check->examples
+		);
 	}
 
 	public function testIdsAreKeptWhenAskedFor(): void {

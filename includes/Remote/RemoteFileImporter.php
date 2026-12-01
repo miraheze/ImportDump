@@ -26,6 +26,7 @@ use function pathinfo;
 use function sha1_file;
 use function str_pad;
 use function strtolower;
+use function time;
 use function wfTimestamp;
 use const NS_FILE;
 use const PATHINFO_EXTENSION;
@@ -68,6 +69,8 @@ class RemoteFileImporter {
 	 * @param ExternalUserNames $userNames
 	 * @param bool $dropUploadLogs Whether the log line that uploading a version makes is removed, as the lines of
 	 *  the imported wiki are imported in their place.
+	 * @param list<int> $pageIds Only the files that are the pages with these IDs on the imported wiki, or none to
+	 *  import all of them. The time to start from is not used for these.
 	 * @param ?string $since Only the files with a version from this time on, or null for all of them.
 	 * @param callable(string, int): void $onFile Called after each file has been done, with the time of the newest
 	 *  version that was read so far, as the wiki writes it, and how many files are done. It is the time to commit.
@@ -81,6 +84,7 @@ class RemoteFileImporter {
 		array $namespaces,
 		ExternalUserNames $userNames,
 		bool $dropUploadLogs,
+		array $pageIds,
 		?string $since,
 		callable $onFile
 	): array {
@@ -91,7 +95,11 @@ class RemoteFileImporter {
 		$latest = '';
 		$done = 0;
 
-		foreach ( $this->reader->listNames( $fetcher, $apiUrl, $since ) as $name ) {
+		$names = $pageIds ?
+			$this->reader->listNamesByPageIds( $fetcher, $apiUrl, $pageIds ) :
+			$this->reader->listNames( $fetcher, $apiUrl, $since );
+
+		foreach ( $names as $name ) {
 			$title = $this->titleFactory->makeTitleSafe( NS_FILE, $name );
 			if ( $title === null ) {
 				$skipped++;
@@ -166,7 +174,7 @@ class RemoteFileImporter {
 			$mime = $this->mimeAnalyzer->getMimeTypeFromExtensionOrNull( $extension );
 			// Some services give another format than the one asked for, unless the format is named.
 			$fetcher->download(
-				$platform->getFileUrl( $version->url ),
+				$platform->getDownloadUrl( $version->url, time() ),
 				$tempFile->getPath(),
 				$maxSize,
 				$mime === null ? null : "$mime,*/*;q=0.8"
@@ -180,7 +188,7 @@ class RemoteFileImporter {
 		}
 
 		$path = $tempFile->getPath();
-		if ( $version->sha1 !== '' && !$this->hasHash( $path, $version->sha1 ) ) {
+		if ( $version->sha1 !== '' && !$platform->ignoresHash() && !$this->hasHash( $path, $version->sha1 ) ) {
 			return false;
 		}
 

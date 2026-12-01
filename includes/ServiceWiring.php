@@ -24,8 +24,11 @@ use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteAbuseFilterReader;
 use Miraheze\RequestImport\Remote\RemoteAbuseFilterWriter;
 use Miraheze\RequestImport\Remote\RemoteCredentialStore;
+use Miraheze\RequestImport\Remote\RemoteDeletedFileImporter;
+use Miraheze\RequestImport\Remote\RemoteExtrasChecker;
 use Miraheze\RequestImport\Remote\RemoteExtrasImporter;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
+use Miraheze\RequestImport\Remote\RemoteFileChecker;
 use Miraheze\RequestImport\Remote\RemoteFileImporter;
 use Miraheze\RequestImport\Remote\RemoteFileReader;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
@@ -41,6 +44,7 @@ use Miraheze\RequestImport\Remote\RemoteProtectionWriter;
 use Miraheze\RequestImport\Remote\RemoteReplayer;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
+use Miraheze\RequestImport\Remote\RemoteRevisionChecker;
 use Miraheze\RequestImport\Remote\RemoteRevisionReader;
 use Miraheze\RequestImport\Remote\RemoteRevisionWriter;
 use Miraheze\RequestImport\Remote\RemoteSyncState;
@@ -199,7 +203,11 @@ return [
 			)
 		);
 
+		$abuseFilterReader = new RemoteAbuseFilterReader( $client );
+		$interwikiReader = new RemoteInterwikiReader( $client );
+		$interwikiWriter = new RemoteInterwikiWriter( $connectionProvider, $services->getInterwikiLookup() );
 		$logReader = new RemoteLogReader( $client );
+		$protectionReader = new RemoteProtectionReader( $client );
 		$revisionReader = new RemoteRevisionReader( $client );
 		$revisionWriter = new RemoteRevisionWriter(
 			$services->getChangeTagsStore(),
@@ -212,7 +220,8 @@ return [
 		);
 
 		// Filters can only be added to a wiki that has the extension for them.
-		$abuseFilterWriter = ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' ) ?
+		$hasAbuseFilter = ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' );
+		$abuseFilterWriter = $hasAbuseFilter ?
 			new RemoteAbuseFilterWriter(
 				$services->getActorNormalization(),
 				$connectionProvider,
@@ -225,13 +234,26 @@ return [
 				usleep( $milliseconds * 1000 );
 			},
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
+			new RemoteDeletedFileImporter(
+				$services->getActorNormalization(),
+				$services->getCommentStore(),
+				$connectionProvider,
+				$fileReader,
+				$userResolver,
+				$services->getRepoGroup(),
+				new ServiceOptions(
+					RemoteDeletedFileImporter::CONSTRUCTOR_OPTIONS,
+					$services->get( 'RequestImport.Config' )
+				),
+				$services->get( 'RequestImport.TempFSFileFactory' )
+			),
 			new RemoteExtrasImporter(
-				new RemoteAbuseFilterReader( $client ),
+				$abuseFilterReader,
 				$abuseFilterWriter,
 				$idMap,
-				new RemoteInterwikiReader( $client ),
-				new RemoteInterwikiWriter( $connectionProvider, $services->getInterwikiLookup() ),
-				new RemoteProtectionReader( $client ),
+				$interwikiReader,
+				$interwikiWriter,
+				$protectionReader,
 				$protectionWriter,
 				$titleMapper
 			),
@@ -274,10 +296,31 @@ return [
 			$titleMapper,
 			new RemoteVerifier(
 				$connectionProvider,
-				$fileReader,
+				new RemoteExtrasChecker(
+					$connectionProvider,
+					$abuseFilterReader,
+					$idMap,
+					$interwikiReader,
+					$interwikiWriter,
+					$logReader,
+					$protectionReader,
+					$revisionReader,
+					$syncState,
+					$titleMapper,
+					$hasAbuseFilter
+				),
+				new RemoteFileChecker( $connectionProvider, $fileReader, $syncState ),
 				$idMap,
-				$client,
-				$services->getRevisionStore()
+				new RemoteRevisionChecker(
+					$connectionProvider,
+					$idMap,
+					$revisionReader,
+					$revisionWriter,
+					$syncState,
+					$titleMapper,
+					$services->getSlotRoleStore()
+				),
+				$client
 			),
 			$services->get( 'RequestImport.RemoteWikiCleaner' ),
 			$client

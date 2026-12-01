@@ -1303,6 +1303,33 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 	}
 
 	/**
+	 * @covers ::getFormFields
+	 * @covers ::getRemoteFields
+	 */
+	public function testListOptionsAreFieldsOfTheirOwnAndAListOfPagesIsABigOne(): void {
+		$this->overrideConfigValues( [
+			ConfigNames::EnableRemoteImports => true,
+			ConfigNames::RemoteOptions => [ 'namespaces' => true, 'pageids' => true, 'logtypes' => false ],
+		] );
+
+		$page = TestingAccessWrapper::newFromObject( $this->specialRequestImport );
+		$fields = $page->getFormFields();
+
+		$this->assertArrayNotHasKey( 'RemoteOption-logtypes', $fields );
+
+		$this->assertSame( 'text', $fields['RemoteOption-namespaces']['type'] );
+		$this->assertSame( 255, $fields['RemoteOption-namespaces']['maxlength'] );
+		$this->assertArrayNotHasKey( 'rows', $fields['RemoteOption-namespaces'] );
+
+		$this->assertSame( 'textarea', $fields['RemoteOption-pageids']['type'] );
+		$this->assertSame( 50000, $fields['RemoteOption-pageids']['maxlength'] );
+		$this->assertSame( 4, $fields['RemoteOption-pageids']['rows'] );
+		$pageIds = $fields['RemoteOption-pageids'];
+		$this->assertSame( 'requestimport-label-remote-option-pageids', $pageIds['label-message'] );
+		$this->assertSame( 'requestimport-help-remote-option-pageids', $pageIds['help-message'] );
+	}
+
+	/**
 	 * @covers ::onSubmit
 	 * @covers ::submitRemote
 	 * @covers ::logRequest

@@ -14,11 +14,16 @@ use function fclose;
 use function fopen;
 use function fwrite;
 use function in_array;
+use function is_array;
 use function is_string;
+use function parse_url;
+use function str_ends_with;
+use function str_ireplace;
 use function str_starts_with;
 use function strlen;
 use function strtolower;
 use function trim;
+use const PHP_URL_HOST;
 
 class HttpRemoteFetcher implements RemoteFetcher {
 
@@ -27,6 +32,9 @@ class HttpRemoteFetcher implements RemoteFetcher {
 		ConfigNames::RemoteTimeout,
 		ConfigNames::RemoteUserAgent,
 	];
+
+	/** What the app of Fandom says that it is, which its login is made for. */
+	private const string APP_ID = 'com.android.chrome';
 
 	private const int MAX_REDIRECTS = 3;
 
@@ -47,6 +55,9 @@ class HttpRemoteFetcher implements RemoteFetcher {
 	/** The cookies of this session, which are only kept if it is one. */
 	private ?CookieJar $cookieJar = null;
 
+	/** Whether this session is logged in through the login of the app of a service, which expects its requests too. */
+	private bool $appLogin = false;
+
 	/** @inheritDoc */
 	public function fetch( string $url ): string {
 		return $this->request( $url, null, null, (int)$this->options->get( ConfigNames::RemoteMaxResponseSize ), null );
@@ -63,13 +74,19 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			throw new RemoteWikiException( PreflightProblemKind::LoginInsecure, "$url does not use https" );
 		}
 
-		return $this->request(
+		$body = $this->request(
 			$url,
 			$fields,
 			null,
 			(int)$this->options->get( ConfigNames::RemoteMaxResponseSize ),
 			null
 		);
+
+		if ( $this->keepsCookies && $url === RemotePlatform::FANDOM_LOGIN_URL ) {
+			$this->appLogin = true;
+		}
+
+		return $body;
 	}
 
 	/** @inheritDoc */
@@ -107,6 +124,16 @@ class HttpRemoteFetcher implements RemoteFetcher {
 				$request->setHeader( 'Accept', $accept );
 			}
 
+			// The files of some services are only given to a visitor that comes from the service.
+			$referer = $path === null ? null : RemotePlatforms::find( $url )->getReferer();
+			if ( $referer !== null ) {
+				$request->setHeader( 'Referer', $referer );
+			}
+
+			if ( $this->appLogin ) {
+				$request->setHeader( 'X-Requested-With', self::APP_ID );
+			}
+
 			if ( $this->cookieJar !== null ) {
 				$request->setCookieJar( $this->cookieJar );
 			}
@@ -139,6 +166,7 @@ class HttpRemoteFetcher implements RemoteFetcher {
 
 			if ( $this->keepsCookies ) {
 				$this->cookieJar = $request->getCookieJar();
+				$this->keepFandomCookies( $request->getResponseHeaders()['set-cookie'] ?? [], $url );
 			}
 
 			if ( $tooBig ) {
@@ -184,6 +212,28 @@ class HttpRemoteFetcher implements RemoteFetcher {
 		}
 
 		throw new RemoteWikiException( PreflightProblemKind::BadResponse, 'Too many redirects' );
+	}
+
+	/**
+	 * Fandom gives its cookies to fandom.com, where the jar only knows cookies that are for a domain and the
+	 * ones under it if the domain starts with a period, so those cookies are given again with one.
+	 *
+	 * @param mixed $cookies What the answer set, which is the lines of the headers that set a cookie.
+	 */
+	private function keepFandomCookies( mixed $cookies, string $url ): void {
+		$host = strtolower( (string)parse_url( $url, PHP_URL_HOST ) );
+		if ( $this->cookieJar === null || !is_array( $cookies ) || !str_ends_with( $host, 'fandom.com' ) ) {
+			return;
+		}
+
+		foreach ( $cookies as $cookie ) {
+			if ( is_string( $cookie ) ) {
+				$this->cookieJar->parseCookieResponseHeader(
+					str_ireplace( 'Domain=fandom.com', 'Domain=.fandom.com', $cookie ),
+					$host
+				);
+			}
+		}
 	}
 
 	/** @return ?int The seconds that a wiki asked to wait, if it gave them as a number. */
