@@ -411,7 +411,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/** @return array{0: string, 1: string, 2: string} The content of a deleted file, its name, and its storage key. */
 	private function newDeletedFile( string $content ): array {
+		// The files that are kept stay between tests, so each one is of its own and is not here already.
 		$name = 'Remote_deleted_' . bin2hex( random_bytes( 6 ) ) . '.png';
+		$content .= ' ' . bin2hex( random_bytes( 6 ) );
 		$sha1 = sha1( $content );
 		$key = ltrim( base_convert( $sha1, 16, 36, 40 ), '0' ) . '.png';
 
@@ -482,7 +484,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertCount( 1, $rows );
 		$this->assertSame( $key, $rows[0]->fa_storage_key );
 		$this->assertSame( 'deleted', $rows[0]->fa_storage_group );
-		$this->assertSame( 25, (int)$rows[0]->fa_size );
+		$this->assertSame( strlen( $content ), (int)$rows[0]->fa_size );
 		$this->assertSame( 10, (int)$rows[0]->fa_width );
 		$this->assertSame( 20, (int)$rows[0]->fa_height );
 		$this->assertSame( 'image', $rows[0]->fa_major_mime );

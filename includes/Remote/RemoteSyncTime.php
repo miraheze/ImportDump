@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use Wikimedia\Timestamp\TimestampFormat;
+use function gmdate;
 use function max;
 use function wfTimestamp;
 
@@ -24,6 +25,7 @@ final class RemoteSyncTime {
 		}
 
 		$start = max( 0, (int)wfTimestamp( TimestampFormat::UNIX, $reached ) - self::OVERLAP );
-		return (string)wfTimestamp( TimestampFormat::ISO_8601, $start );
+		// Not wfTimestamp, which takes the time 0 to be no time at all and gives the time now.
+		return gmdate( 'Y-m-d\TH:i:s\Z', $start );
 	}
 }
