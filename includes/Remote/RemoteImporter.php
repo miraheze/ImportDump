@@ -365,7 +365,7 @@ class RemoteImporter {
 				$fetcher,
 				$info->apiUrl,
 				$userNames,
-				function () use ( $onBatch, $shouldStop, $fileTotal ): void {
+				static function () use ( $onBatch, $shouldStop, $fileTotal ): void {
 					$onBatch( $fileTotal, $fileTotal );
 
 					if ( $shouldStop !== null && $shouldStop() ) {

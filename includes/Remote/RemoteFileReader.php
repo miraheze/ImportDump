@@ -13,8 +13,8 @@ use function is_array;
 use function is_int;
 use function is_string;
 use function str_contains;
-use function substr;
 use function strpos;
+use function substr;
 use const NS_FILE;
 
 /** Reads which files a wiki has and every version of each of them. */
@@ -134,7 +134,7 @@ class RemoteFileReader {
 	 * @param string $apiUrl
 	 * @param ?string $since Only the files with a version from this time on, as the wiki writes a time, or null for
 	 *  all of them. The files come oldest first, as for listNames.
-	 * @return Generator<int, list<array{name: string, pageId: int, timestamp: string, sha1: string, size: int,
+	 * @return Generator<int, list<array{name: string, pageId: int, timestamp: string, sha1: string, size: int
 	 *  old: bool}>> The versions of each answer. A version is old if it is not the current one of its file.
 	 * @throws RemoteWikiException
 	 */
