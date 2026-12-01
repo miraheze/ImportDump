@@ -30,6 +30,7 @@ use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Specials\SpecialRequestImport;
 use Miraheze\RequestImport\Tests\Upload\ZipFixture;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Miraheze\RequestImport\Upload\UploadedParts;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\TestingAccessWrapper;
@@ -55,6 +56,8 @@ use const UPLOAD_ERR_OK;
  */
 class SpecialRequestImportTest extends SpecialPageTestBase {
 
+	use UsesTempFileBackendTrait;
+
 	private const string DUMP = '<?xml version="1.0"?>' .
 		'<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11">' .
 		'<page><title>A</title><ns>0</ns><id>1</id><revision><id>10</id><text>a</text></revision></page>' .
@@ -76,6 +79,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getService( 'RequestImport.AttentionNotifier' ),
 			$services->getService( 'RequestImport.DumpProcessor' ),
 			$services->getService( 'RequestImport.RequestManager' ),
+			$services->getService( 'RequestImport.Storage' ),
 			$services->getJobQueueGroup(),
 			$services->getMimeAnalyzer(),
 			$notifications,
@@ -93,6 +97,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
 		] );
 
+		$this->useTempFileBackend();
 		$this->specialRequestImport = $this->newSpecialPage();
 	}
 
@@ -797,6 +802,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getService( 'RequestImport.AttentionNotifier' ),
 			$services->getService( 'RequestImport.DumpProcessor' ),
 			$manager,
+			$services->getService( 'RequestImport.Storage' ),
 			$services->getJobQueueGroup(),
 			$services->getMimeAnalyzer(),
 			$services->getNotificationService(),

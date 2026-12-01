@@ -4,8 +4,6 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Tests\Jobs;
 
-use MediaWiki\FileRepo\LocalRepo;
-use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\MainConfigNames;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
@@ -13,9 +11,7 @@ use Miraheze\RequestImport\Jobs\StoreImportOutputJob;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Request\RequestType;
-use Wikimedia\FileBackend\FSFileBackend;
-use Wikimedia\Mime\MimeAnalyzer;
-use Wikimedia\ObjectCache\WANObjectCache;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
@@ -26,23 +22,12 @@ use Wikimedia\Timestamp\ConvertibleTimestamp;
  */
 class StoreImportOutputJobTest extends MediaWikiIntegrationTestCase {
 
+	use UsesTempFileBackendTrait;
+
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->setService( 'RepoGroup', new RepoGroup(
-			[
-				'class' => LocalRepo::class,
-				'name' => 'temp',
-				'backend' => new FSFileBackend( [
-					'name' => 'temp-backend',
-					'wikiId' => WikiMap::getCurrentWikiId(),
-					'basePath' => $this->getNewTempDirectory(),
-				] ),
-			],
-			[],
-			WANObjectCache::newEmpty(),
-			$this->createMock( MimeAnalyzer::class )
-		) );
+		$this->useTempFileBackend();
 
 		$this->overrideConfigValue( MainConfigNames::VirtualDomainsMapping, [
 			'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
