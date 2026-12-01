@@ -22,12 +22,15 @@ use Miraheze\RequestImport\Remote\RemoteCredentialStore;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteImporter;
+use Miraheze\RequestImport\Remote\RemoteLogReader;
+use Miraheze\RequestImport\Remote\RemoteLogWriter;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Remote\RemoteRevisionReader;
 use Miraheze\RequestImport\Remote\RemoteRevisionWriter;
 use Miraheze\RequestImport\Remote\RemoteTitleMapper;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
+use Miraheze\RequestImport\Remote\RemoteUserResolver;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
@@ -96,31 +99,6 @@ return [
 	'RequestImport.HookRunner' => static function ( MediaWikiServices $services ): HookRunner {
 		return new HookRunner( $services->getHookContainer() );
 	},
-	'RequestImport.RequestManager' => static function ( MediaWikiServices $services ): RequestManager {
-		return new RequestManager(
-			$services->getConnectionProvider(),
-			$services->get( 'RequestImport.HookRunner' ),
-			$services->getInterwikiLookup(),
-			$services->getJobQueueGroupFactory(),
-			$services->getNotificationService(),
-			$services->get( 'RequestImport.RemoteCredentialStore' ),
-			$services->get( 'RequestImport.RemoteRequestStore' ),
-			$services->get( 'RequestImport.Storage' ),
-			RequestContext::getMain(),
-			new ServiceOptions(
-				RequestManager::CONSTRUCTOR_OPTIONS,
-				$services->get( 'RequestImport.Config' )
-			),
-			$services->getUserFactory(),
-			$services->get( 'RequestImport.ImportOutput' ),
-			$services->get( 'RequestImport.ImportProgress' ),
-			$services->get( 'RequestImport.RequirementChecker' ),
-			$services->get( 'RequestImport.TargetStateProvider' ),
-			$services->get( 'RequestImport.VerificationProgress' ),
-			$services->has( 'ManageWikiModuleFactory' ) ?
-				$services->get( 'ManageWikiModuleFactory' ) : null
-		);
-	},
 	'RequestImport.ImageProcessor' => static function ( MediaWikiServices $services ): ImageProcessor {
 		return new ImageProcessor(
 			new ArchiveReader(
@@ -177,17 +155,21 @@ return [
 		return new RemoteIdMap( $services->getConnectionProvider() );
 	},
 	'RequestImport.RemoteImporter' => static function ( MediaWikiServices $services ): RemoteImporter {
+		$userResolver = new RemoteUserResolver( $services->getUserFactory() );
+
 		return new RemoteImporter(
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.RemoteIdMap' ),
+			new RemoteLogReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
+			new RemoteLogWriter( $services->getConnectionProvider(), $userResolver ),
 			new RemoteRevisionReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
 			new RemoteRevisionWriter(
 				$services->getChangeTagsStore(),
 				$services->getConnectionProvider(),
 				$services->getContentHandlerFactory(),
+				$userResolver,
 				$services->getRevisionStore(),
 				$services->getSlotRoleRegistry(),
-				$services->getUserFactory(),
 				$services->getWikiPageFactory()
 			),
 			new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() ),
@@ -213,6 +195,31 @@ return [
 	},
 	'RequestImport.RemoteWikiClient' => static function ( MediaWikiServices $services ): RemoteWikiClient {
 		return new RemoteWikiClient( $services->get( 'RequestImport.RemoteFetcher' ) );
+	},
+	'RequestImport.RequestManager' => static function ( MediaWikiServices $services ): RequestManager {
+		return new RequestManager(
+			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.HookRunner' ),
+			$services->getInterwikiLookup(),
+			$services->getJobQueueGroupFactory(),
+			$services->getNotificationService(),
+			$services->get( 'RequestImport.RemoteCredentialStore' ),
+			$services->get( 'RequestImport.RemoteRequestStore' ),
+			$services->get( 'RequestImport.Storage' ),
+			RequestContext::getMain(),
+			new ServiceOptions(
+				RequestManager::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			),
+			$services->getUserFactory(),
+			$services->get( 'RequestImport.ImportOutput' ),
+			$services->get( 'RequestImport.ImportProgress' ),
+			$services->get( 'RequestImport.RequirementChecker' ),
+			$services->get( 'RequestImport.TargetStateProvider' ),
+			$services->get( 'RequestImport.VerificationProgress' ),
+			$services->has( 'ManageWikiModuleFactory' ) ?
+				$services->get( 'ManageWikiModuleFactory' ) : null
+		);
 	},
 	'RequestImport.RequirementChecker' => static function ( MediaWikiServices $services ): RequirementChecker {
 		return new RequirementChecker( new ServiceOptions(

@@ -34,7 +34,9 @@ class RemoteNoticesTest extends MediaWikiUnitTestCase {
 		$message->method( 'escaped' )->willReturn( 'shown' );
 
 		$language = $this->createMock( Language::class );
-		$language->method( 'commaList' )->willReturnCallback( static fn ( array $list ): string => implode( ', ', $list ) );
+		$language->method( 'commaList' )->willReturnCallback(
+			static fn ( array $list ): string => implode( ', ', $list )
+		);
 
 		$context = $this->createMock( IContextSource::class );
 		$context->method( 'msg' )->willReturn( $message );
@@ -50,14 +52,14 @@ class RemoteNoticesTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [], $this->getNotices( $this->newRemote( 0, RemoteImportOptions::none() ) ) );
 	}
 
-	public function testPreservingIdsCanBeStarted(): void {
-		$options = RemoteImportOptions::fromArray( [ 'preserveids' => true ] );
+	public function testLogsAndPreservingIdsCanBeStarted(): void {
+		$options = RemoteImportOptions::fromArray( [ 'logs' => true, 'preserveids' => true ] );
 
 		$this->assertSame( [], $this->getNotices( $this->newRemote( 0, $options ) ) );
 	}
 
 	public function testContentThatCannotBeImportedYetStopsTheRequest(): void {
-		$options = RemoteImportOptions::fromArray( [ 'logs' => true, 'preserveids' => true ] );
+		$options = RemoteImportOptions::fromArray( [ 'deleted' => true, 'preserveids' => true ] );
 		$notices = $this->getNotices( $this->newRemote( 0, $options ) );
 
 		$this->assertCount( 1, $notices );

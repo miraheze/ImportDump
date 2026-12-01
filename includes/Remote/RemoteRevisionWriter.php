@@ -4,19 +4,15 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Remote;
 
-use InvalidArgumentException;
 use MediaWiki\ChangeTags\ChangeTagsStore;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\IContentHandlerFactory;
-use MediaWiki\Context\RequestContext;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionStore;
 use MediaWiki\Revision\SlotRoleRegistry;
 use MediaWiki\Title\Title;
 use MediaWiki\User\ExternalUserNames;
-use MediaWiki\User\User;
-use MediaWiki\User\UserFactory;
 use Throwable;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
@@ -28,16 +24,13 @@ use function Wikimedia\base_convert;
 /** Puts an edit of the wiki that is imported into this wiki, as a page and an edit of it. */
 class RemoteRevisionWriter {
 
-	/** The name that is used for an edit whose user the wiki hides. */
-	private const string HIDDEN_USER = 'Unknown user';
-
 	public function __construct(
 		private readonly ChangeTagsStore $changeTagsStore,
 		private readonly IConnectionProvider $connectionProvider,
 		private readonly IContentHandlerFactory $contentHandlerFactory,
+		private readonly RemoteUserResolver $userResolver,
 		private readonly RevisionStore $revisionStore,
 		private readonly SlotRoleRegistry $slotRoleRegistry,
-		private readonly UserFactory $userFactory,
 		private readonly WikiPageFactory $wikiPageFactory,
 	) {
 	}
@@ -157,23 +150,9 @@ class RemoteRevisionWriter {
 		$revisionRecord->setComment( CommentStoreComment::newUnsavedComment( $revision->comment ) );
 		$revisionRecord->setMinorEdit( $revision->minor );
 		$revisionRecord->setTimestamp( wfTimestamp( TimestampFormat::MW, $revision->timestamp ) );
-		$revisionRecord->setUser( $this->getUser( $revision->user, $userNames ) );
+		$revisionRecord->setUser( $this->userResolver->resolve( $revision->user, $userNames ) );
 
 		return $revisionRecord;
-	}
-
-	private function getUser( string $name, ExternalUserNames $userNames ): User {
-		$name = $userNames->applyPrefix( $name !== '' ? $name : self::HIDDEN_USER );
-
-		$user = $this->userFactory->newFromName( $name );
-		$userId = $user ? $user->getId() : 0;
-		$userText = $user ? $user->getName() : $name;
-
-		try {
-			return $this->userFactory->newFromAnyId( $userId, $userText );
-		} catch ( InvalidArgumentException ) {
-			return RequestContext::getMain()->getUser();
-		}
 	}
 
 	/** Gives the ID of the edit that this wiki already has for the same time and text, if there is one. */

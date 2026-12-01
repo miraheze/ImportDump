@@ -12,9 +12,15 @@ use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteIdType;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
+use Miraheze\RequestImport\Remote\RemoteImportResult;
+use Miraheze\RequestImport\Remote\RemoteLogParams;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
+use function array_map;
+use function http_build_query;
+use function iterator_to_array;
 use function json_encode;
+use function unserialize;
 use const NS_MAIN;
 
 /**
@@ -22,6 +28,7 @@ use const NS_MAIN;
  * @group Database
  * @group medium
  * @covers \Miraheze\RequestImport\Remote\RemoteImporter
+ * @covers \Miraheze\RequestImport\Remote\RemoteLogWriter
  * @covers \Miraheze\RequestImport\Remote\RemoteRevisionWriter
  */
 class RemoteImporterTest extends MediaWikiIntegrationTestCase {
@@ -39,10 +46,26 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @param list<array<string, mixed>> $pages
+	 * @param array<string, list<array<string, mixed>>> $logs The lines of the logs, by type.
 	 * @return array<string, string>
 	 */
-	private function newResponses( array $pages, int $revisions ): array {
-		return [
+	private function newResponses( array $pages, int $revisions, array $logs ): array {
+		$responses = [];
+		foreach ( RemoteLogParams::TYPES as $type ) {
+			$query = http_build_query( [
+				'list' => 'logevents',
+				'ledir' => 'newer',
+				'lelimit' => 500,
+				'leprop' => 'ids|title|type|user|timestamp|comment|details|tags',
+				'letype' => $type,
+			] );
+
+			$responses[self::QUERY . '&' . $query] = json_encode( [
+				'query' => [ 'logevents' => $logs[$type] ?? [] ],
+			] );
+		}
+
+		return $responses + [
 			self::QUERY . '&list=allrevisions' => json_encode( [ 'query' => [ 'allrevisions' => $pages ] ] ),
 			self::QUERY . '&meta=siteinfo' => json_encode( [
 				'query' => [
@@ -97,12 +120,14 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @param list<array<string, mixed>> $pages
+	 * @param array<string, bool> $options
+	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
 	 */
-	private function import( array $pages, bool $preserveIds, int $revisions ): array {
+	private function import( array $pages, array $options, int $revisions, array $logs ): array {
 		$this->setService(
 			'RequestImport.RemoteFetcher',
-			new FakeRemoteFetcher( $this->newResponses( $pages, $revisions ) )
+			new FakeRemoteFetcher( $this->newResponses( $pages, $revisions, $logs ) )
 		);
 
 		$importer = $this->getServiceContainer()->getService( 'RequestImport.RemoteImporter' );
@@ -117,7 +142,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			2,
 			$revisions,
 			0,
-			RemoteImportOptions::fromArray( [ 'preserveids' => $preserveIds ] )
+			RemoteImportOptions::fromArray( $options )
 		);
 
 		$calls = [];
@@ -159,7 +184,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testPagesAndTheirHistoryAreImported(): void {
-		[ $result, $calls ] = $this->import( $this->newPages(), false, 3 );
+		[ $result, $calls ] = $this->import( $this->newPages(), [], 3, [] );
 
 		$this->assertSame( 3, $result->added );
 		$this->assertSame( 0, $result->skipped );
@@ -173,7 +198,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testIdsAreKeptWhenAskedFor(): void {
-		$this->import( $this->newPages(), true, 3 );
+		$this->import( $this->newPages(), [ 'preserveids' => true ], 3, [] );
 
 		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
 		$this->assertSame( 777, $title->getArticleID( Title::READ_LATEST ) );
@@ -182,14 +207,14 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testIdsAreNotKeptUnlessAskedFor(): void {
-		$this->import( $this->newPages(), false, 3 );
+		$this->import( $this->newPages(), [], 3, [] );
 
 		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
 		$this->assertNotSame( 777, $title->getArticleID( Title::READ_LATEST ) );
 	}
 
 	public function testIdsOfTheImportedWikiAreRemembered(): void {
-		$this->import( $this->newPages(), false, 3 );
+		$this->import( $this->newPages(), [], 3, [] );
 
 		$map = $this->getServiceContainer()->getService( 'RequestImport.RemoteIdMap' );
 		'@phan-var RemoteIdMap $map';
@@ -206,8 +231,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testImportingAgainAddsNothing(): void {
-		$this->import( $this->newPages(), false, 3 );
-		[ $result ] = $this->import( $this->newPages(), false, 3 );
+		$this->import( $this->newPages(), [], 3, [] );
+		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
 
 		$this->assertSame( 0, $result->added );
 		$pageId = Title::makeTitle( NS_MAIN, 'Remote import page' )->getArticleID( Title::READ_LATEST );
@@ -227,10 +252,97 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			'revisions' => [ $this->newRevision( 50, '2020-01-01T00:00:00Z', 'RemoteWriter', 'x', 'no-such-model' ) ],
 		] ];
 
-		[ $result ] = $this->import( $pages, false, 1 );
+		[ $result ] = $this->import( $pages, [], 1, [] );
 
 		$this->assertSame( 0, $result->added );
 		$this->assertSame( 1, $result->skipped );
 		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote odd page' )->exists( Title::READ_LATEST ) );
+	}
+
+	/** @return array<string, list<array<string, mixed>>> */
+	private function newLogs(): array {
+		return [
+			'move' => [ [
+				'logid' => 40,
+				'ns' => 0,
+				'title' => 'Remote import page',
+				'type' => 'move',
+				'action' => 'move',
+				'user' => 'RemoteWriter',
+				'timestamp' => '2020-02-01T00:00:00Z',
+				'comment' => 'Moved it',
+				'params' => [ 'target_ns' => 0, 'target_title' => 'Remote moved page', 'suppressredirect' => true ],
+			] ],
+			'delete' => [ [
+				'logid' => 41,
+				'ns' => 0,
+				'title' => 'Remote other page',
+				'type' => 'delete',
+				'action' => 'delete',
+				'user' => '192.0.2.1',
+				'timestamp' => '2020-02-02T00:00:00Z',
+				'comment' => 'Deleted it',
+				'params' => [],
+			], [
+				'logid' => 42,
+				'ns' => 0,
+				'title' => 'Hidden',
+				'type' => 'delete',
+				'action' => 'delete',
+				'actionhidden' => true,
+				'timestamp' => '2020-02-03T00:00:00Z',
+			] ],
+		];
+	}
+
+	/** @return list<object> */
+	private function getLogRows(): array {
+		return iterator_to_array( $this->getDb()->newSelectQueryBuilder()
+			->select( [ 'log_id', 'log_type', 'log_action', 'log_title', 'log_params' ] )
+			->from( 'logging' )
+			->where( [
+				'log_type' => [ 'move', 'delete' ],
+				'log_title' => [ 'Remote_import_page', 'Remote_other_page' ],
+			] )
+			->orderBy( 'log_timestamp' )
+			->caller( __METHOD__ )
+			->fetchResultSet(), false );
+	}
+
+	public function testLogsAreNotImportedUnlessAskedFor(): void {
+		[ $result ] = $this->import( $this->newPages(), [], 3, $this->newLogs() );
+
+		$this->assertSame( 0, $result->logsAdded );
+		$this->assertSame( [], $this->getLogRows() );
+	}
+
+	public function testLogsAreImportedWhenAskedFor(): void {
+		[ $result ] = $this->import( $this->newPages(), [ 'logs' => true ], 3, $this->newLogs() );
+
+		$this->assertSame( 2, $result->logsAdded );
+		$this->assertSame( 1, $result->logsSkipped );
+
+		$rows = $this->getLogRows();
+		$this->assertCount( 2, $rows );
+		$this->assertSame( 'move', $rows[0]->log_type );
+		$this->assertSame(
+			[ '4::target' => 'Remote moved page', '5::noredir' => '1' ],
+			unserialize( $rows[0]->log_params )
+		);
+		$this->assertSame( 'delete', $rows[1]->log_type );
+	}
+
+	public function testLogsKeepTheirIdsWhenAskedFor(): void {
+		$this->import( $this->newPages(), [ 'logs' => true, 'preserveids' => true ], 3, $this->newLogs() );
+
+		$this->assertSame( [ '40', '41' ], array_map( static fn ( $row ) => $row->log_id, $this->getLogRows() ) );
+	}
+
+	public function testLogsAreNotAddedTwice(): void {
+		$this->import( $this->newPages(), [ 'logs' => true ], 3, $this->newLogs() );
+		[ $result ] = $this->import( $this->newPages(), [ 'logs' => true ], 3, $this->newLogs() );
+
+		$this->assertSame( 0, $result->logsAdded );
+		$this->assertCount( 2, $this->getLogRows() );
 	}
 }
