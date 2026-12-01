@@ -16,13 +16,27 @@ enum RequestStage: string {
 	case Download = 'download';
 	case Namespaces = 'namespaces';
 	case Import = 'import';
+	case DeletedPages = 'deletedpages';
+	case Logs = 'logs';
+	case Extras = 'extras';
 	case Files = 'files';
+	case DeletedFiles = 'deletedfiles';
 	case SiteStats = 'sitestats';
 	case TextIndex = 'textindex';
 	case RecentChanges = 'recentchanges';
 	case RefreshLinks = 'refreshlinks';
 	case Counts = 'counts';
 	case Images = 'images';
+
+	/** The stages that only a request that imports a wiki from its address has. */
+	private const array REMOTE_ONLY = [
+		self::Namespaces,
+		self::DeletedPages,
+		self::Logs,
+		self::Extras,
+		self::Files,
+		self::DeletedFiles,
+	];
 
 	/**
 	 * The stages that a request of this type goes through, in order.
@@ -37,7 +51,7 @@ enum RequestStage: string {
 		return array_values( array_filter(
 			self::cases(),
 			static fn ( self $stage ): bool => $stage !== self::Images &&
-				( !in_array( $stage, [ self::Namespaces, self::Files ], true ) || $type === RequestType::Remote )
+				( !in_array( $stage, self::REMOTE_ONLY, true ) || $type === RequestType::Remote )
 		) );
 	}
 
@@ -47,16 +61,12 @@ enum RequestStage: string {
 	}
 
 	/**
-	 * Whether the pages are already in the wiki when this stage starts. The files of a wiki that is imported from
-	 * its address come after its pages, but the pages are read again when it starts again at that stage, so it is
-	 * not one of those.
+	 * Whether the pages are already in the wiki when this stage starts. What a wiki that is imported from its
+	 * address has besides its pages comes after them, but the pages are read again when it starts again at one of
+	 * those stages, so they are not counted.
 	 */
 	public function hasImported(): bool {
-		return $this !== self::Download &&
-			$this !== self::Namespaces &&
-			$this !== self::Import &&
-			$this !== self::Files &&
-			$this !== self::Images;
+		return $this !== self::Images && $this->getPosition() >= self::SiteStats->getPosition();
 	}
 
 	/** The message key of the name of this stage. */

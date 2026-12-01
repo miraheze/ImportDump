@@ -1113,7 +1113,22 @@ class RequestManager {
 
 	/** @return list<RequestStage> The stages that this request goes through, in order. */
 	public function getStages(): array {
-		return RequestStage::forType( $this->getType() );
+		$stages = RequestStage::forType( $this->getType() );
+		$options = $this->getRemoteRequest()?->options;
+		if ( $options === null ) {
+			return $stages;
+		}
+
+		// A part of the import that was not asked for has no stage.
+		return array_values( array_filter(
+			$stages,
+			static fn ( RequestStage $stage ): bool => match ( $stage ) {
+				RequestStage::DeletedPages, RequestStage::DeletedFiles => $options->deleted,
+				RequestStage::Logs => $options->logs,
+				RequestStage::Extras => $options->protections || $options->interwiki || $options->abuseFilters,
+				default => true,
+			}
+		) );
 	}
 
 	/** What is known about the wiki of a request that imports a wiki from its address, or null for any other. */
@@ -1353,13 +1368,19 @@ class RequestManager {
 		return $this->importOutput->get( $this->ID );
 	}
 
-	public function setImportPercent( int $percent, ?int $done, ?int $total ): void {
+	/** @param ?int $percent How far the stage has come, or null if that is not known, as for a stage with no total. */
+	public function setImportPercent( ?int $percent, ?int $done, ?int $total ): void {
 		$this->importProgress->set( $this->ID, $this->getStage()?->value ?? '', $percent, $done, $total );
 	}
 
 	/** The percentage of the current stage that is done, or null if it is not known. */
 	public function getImportPercent(): ?int {
 		return $this->getImportProgress()['percent'] ?? null;
+	}
+
+	/** How many have been done in the current stage, or null if that is not known. */
+	public function getImportDone(): ?int {
+		return $this->getImportProgress()['done'] ?? null;
 	}
 
 	/** @return ?array{done: int, total: int} The pages imported so far, or null if it is not known. */
@@ -1372,7 +1393,7 @@ class RequestManager {
 		return [ 'done' => $progress['done'], 'total' => $progress['total'] ];
 	}
 
-	/** @return ?array{stage: string, percent: int, done: ?int, total: ?int} */
+	/** @return ?array{stage: string, percent: ?int, done: ?int, total: ?int} */
 	private function getImportProgress(): ?array {
 		$progress = $this->importProgress->get( $this->ID );
 		if ( $progress === null || $progress['stage'] !== $this->getStage()?->value ) {

@@ -57,7 +57,8 @@ class RemoteImporter {
 	 * @param string $target The database name of the wiki to import into, which is this one.
 	 * @param string $userPrefix The prefix of the names of users that are not on this wiki.
 	 * @param callable(int, int): void $onBatch Called after each batch has been written, with how many edits
-	 *  are done and how many there are, and which is the time to commit.
+	 *  are done and how many there are, and which is the time to commit. The total is 0 for a part of the import
+	 *  whose size is not known.
 	 * @param bool $createNamespaces Whether the namespaces that this wiki lacks are asked for.
 	 * @param ?callable(): bool $shouldStop Whether the time of the job is used. It is asked after each batch of
 	 *  edits and after each file, once what was done is saved.
@@ -244,6 +245,10 @@ class RemoteImporter {
 			}
 		}
 
+		if ( $remote->options->deleted && !$pagesDone && $onStage !== null ) {
+			$onStage( RequestStage::DeletedPages );
+		}
+
 		[ $deletedAdded, $deletedSkipped ] = $remote->options->deleted && !$pagesDone ?
 			$this->importDeleted(
 				$fetcher,
@@ -253,7 +258,6 @@ class RemoteImporter {
 				$preserveIds,
 				$userNames,
 				$onBatch,
-				$total,
 				$unsupported,
 				$notices
 			) :
@@ -262,6 +266,10 @@ class RemoteImporter {
 		$logsAdded = 0;
 		$logsSkipped = 0;
 		if ( $remote->options->logs && !$pagesDone ) {
+			if ( $onStage !== null ) {
+				$onStage( RequestStage::Logs );
+			}
+
 			$logsBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Logs );
 			$logsSince = $this->getStart( $logsBefore );
 			$latestLog = '';
@@ -305,13 +313,19 @@ class RemoteImporter {
 				}
 
 				$this->idMap->setMany( $source, $target, RemoteIdType::Log, $logs );
-				$onBatch( $total, $total );
+				$onBatch( $logsAdded + $logsSkipped, 0 );
 			}
 
 			$this->remember( $source, $target, RemoteSyncKind::Logs, $latestLog, $logsBefore );
-			$onBatch( $total, $total );
+			$onBatch( $logsAdded + $logsSkipped, 0 );
 		}
 
+		$hasExtras = $remote->options->protections || $remote->options->interwiki || $remote->options->abuseFilters;
+		if ( $hasExtras && !$pagesDone && $onStage !== null ) {
+			$onStage( RequestStage::Extras );
+		}
+
+		$extrasDone = 0;
 		$extras = $pagesDone ?
 			new RemoteExtrasResult( 0, 0, 0, 0, 0, 0 ) :
 			$this->extrasImporter->import(
@@ -320,8 +334,8 @@ class RemoteImporter {
 				$remote,
 				$target,
 				$preserveIds,
-				static function () use ( $onBatch, $total ): void {
-					$onBatch( $total, $total );
+				static function () use ( $onBatch, &$extrasDone ): void {
+					$onBatch( ++$extrasDone, 0 );
 				},
 				$notices
 			);
@@ -369,13 +383,18 @@ class RemoteImporter {
 		// The files that were deleted come after the others, as what is wanted of a wiki is the files that it has.
 		$deletedFiles = new RemoteDeletedFilesResult( 0, 0, 0 );
 		if ( $remote->options->deleted ) {
+			if ( $onStage !== null ) {
+				$onStage( RequestStage::DeletedFiles );
+			}
+
+			$deletedFilesDone = 0;
 			$imported = $this->deletedFileImporter->import(
 				$fetcher,
 				$info->apiUrl,
 				$userNames,
 				$remote->options->imagesUrl,
-				static function () use ( $onBatch, $shouldStop, $fileTotal ): void {
-					$onBatch( $fileTotal, $fileTotal );
+				static function () use ( $onBatch, $shouldStop, $fileTotal, &$deletedFilesDone ): void {
+					$onBatch( ++$deletedFilesDone, 0 );
 
 					if ( $shouldStop !== null && $shouldStop() ) {
 						throw new RemoteTimeLimitReached( $fileTotal );
@@ -433,7 +452,6 @@ class RemoteImporter {
 	 * @param bool $preserveIds Whether the edits keep the IDs that they have on the imported wiki.
 	 * @param ExternalUserNames $userNames
 	 * @param callable(int, int): void $onBatch
-	 * @param int $total
 	 * @param array<string, int> &$unsupported What cannot be kept, by name, which this adds to.
 	 * @param list<string> &$notices What was left out, which this adds to.
 	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
@@ -446,7 +464,6 @@ class RemoteImporter {
 		bool $preserveIds,
 		ExternalUserNames $userNames,
 		callable $onBatch,
-		int $total,
 		array &$unsupported,
 		array &$notices
 	): array {
@@ -499,7 +516,7 @@ class RemoteImporter {
 				}
 
 				$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Archive, $archived );
-				$onBatch( $total, $total );
+				$onBatch( $added + $skipped, 0 );
 			}
 		} catch ( RemoteWikiException $e ) {
 			if ( $e->kind !== PreflightProblemKind::PermissionDenied ) {

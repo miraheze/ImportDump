@@ -48,14 +48,14 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 	public function testStagesRunInOrder(): void {
 		$this->assertSame(
 			[
-				'download', 'namespaces', 'import', 'files', 'sitestats', 'textindex',
-				'recentchanges', 'refreshlinks', 'counts', 'images',
+				'download', 'namespaces', 'import', 'deletedpages', 'logs', 'extras', 'files', 'deletedfiles',
+				'sitestats', 'textindex', 'recentchanges', 'refreshlinks', 'counts', 'images',
 			],
 			array_column( RequestStage::cases(), 'value' )
 		);
 
 		$this->assertSame( 0, RequestStage::Download->getPosition() );
-		$this->assertSame( 8, RequestStage::Counts->getPosition() );
+		$this->assertSame( 12, RequestStage::Counts->getPosition() );
 	}
 
 	/** @dataProvider provideHasImported */
@@ -67,7 +67,11 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		yield 'download' => [ RequestStage::Download, false ];
 		yield 'namespaces' => [ RequestStage::Namespaces, false ];
 		yield 'import' => [ RequestStage::Import, false ];
+		yield 'deletedpages' => [ RequestStage::DeletedPages, false ];
+		yield 'logs' => [ RequestStage::Logs, false ];
+		yield 'extras' => [ RequestStage::Extras, false ];
 		yield 'files' => [ RequestStage::Files, false ];
+		yield 'deletedfiles' => [ RequestStage::DeletedFiles, false ];
 		yield 'sitestats' => [ RequestStage::SiteStats, true ];
 		yield 'counts' => [ RequestStage::Counts, true ];
 		yield 'images' => [ RequestStage::Images, false ];
@@ -85,10 +89,12 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertNotContains( RequestStage::Files, $xml );
 
 		$remote = RequestStage::forType( RequestType::Remote );
-		$this->assertCount( 9, $remote );
+		$this->assertCount( 13, $remote );
 		$this->assertSame( [ RequestStage::Download, RequestStage::Namespaces ], array_slice( $remote, 0, 2 ) );
 		$this->assertContains( RequestStage::Files, $remote );
-		$this->assertSame( RequestStage::SiteStats, $remote[4] );
+		$this->assertSame( RequestStage::SiteStats, $remote[8] );
+		$this->assertSame( RequestStage::DeletedFiles, $remote[7] );
+		$this->assertNotContains( RequestStage::Logs, $xml );
 	}
 
 	public function testTypesKeepTheirStoredValues(): void {

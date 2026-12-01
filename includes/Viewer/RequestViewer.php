@@ -175,7 +175,7 @@ class RequestViewer {
 			'preflight' => $remote !== null,
 			'stage' => $stage?->value,
 			'percent' => $this->requestManager->getImportPercent(),
-			'done' => $pages['done'] ?? null,
+			'done' => $this->requestManager->getImportDone(),
 			'total' => $pages['total'] ?? null,
 			'syncUrl' => $syncUrl,
 			'outputUrl' => $outputUrl,

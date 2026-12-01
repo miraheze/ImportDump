@@ -326,7 +326,12 @@ class ImportXmlJob extends Job {
 				}
 
 				$lastUpdate = $now;
-				$this->requestManager->setImportPercent( intdiv( $done * 100, max( $total, 1 ) ), $done, $total );
+				// A part of the import with no known total only has what is done so far.
+				$this->requestManager->setImportPercent(
+					$total > 0 ? intdiv( $done * 100, $total ) : null,
+					$done,
+					$total > 0 ? $total : null
+				);
 			},
 			// Namespaces are only added once, in case the wiki does not take them up.
 			!( $this->params['namespacesCreated'] ?? false ),

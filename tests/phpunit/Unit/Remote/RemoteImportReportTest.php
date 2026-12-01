@@ -25,7 +25,11 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		return new RemoteRequest( 1, 'https://example.org/w/api.php', 'Example', '', '', 10, 50, 2, $options );
 	}
 
-	/** @param list<string> $notices */
+	/**
+	 * @param ?string $resumedFrom
+	 * @param RemoteVerification $verification
+	 * @param list<string> $notices
+	 */
 	private function newResult(
 		?string $resumedFrom,
 		RemoteVerification $verification,

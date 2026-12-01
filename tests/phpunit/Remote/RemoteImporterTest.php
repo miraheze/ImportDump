@@ -319,6 +319,27 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [ RequestStage::Files ], $stages );
 	}
 
+	public function testEachPartThatWasAskedForHasItsOwnStage(): void {
+		$stages = [];
+		$onStage = static function ( RequestStage $stage ) use ( &$stages ): void {
+			$stages[] = $stage;
+		};
+
+		$options = [ 'deleted' => true, 'logs' => true, 'protections' => true ];
+		$this->importWith( $this->newPages(), $options, 3, [], null, $onStage, false );
+
+		$this->assertSame(
+			[
+				RequestStage::DeletedPages,
+				RequestStage::Logs,
+				RequestStage::Extras,
+				RequestStage::Files,
+				RequestStage::DeletedFiles,
+			],
+			$stages
+		);
+	}
+
 	public function testPagesAreLeftAloneWhenTheyWereDoneBefore(): void {
 		[ $result ] = $this->importWith( $this->newPages(), [], 3, [], null, null, true );
 
