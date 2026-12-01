@@ -41,6 +41,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	}
 
 	/** @return array<string, mixed> */
+
 	/** @param list<int> $revisionIds */
 	private function newPage( int $pageId, array $revisionIds ): array {
 		$revisions = [];

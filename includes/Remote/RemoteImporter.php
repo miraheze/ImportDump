@@ -6,8 +6,8 @@ namespace Miraheze\RequestImport\Remote;
 
 use Closure;
 use MediaWiki\Title\Title;
-use Miraheze\RequestImport\Request\RequestStage;
 use MediaWiki\User\ExternalUserNames;
+use Miraheze\RequestImport\Request\RequestStage;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_diff;
 use function array_keys;

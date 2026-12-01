@@ -32,7 +32,6 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 	/** @var list<array{int, int}> How far the import said it was after each file. */
 	private array $progress = [];
 
-
 	private const API = 'https://example.org/w/api.php';
 	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
 	private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5E'
