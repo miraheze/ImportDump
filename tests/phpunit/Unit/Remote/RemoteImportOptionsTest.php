@@ -26,7 +26,7 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 		$names = RemoteImportOptions::NAMES;
 		sort( $names );
 
-		$this->assertSame( $names, RemoteImportOptions::NAMES );
+		$this->assertSame( RemoteImportOptions::NAMES, $names );
 	}
 
 	public function testFromArrayReadsEachOption(): void {
