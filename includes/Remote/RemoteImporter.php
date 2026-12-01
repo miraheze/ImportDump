@@ -358,7 +358,7 @@ class RemoteImporter {
 	 * @param ExternalUserNames $userNames
 	 * @param callable(int, int): void $onBatch
 	 * @param int $total
-	 * @param array<string, int> &$unsupported What cannot be kept, by name, which this adds to.
+	 * @param array<string, int> $unsupported What cannot be kept, by name, which this adds to.
 	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
 	 */
 	private function importDeleted(
@@ -429,6 +429,7 @@ class RemoteImporter {
 	}
 
 	/** The time to start reading from, as the wiki writes a time, a little before the time that was reached. */
+
 	/** Whether an edit is left out, which is so for the pages that Fandom makes for its comments, if asked. */
 	private function isSkipped( RemoteRequest $remote, RemoteRevision $revision ): bool {
 		return $remote->options->skipComments && str_contains( $revision->title, '@comment-' );
