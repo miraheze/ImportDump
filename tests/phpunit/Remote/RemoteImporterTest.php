@@ -492,9 +492,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 				'comment' => 'Deleted it',
 				'params' => [],
 			], [
+				// A wiki leaves out the page when it hides what was done.
 				'logid' => 42,
-				'ns' => 0,
-				'title' => 'Hidden',
 				'type' => 'delete',
 				'action' => 'delete',
 				'actionhidden' => true,
