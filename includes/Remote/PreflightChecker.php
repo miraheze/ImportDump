@@ -140,15 +140,31 @@ class PreflightChecker {
 	}
 
 	/**
-	 * Some wikis link to their own page about the license, so the name is used then.
+	 * Some wikis link to their own page about the license, so the name is used then. The name can be short, as
+	 * in CC BY-SA 4.0, or the full one, as in Creative Commons Attribution-ShareAlike 4.0 International.
 	 * A name without a version is taken to be version 3.0, as that is what those wikis use.
 	 */
 	private function getAddressFromName( string $name ): string {
-		if ( !preg_match( '/^cc[ -]by(-sa)?(?:[ -](\d\.\d))?$/', strtolower( trim( $name ) ), $matches ) ) {
+		$name = strtolower( trim( $name ) );
+
+		// Any license that limits more than attribution and share alike is not one that can be matched by name.
+		if ( preg_match( '/(?:^|[\s(-])(?:nc|nd)(?:[\s)-]|$)|non-?commercial|no-?deriv/', $name ) ) {
 			return '';
 		}
 
-		return 'https://creativecommons.org/licenses/by' . $matches[1] . '/' . ( $matches[2] ?? '3.0' ) . '/';
+		$shareAlike = false;
+		if ( preg_match( '/\bcc[ -]by(-sa)?(?![a-z])/', $name, $matches ) ) {
+			$shareAlike = ( $matches[1] ?? '' ) !== '';
+		} elseif ( preg_match( '/\bcreative commons attribution(?:[ -]?(share-?alike))?(?![a-z])/', $name, $matches ) ) {
+			$shareAlike = ( $matches[1] ?? '' ) !== '';
+		} else {
+			return '';
+		}
+
+		preg_match( '/\b(\d\.\d)\b/', $name, $version );
+
+		return 'https://creativecommons.org/licenses/by' . ( $shareAlike ? '-sa' : '' ) . '/' .
+			( $version[1] ?? '3.0' ) . '/';
 	}
 
 	/** Whether an address is the prefix itself or continues it, so that by-sa/4.0 does not match by-sa/4.01. */
