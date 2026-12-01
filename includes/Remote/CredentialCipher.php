@@ -5,6 +5,8 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use LogicException;
+use MediaWiki\Config\ServiceOptions;
+use Miraheze\RequestImport\ConfigNames;
 use SensitiveParameter;
 use function base64_decode;
 use function base64_encode;
@@ -25,15 +27,17 @@ class CredentialCipher {
 
 	private const string KEY_CONTEXT = 'requestimport-credentials';
 
-	public function __construct(
-		#[SensitiveParameter]
-		private readonly string $secret,
-	) {
+	public const array CONSTRUCTOR_OPTIONS = [
+		ConfigNames::RemoteCredentialSecret,
+	];
+
+	public function __construct( private readonly ServiceOptions $options ) {
+		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
 	/** Whether a secret is set, which is needed to store a login. */
 	public function isConfigured(): bool {
-		return $this->secret !== '';
+		return $this->getSecret() !== '';
 	}
 
 	/** @return string Text that is safe to keep in any kind of database column. */
@@ -75,6 +79,10 @@ class CredentialCipher {
 		return "$requestId\n$username";
 	}
 
+	private function getSecret(): string {
+		return (string)$this->options->get( ConfigNames::RemoteCredentialSecret );
+	}
+
 	private function getKey(): string {
 		if ( !$this->isConfigured() ) {
 			throw new LogicException( 'No secret is set to encrypt logins with.' );
@@ -82,7 +90,7 @@ class CredentialCipher {
 
 		return hash_hkdf(
 			'sha256',
-			$this->secret,
+			$this->getSecret(),
 			SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES,
 			self::KEY_CONTEXT
 		);

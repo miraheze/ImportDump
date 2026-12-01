@@ -18,6 +18,7 @@ interface RemoteFetcher {
 	 * Sends fields to an address, which is only done over https and never follows a redirect, so that
 	 * what is sent cannot end up anywhere else.
 	 *
+	 * @param string $url
 	 * @param array<string, string|int> $fields
 	 * @return string The body of the answer.
 	 * @throws RemoteWikiException If the fields cannot be sent or the address does not give an answer.
@@ -27,6 +28,8 @@ interface RemoteFetcher {
 	/**
 	 * Saves what an address answers with in a file, which is not kept in memory so that it can be big.
 	 *
+	 * @param string $url
+	 * @param string $path
 	 * @param int $maxBytes The most bytes to save. An answer that is bigger fails.
 	 * @throws RemoteWikiException If the address cannot be fetched or its answer is too big.
 	 */

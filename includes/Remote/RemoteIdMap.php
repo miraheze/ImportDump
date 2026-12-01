@@ -28,6 +28,7 @@ class RemoteIdMap {
 	/**
 	 * @param string $source The address of the API of the imported wiki.
 	 * @param string $target The database name of the target wiki.
+	 * @param RemoteIdType $type
 	 * @param array<int, int> $pairs The IDs on the target wiki, by the ID on the imported wiki.
 	 */
 	public function setMany( string $source, string $target, RemoteIdType $type, array $pairs ): void {
@@ -58,6 +59,9 @@ class RemoteIdMap {
 	}
 
 	/**
+	 * @param string $source
+	 * @param string $target
+	 * @param RemoteIdType $type
 	 * @param list<int> $remoteIds
 	 * @return array<int, int> The IDs on the target wiki, by the ID on the imported wiki. IDs that
 	 *  were not imported are left out.

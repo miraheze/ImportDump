@@ -1,5 +1,9 @@
 <template>
-	<mode-tabs :selected="selected" :modes="modes" @toggle="toggle"></mode-tabs>
+	<mode-tabs
+		:selected="selected"
+		:modes="modes"
+		@toggle="toggle"
+	></mode-tabs>
 </template>
 
 <script>
@@ -8,7 +12,7 @@ const ModeTabs = require( './ModeTabs.vue' );
 
 // @vue/component
 module.exports = exports = defineComponent( {
-	name: 'Modes',
+	name: 'ModeSwitcher',
 	components: { ModeTabs },
 	props: {
 		/** The form that the tabs change what is shown in. */
@@ -27,28 +31,11 @@ module.exports = exports = defineComponent( {
 			default: null
 		}
 	},
+	emits: [ 'remote-change' ],
 	data() {
 		return {
 			selected: this.remote && this.remote.checked ? [ 'remote' ] : [ 'xml' ]
 		};
-	},
-	watch: {
-		selected: {
-			immediate: true,
-			deep: true,
-			handler( selected ) {
-				this.form.classList.add( 'ext-requestimport-modes-active' );
-				this.modes.forEach( ( name ) => {
-					this.form.classList.toggle( 'ext-requestimport-mode-' + name, selected.includes( name ) );
-				} );
-
-				if ( this.remote && this.remote.checked !== selected.includes( 'remote' ) ) {
-					this.remote.checked = selected.includes( 'remote' );
-					// The fields that depend on it listen for this.
-					this.remote.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-				}
-			}
-		}
 	},
 	methods: {
 		/**
@@ -69,6 +56,31 @@ module.exports = exports = defineComponent( {
 				this.selected = this.selected.filter( ( name ) => name !== mode );
 			}
 		}
+	},
+	watch: {
+		selected: {
+			immediate: true,
+			deep: true,
+			handler( selected ) {
+				this.form.classList.add( 'ext-requestimport-modes-active' );
+				this.modes.forEach( ( name ) => {
+					// The following classes are used here:
+					// * ext-requestimport-mode-xml
+					// * ext-requestimport-mode-images
+					// * ext-requestimport-mode-remote
+					this.form.classList.toggle(
+						'ext-requestimport-mode-' + name,
+						selected.includes( name )
+					);
+				} );
+
+				if ( this.remote && this.remote.checked !== selected.includes( 'remote' ) ) {
+					// The page owns the checkbox, so it is told rather than changed here.
+					this.$emit( 'remote-change', selected.includes( 'remote' ) );
+				}
+			}
+		}
 	}
+
 } );
 </script>

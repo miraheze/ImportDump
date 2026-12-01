@@ -288,7 +288,8 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		$client = $this->createMock( RemoteWikiClient::class );
 		$client->expects( $this->once() )
 			->method( 'connect' )
-			->with( ...[ 'https://example.org', $credentials ] )
+			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
+			->with( 'https://example.org', $credentials )
 			->willThrowException( new RemoteWikiException( PreflightProblemKind::LoginFailed, 'refused' ) );
 
 		$provider = $this->createMock( TargetStateProvider::class );

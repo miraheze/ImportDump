@@ -1,10 +1,18 @@
 <template>
 	<div class="ext-requestimport-preflight">
-		<cdx-button type="button" :disabled="checking" @click.prevent="check">
+		<cdx-button
+			type="button"
+			:disabled="checking"
+			@click.prevent="check"
+		>
 			{{ buttonLabel }}
 		</cdx-button>
 		<div class="ext-requestimport-preflight-results">
-			<cdx-message v-if="failed" type="error" :inline="true">
+			<cdx-message
+				v-if="failed"
+				type="error"
+				:inline="true"
+			>
 				{{ $i18n( 'requestimport-preflight-failed' ).text() }}
 			</cdx-message>
 			<cdx-message
@@ -18,10 +26,18 @@
 			<cdx-message v-if="done && ok && summary" type="success">
 				{{ summary }}
 			</cdx-message>
-			<cdx-message v-else-if="done && ok" type="success" :inline="true">
+			<cdx-message
+				v-else-if="done && ok"
+				type="success"
+				:inline="true"
+			>
 				{{ $i18n( 'requestimport-preflight-ok' ).text() }}
 			</cdx-message>
-			<cdx-message v-else-if="done && summary" type="notice" :inline="true">
+			<cdx-message
+				v-else-if="done && summary"
+				type="notice"
+				:inline="true"
+			>
 				{{ summary }}
 			</cdx-message>
 		</div>
@@ -115,7 +131,7 @@ module.exports = exports = defineComponent( {
 </script>
 
 <style lang="less">
-// The button and the results are laid out by the field of the source address, which moves this into it.
+// The field of the source address lays out the button and the results, and moves this into it.
 .ext-requestimport-preflight {
 	display: contents;
 }

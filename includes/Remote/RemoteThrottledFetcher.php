@@ -27,6 +27,8 @@ class RemoteThrottledFetcher implements RemoteFetcher {
 	private ?float $lastRequest = null;
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param RemotePlatform $platform
 	 * @param Closure(int): void $sleep Waits for as many milliseconds as it is given.
 	 */
 	public function __construct(

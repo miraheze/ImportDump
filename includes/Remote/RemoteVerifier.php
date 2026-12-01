@@ -174,6 +174,8 @@ class RemoteVerifier {
 	}
 
 	/**
+	 * @param int $remoteId
+	 * @param int $localId
 	 * @param array<string, mixed> $remote
 	 * @return ?string What differs, or null if the edit is the same.
 	 */

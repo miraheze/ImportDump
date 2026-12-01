@@ -59,6 +59,7 @@ final class RemoteUrlGuard {
 	];
 
 	/**
+	 * @param HostResolver $resolver
 	 * @param bool $proxied Whether requests go out through a proxy. A proxy looks names up itself, so a
 	 *  name that this server cannot look up is not refused, as it would be for every wiki otherwise. The
 	 *  proxy then has to refuse the servers and services inside the network.

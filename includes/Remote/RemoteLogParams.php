@@ -21,6 +21,8 @@ final class RemoteLogParams {
 	public const array TYPES = [ 'block', 'delete', 'merge', 'move', 'protect', 'rights' ];
 
 	/**
+	 * @param string $type
+	 * @param string $action
 	 * @param array<string, mixed> $params
 	 * @return array<string, mixed>
 	 */
@@ -36,6 +38,7 @@ final class RemoteLogParams {
 	}
 
 	/**
+	 * @param string $action
 	 * @param array<string, mixed> $params
 	 * @return array<string, mixed>
 	 */
@@ -62,6 +65,7 @@ final class RemoteLogParams {
 	}
 
 	/**
+	 * @param string $action
 	 * @param array<string, mixed> $params
 	 * @return array<string, mixed>
 	 */
@@ -77,6 +81,7 @@ final class RemoteLogParams {
 	}
 
 	/**
+	 * @param string $action
 	 * @param array<string, mixed> $params
 	 * @return array<string, mixed>
 	 */

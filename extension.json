@@ -7,7 +7,7 @@
 	"license-name": "GPL-3.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46.0",
+		"MediaWiki": ">= 1.47.0",
 		"platform": {
 			"ext-sodium": "*",
 			"php": ">= 8.4"
@@ -303,7 +303,7 @@
 				"ext.requestimport.preflight/index.js",
 				"ext.requestimport.preflight/App.vue",
 				"ext.requestimport.preflight/ModeTabs.vue",
-				"ext.requestimport.preflight/Modes.vue"
+				"ext.requestimport.preflight/ModeSwitcher.vue"
 			],
 			"dependencies": [
 				"mediawiki.api",

@@ -24,6 +24,7 @@ class RemoteFileReader {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
 	 * @param ?string $since Only the files with a version from this time on, as the wiki writes a time, or null
 	 *  for all of them. A new version of a file makes the file newer, which is how those are found. The files
 	 *  come oldest first.
@@ -57,7 +58,10 @@ class RemoteFileReader {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param string $apiUrl
 	 * @param string $namespaceName The name of the file namespace on the imported wiki.
+	 * @param string $name
 	 * @return array{versions: list<RemoteFileVersion>, skipped: int} The versions of the file, oldest first, and
 	 *  how many could not be read.
 	 * @throws RemoteWikiException
