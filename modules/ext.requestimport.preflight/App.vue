@@ -21,6 +21,9 @@
 			<cdx-message v-else-if="done && ok" type="success" :inline="true">
 				{{ $i18n( 'requestimport-preflight-ok' ).text() }}
 			</cdx-message>
+			<cdx-message v-else-if="done && summary" type="notice" :inline="true">
+				{{ summary }}
+			</cdx-message>
 		</div>
 	</div>
 </template>

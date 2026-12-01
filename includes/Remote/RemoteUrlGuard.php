@@ -10,6 +10,7 @@ use function is_array;
 use function parse_url;
 use function rtrim;
 use function str_contains;
+use function str_ends_with;
 use function strtolower;
 use function trim;
 
@@ -52,8 +53,19 @@ final class RemoteUrlGuard {
 		'ff00::/8',
 	];
 
+	/** Names that are only used inside a network, which a proxy would pass on to the server that has them. */
+	private const array INTERNAL_SUFFIXES = [
+		'.arpa', '.corp', '.home', '.internal', '.intranet', '.lan', '.local', '.localdomain', '.localhost',
+	];
+
+	/**
+	 * @param bool $proxied Whether requests go out through a proxy. A proxy looks names up itself, so a
+	 *  name that this server cannot look up is not refused, as it would be for every wiki otherwise. The
+	 *  proxy then has to refuse the servers and services inside the network.
+	 */
 	public function __construct(
 		private readonly HostResolver $resolver,
+		private readonly bool $proxied = false,
 	) {
 	}
 
@@ -81,7 +93,11 @@ final class RemoteUrlGuard {
 
 		$addresses = IPUtils::isValid( $host ) ? [ $host ] : $this->resolver->resolve( $host );
 		if ( $addresses === [] ) {
-			throw new RemoteWikiException( PreflightProblemKind::Unreachable, "Could not resolve $host" );
+			if ( !$this->proxied || $this->isInternalName( $host ) ) {
+				throw new RemoteWikiException( PreflightProblemKind::Unreachable, "Could not resolve $host" );
+			}
+
+			return;
 		}
 
 		foreach ( $addresses as $address ) {
@@ -89,5 +105,19 @@ final class RemoteUrlGuard {
 				throw new RemoteWikiException( PreflightProblemKind::UnsafeHost, "$host leads to $address" );
 			}
 		}
+	}
+
+	private function isInternalName( string $host ): bool {
+		if ( !str_contains( $host, '.' ) || $host === 'localhost' ) {
+			return true;
+		}
+
+		foreach ( self::INTERNAL_SUFFIXES as $suffix ) {
+			if ( str_ends_with( $host, $suffix ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }

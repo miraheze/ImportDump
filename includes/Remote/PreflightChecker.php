@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use MediaWiki\Config\ServiceOptions;
+use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Requirements\TargetStateProvider;
@@ -53,6 +54,12 @@ class PreflightChecker {
 		try {
 			$info = $this->client->connect( trim( $url ), $credentials );
 		} catch ( RemoteWikiException $e ) {
+			// The requester only gets what kind of problem it was, so what went wrong is kept for the wiki.
+			LoggerFactory::getInstance( 'RequestImport' )->warning(
+				'The wiki at {url} could not be checked: {reason}',
+				[ 'url' => $url, 'kind' => $e->kind->value, 'reason' => $e->getMessage() ]
+			);
+
 			return new PreflightResult( null, [ new PreflightProblem( $e->kind, [] ) ] );
 		}
 

@@ -8,6 +8,7 @@ use MediaWiki\Config\Config;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\AbuseFilter\AbuseFilterServices;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use Miraheze\RequestImport\Hooks\HookRunner;
@@ -158,7 +159,10 @@ return [
 	'RequestImport.RemoteFetcher' => static function ( MediaWikiServices $services ): RemoteFetcher {
 		return new HttpRemoteFetcher(
 			$services->getHttpRequestFactory(),
-			new RemoteUrlGuard( new DnsHostResolver() ),
+			new RemoteUrlGuard(
+				new DnsHostResolver(),
+				(string)$services->getMainConfig()->get( MainConfigNames::HTTPProxy ) !== ''
+			),
 			new ServiceOptions(
 				HttpRemoteFetcher::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )

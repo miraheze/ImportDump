@@ -97,4 +97,33 @@ class RemoteUrlGuardTest extends MediaWikiUnitTestCase {
 	public function testNameThatDoesNotResolveIsUnreachable(): void {
 		$this->assertRefused( PreflightProblemKind::Unreachable, 'https://missing.example.org/' );
 	}
+
+	public function testNameThatCannotBeLookedUpIsRefusedWithoutAProxy(): void {
+		$this->assertRefused( PreflightProblemKind::Unreachable, 'https://unknown.example.org/' );
+	}
+
+	/** @dataProvider provideNamesForAProxy */
+	public function testProxyLooksUpNamesThatThisServerCannot( string $url, bool $accepted ): void {
+		$guard = new RemoteUrlGuard( new FakeHostResolver( [ 'known.example.org' => [ '10.1.2.3' ] ] ), true );
+
+		if ( $accepted ) {
+			$guard->assertSafe( $url );
+			$this->addToAssertionCount( 1 );
+			return;
+		}
+
+		$this->expectException( RemoteWikiException::class );
+		$guard->assertSafe( $url );
+	}
+
+	public static function provideNamesForAProxy(): array {
+		return [
+			'public name' => [ 'https://unknown.example.org/w/api.php', true ],
+			'name without a dot' => [ 'https://wiki/', false ],
+			'localhost' => [ 'http://localhost/', false ],
+			'name of a network' => [ 'https://wiki.internal/', false ],
+			'name of a home network' => [ 'https://printer.local/', false ],
+			'name that resolves inside the network' => [ 'https://known.example.org/', false ],
+		];
+	}
 }
