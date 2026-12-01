@@ -195,7 +195,11 @@ final class RemoteLogParams {
 			return null;
 		}
 
-		$numeric = array_filter( $params, static fn ( int|string $key ): bool => is_numeric( $key ), ARRAY_FILTER_USE_KEY );
+		$numeric = array_filter(
+			$params,
+			static fn ( int|string $key ): bool => is_numeric( $key ),
+			ARRAY_FILTER_USE_KEY
+		);
 		if ( count( $numeric ) !== count( $params ) ) {
 			return null;
 		}

@@ -40,6 +40,7 @@ class RemoteImporter {
 		private readonly RemoteIdMap $idMap,
 		private readonly RemoteLogReader $logReader,
 		private readonly RemoteLogWriter $logWriter,
+		private readonly RemoteReplayer $replayer,
 		private readonly RemoteRevisionReader $reader,
 		private readonly RemoteRevisionWriter $writer,
 		private readonly RemoteSyncState $syncState,
@@ -121,6 +122,28 @@ class RemoteImporter {
 			( $resumedFrom !== null || $this->targetPreparer->isEmpty( $target ) );
 
 		$since = $this->getStart( $resumedFrom );
+
+		// What was done to the pages since, such as moving or deleting them, is brought over before the edits are
+		// read, as an edit of a page that was moved is written to the title that it has now.
+		$replay = new RemoteReplayResult( 0, 0, 0, 0 );
+		if ( $resumedFrom !== null && !$pagesDone ) {
+			$replayBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Replay );
+			$replay = $this->replayer->replay(
+				$fetcher,
+				$info,
+				$remote,
+				$target,
+				$replayBefore === null ?
+					(string)$since :
+					(string)wfTimestamp( TimestampFormat::ISO_8601, $replayBefore ),
+				$preserveIds,
+				$userNames,
+				function ( string $reached ) use ( $source, $target, $replayBefore ): void {
+					$this->remember( $source, $target, RemoteSyncKind::Replay, $reached, $replayBefore );
+				},
+				$shouldStop
+			);
+		}
 
 		// The edits that are here already count as done, so that the count carries on when an import starts again.
 		$known = $since === null ? 0 : $this->idMap->count( $source, $target, RemoteIdType::Revision );
@@ -343,6 +366,7 @@ class RemoteImporter {
 			$filesSkipped,
 			$logsAdded,
 			$logsSkipped,
+			$replay,
 			$extras,
 			$unsupported,
 			$this->verifier->verify( $fetcher, $info, $source, $target ),

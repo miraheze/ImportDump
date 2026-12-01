@@ -132,6 +132,63 @@ class RemoteIdMap {
 		return $ids;
 	}
 
+	/**
+	 * @param string $source
+	 * @param string $target
+	 * @param RemoteIdType $type
+	 * @param list<int> $localIds
+	 * @return array<int, int> The IDs on the imported wiki, by the ID on the target wiki. IDs that were not
+	 *  imported are left out.
+	 */
+	public function getRemoteIds( string $source, string $target, RemoteIdType $type, array $localIds ): array {
+		$dbr = $this->connectionProvider->getReplicaDatabase( RequestManager::VIRTUAL_DOMAIN );
+
+		$ids = [];
+		foreach ( array_chunk( $localIds, self::BATCH_SIZE ) as $batch ) {
+			$result = $dbr->newSelectQueryBuilder()
+				->select( [ 'map_remote_id', 'map_local_id' ] )
+				->from( 'import_remote_map' )
+				->where( [
+					'map_source' => $source,
+					'map_target' => $target,
+					'map_type' => $type->value,
+					'map_local_id' => $batch,
+				] )
+				->caller( __METHOD__ )
+				->fetchResultSet();
+
+			foreach ( $result as $row ) {
+				$ids[(int)$row->map_local_id] = (int)$row->map_remote_id;
+			}
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * Forgets IDs, as what they stood for is not what it was any more.
+	 *
+	 * @param string $source
+	 * @param string $target
+	 * @param RemoteIdType $type
+	 * @param list<int> $remoteIds The IDs on the imported wiki.
+	 */
+	public function forget( string $source, string $target, RemoteIdType $type, array $remoteIds ): void {
+		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
+		foreach ( array_chunk( $remoteIds, self::BATCH_SIZE ) as $batch ) {
+			$dbw->newDeleteQueryBuilder()
+				->deleteFrom( 'import_remote_map' )
+				->where( [
+					'map_source' => $source,
+					'map_target' => $target,
+					'map_type' => $type->value,
+					'map_remote_id' => $batch,
+				] )
+				->caller( __METHOD__ )
+				->execute();
+		}
+	}
+
 	public function get( string $source, string $target, RemoteIdType $type, int $remoteId ): ?int {
 		return $this->getMany( $source, $target, $type, [ $remoteId ] )[$remoteId] ?? null;
 	}

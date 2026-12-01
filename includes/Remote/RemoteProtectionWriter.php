@@ -50,6 +50,35 @@ class RemoteProtectionWriter {
 		return $added;
 	}
 
+	/**
+	 * Makes what restricts a page or a title the same as on the imported wiki, which takes away what is not there
+	 * any more.
+	 *
+	 * @return int How many restrictions were put on the page or the title.
+	 */
+	public function replace( Title $title, ?RemoteProtection $protection ): int {
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$pageId = $title->getArticleID( IDBAccessObject::READ_LATEST );
+		if ( $pageId > 0 ) {
+			$dbw->newDeleteQueryBuilder()
+				->deleteFrom( 'page_restrictions' )
+				->where( [ 'pr_page' => $pageId ] )
+				->caller( __METHOD__ )
+				->execute();
+		}
+
+		$dbw->newDeleteQueryBuilder()
+			->deleteFrom( 'protected_titles' )
+			->where( [ 'pt_namespace' => $title->getNamespace(), 'pt_title' => $title->getDBkey() ] )
+			->caller( __METHOD__ )
+			->execute();
+
+		$added = $protection === null ? 0 : $this->write( $title, $protection );
+		$this->restrictionStore->flushRestrictions( $title );
+
+		return $added;
+	}
+
 	private function writePage( Title $title, RemoteProtection $protection ): int {
 		$pageId = $title->getArticleID( IDBAccessObject::READ_LATEST );
 		if ( $pageId === 0 ) {

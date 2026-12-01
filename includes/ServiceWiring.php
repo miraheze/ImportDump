@@ -32,10 +32,13 @@ use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteInterwikiReader;
 use Miraheze\RequestImport\Remote\RemoteInterwikiWriter;
+use Miraheze\RequestImport\Remote\RemoteLocalPages;
 use Miraheze\RequestImport\Remote\RemoteLogReader;
 use Miraheze\RequestImport\Remote\RemoteLogWriter;
+use Miraheze\RequestImport\Remote\RemotePageReader;
 use Miraheze\RequestImport\Remote\RemoteProtectionReader;
 use Miraheze\RequestImport\Remote\RemoteProtectionWriter;
+use Miraheze\RequestImport\Remote\RemoteReplayer;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Remote\RemoteRevisionReader;
@@ -186,6 +189,28 @@ return [
 		$titleMapper = new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() );
 		$userResolver = new RemoteUserResolver( $services->getUserFactory() );
 
+		$protectionWriter = new RemoteProtectionWriter(
+			$services->getCommentStore(),
+			$connectionProvider,
+			$services->getRestrictionStore(),
+			new ServiceOptions(
+				RemoteProtectionWriter::CONSTRUCTOR_OPTIONS,
+				$services->getMainConfig()
+			)
+		);
+
+		$logReader = new RemoteLogReader( $client );
+		$revisionReader = new RemoteRevisionReader( $client );
+		$revisionWriter = new RemoteRevisionWriter(
+			$services->getChangeTagsStore(),
+			$connectionProvider,
+			$services->getContentHandlerFactory(),
+			$userResolver,
+			$services->getRevisionStore(),
+			$services->getSlotRoleRegistry(),
+			$services->getWikiPageFactory()
+		);
+
 		// Filters can only be added to a wiki that has the extension for them.
 		$abuseFilterWriter = ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' ) ?
 			new RemoteAbuseFilterWriter(
@@ -207,15 +232,7 @@ return [
 				new RemoteInterwikiReader( $client ),
 				new RemoteInterwikiWriter( $connectionProvider, $services->getInterwikiLookup() ),
 				new RemoteProtectionReader( $client ),
-				new RemoteProtectionWriter(
-					$services->getCommentStore(),
-					$connectionProvider,
-					$services->getRestrictionStore(),
-					new ServiceOptions(
-						RemoteProtectionWriter::CONSTRUCTOR_OPTIONS,
-						$services->getMainConfig()
-					)
-				),
+				$protectionWriter,
 				$titleMapper
 			),
 			new RemoteFileImporter(
@@ -234,18 +251,20 @@ return [
 				$services->getUploadVerification()
 			),
 			$idMap,
-			new RemoteLogReader( $client ),
+			$logReader,
 			new RemoteLogWriter( $connectionProvider, $userResolver ),
-			new RemoteRevisionReader( $client ),
-			new RemoteRevisionWriter(
-				$services->getChangeTagsStore(),
-				$connectionProvider,
-				$services->getContentHandlerFactory(),
-				$userResolver,
-				$services->getRevisionStore(),
-				$services->getSlotRoleRegistry(),
-				$services->getWikiPageFactory()
+			new RemoteReplayer(
+				$idMap,
+				new RemoteLocalPages( $connectionProvider, $services->getLinkCache() ),
+				$logReader,
+				new RemotePageReader( $client ),
+				$protectionWriter,
+				$revisionReader,
+				$revisionWriter,
+				$titleMapper
 			),
+			$revisionReader,
+			$revisionWriter,
 			$syncState,
 			new RemoteTargetPreparer(
 				$services->getConnectionProvider(),

@@ -10,6 +10,7 @@ use Miraheze\RequestImport\Remote\RemoteRevision;
 use Miraheze\RequestImport\Remote\RemoteRevisionReader;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
+use function array_map;
 use function http_build_query;
 use function iterator_to_array;
 use function json_encode;
@@ -63,6 +64,32 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	private function read( FakeRemoteFetcher $fetcher ): array {
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
 		return iterator_to_array( $reader->read( $fetcher, self::API, null, [] ), false );
+	}
+
+	public function testEditsOfOnePageAreReadFromTheirPage(): void {
+		$url = self::API . '?' . http_build_query( [
+			'action' => 'query',
+			'format' => 'json',
+			'formatversion' => 2,
+			'prop' => 'revisions',
+			'pageids' => 779,
+			'rvdir' => 'newer',
+			'rvlimit' => 'max',
+			'rvprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
+			'rvslots' => '*',
+		] );
+		$fetcher = new FakeRemoteFetcher( [
+			$url => json_encode( [ 'query' => [ 'pages' => [ $this->newPage( 779, [ 5, 6 ] ) ] ] ] ),
+		] );
+
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->readPage( $fetcher, self::API, 779 ), false );
+
+		$this->assertCount( 1, $batches );
+		$this->assertSame( [ 5, 6 ], array_map(
+			static fn ( RemoteRevision $revision ): int => $revision->id,
+			$batches[0]['revisions']
+		) );
 	}
 
 	public function testDeletedEditsAreReadWithTheirOwnParameters(): void {

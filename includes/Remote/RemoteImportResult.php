@@ -18,6 +18,8 @@ final readonly class RemoteImportResult {
 	 *  or are not allowed.
 	 * @param int $logsAdded How many lines of the logs were added.
 	 * @param int $logsSkipped How many lines of the logs could not be added.
+	 * @param RemoteReplayResult $replay What was brought up to date from the logs, which is nothing for an import that
+	 *  read the wiki from the start.
 	 * @param RemoteExtrasResult $extras What was done with the extra content that was asked for.
 	 * @param array<string, int> $unsupported What this wiki cannot keep of the edits, such as a content model or
 	 *  a slot that it does not have, by name, and how many edits have it.
@@ -34,6 +36,7 @@ final readonly class RemoteImportResult {
 		public int $filesSkipped,
 		public int $logsAdded,
 		public int $logsSkipped,
+		public RemoteReplayResult $replay,
 		public RemoteExtrasResult $extras,
 		public array $unsupported,
 		public RemoteVerification $verification,
