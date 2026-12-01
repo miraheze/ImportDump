@@ -189,6 +189,7 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 		$this->assertStringNotContainsString( 'hunter2', (string)$stored );
 
 		$store = $this->getServiceContainer()->getService( 'RequestImport.RemoteCredentialStore' );
+		'@phan-var \Miraheze\RequestImport\Remote\RemoteCredentialStore $store';
 		$this->assertSame( 'Name@Import', $store->getUsername( $requestId ) );
 		$this->assertSame( 'hunter2', $store->get( $requestId )?->password );
 	}
@@ -220,6 +221,7 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 		$requestId = (int)$this->submitWithLogin( new RemoteCredentials( 'Name@Import', 'hunter2' ) )->getValue();
 
 		$manager = $this->getServiceContainer()->getService( 'RequestImport.RequestManager' );
+		'@phan-var \Miraheze\RequestImport\Request\RequestManager $manager';
 		$manager->loadFromID( $requestId );
 		$this->assertSame( 'Name@Import', $manager->getRemoteLoginName() );
 

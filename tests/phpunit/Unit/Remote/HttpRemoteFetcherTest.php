@@ -68,7 +68,7 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 			new RemoteUrlGuard( new FakeHostResolver( [
 				'example.org' => [ '93.184.216.34' ],
 				'internal.example.org' => [ '10.1.2.3' ],
-			] ) ),
+			] ), false ),
 			new ServiceOptions( HttpRemoteFetcher::CONSTRUCTOR_OPTIONS, [
 				ConfigNames::RemoteMaxResponseSize => $maxSize,
 				ConfigNames::RemoteTimeout => 7,
@@ -250,7 +250,7 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		try {
 			$fetcher->download( 'https://example.org/a.png', $path, 100 );
 			$this->fail( 'The redirect was followed' );
-		} catch ( RemoteWikiException $e ) {
+		} catch ( RemoteWikiException ) {
 			$this->assertCount( 1, $this->requests );
 		} finally {
 			unlink( $path );

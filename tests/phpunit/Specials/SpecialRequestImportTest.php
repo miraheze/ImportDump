@@ -28,7 +28,9 @@ use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Jobs\ProcessUploadJob;
 use Miraheze\RequestImport\Notifications\RequestNotification;
 use Miraheze\RequestImport\Remote\PreflightChecker;
+use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
+use Miraheze\RequestImport\Remote\RemoteTargetPreparer;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
@@ -1350,6 +1352,10 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			),
 			$services->getService( 'RequestImport.RemoteCredentialStore' ),
 			$services->getService( 'RequestImport.RemoteRequestStore' ),
+			new RemoteTargetPreparer(
+				$services->getService( 'RequestImport.HookRunner' ),
+				$services->getNamespaceInfo()
+			),
 			new ServiceOptions( RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS, $config )
 		);
 
@@ -1373,7 +1379,9 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 		$this->assertSame( 'remote', $row->request_type );
 		$this->assertSame( RequestStatus::Pending->value, $row->request_status );
 
-		$remote = $services->getService( 'RequestImport.RemoteRequestStore' )->get( (int)$row->request_id );
+		$store = $services->getService( 'RequestImport.RemoteRequestStore' );
+		'@phan-var RemoteRequestStore $store';
+		$remote = $store->get( (int)$row->request_id );
 		$this->assertNotNull( $remote );
 		$this->assertSame( 'Example', $remote->siteName );
 		$this->assertSame( [ 'deleted' ], $remote->options->getEnabled() );

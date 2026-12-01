@@ -50,10 +50,10 @@ class RemoteTargetPreparerTest extends MediaWikiUnitTestCase {
 		$container = $this->createMock( HookContainer::class );
 		$container->expects( $this->once() )
 			->method( 'run' )
-			->with( 'RequestImportCreateNamespaces', $this->callback(
+			->with( ...[ 'RequestImportCreateNamespaces', $this->callback(
 				static fn ( array $args ): bool => $args[0] === 'examplewiki' &&
 					array_keys( $args[1] ) === [ 3000, 3001 ]
-			) )
+			) ] )
 			->willReturn( true );
 
 		// A handler adds to the list that it is given, which a mock cannot, so nothing is made here.

@@ -47,7 +47,7 @@ final class RemoteImportReport {
 			$lines[] = self::row( 'Interwiki', $extras->interwikiAdded, $extras->interwikiSkipped, 'added' );
 		}
 
-		if ( $remote->options->abusefilters ) {
+		if ( $remote->options->abuseFilters ) {
 			$lines[] = self::row(
 				'Abuse filters',
 				$extras->abuseFiltersAdded,

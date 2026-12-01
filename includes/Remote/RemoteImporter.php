@@ -69,11 +69,11 @@ class RemoteImporter {
 		string $target,
 		string $userPrefix,
 		callable $onBatch,
-		bool $createNamespaces = true,
-		?callable $shouldStop = null,
-		?callable $onStage = null,
-		int $filesDone = 0,
-		bool $pagesDone = false
+		bool $createNamespaces,
+		?callable $shouldStop,
+		?callable $onStage,
+		int $filesDone,
+		bool $pagesDone
 	): RemoteImportResult {
 		$credentials = $this->credentialStore->get( $requestId );
 		if ( $credentials === null && $this->credentialStore->getUsername( $requestId ) !== null ) {

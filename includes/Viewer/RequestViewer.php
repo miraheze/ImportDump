@@ -186,13 +186,14 @@ class RequestViewer {
 			$this->context->msg( 'requestimport-import-waiting' )->text() :
 			$this->context->msg( $stage->getLabelKey() )->text();
 
+		$note = Html::element( 'p', [], $fallback );
 		$out->addHTML( Html::rawElement(
 			'div',
 			[
 				'class' => 'ext-requestimport-import',
 				'data-config' => json_encode( $config ),
 			],
-			Html::element( 'p', [], $fallback )
+			$note
 		) );
 	}
 

@@ -7,7 +7,6 @@ namespace Miraheze\RequestImport\Remote;
 use MediaWiki\ChangeTags\ChangeTagsStore;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\IContentHandlerFactory;
-use MediaWiki\Page\WikiPage;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionRecord;
@@ -38,20 +37,7 @@ class RemoteRevisionWriter {
 	/** @var ?array<int, true> The IDs of edits that are used here, when they were looked up for the batch. */
 	private ?array $usedIds = null;
 
-	/**
-	 * What is known about the pages that the batch wrote to, by the title of the page.
-	 *
-	 * @var array<string, array{
-	 *  page: WikiPage,
-	 *  id: int,
-	 *  created: bool,
-	 *  latestId: int,
-	 *  latestTime: ?string,
-	 *  lastTime: ?string,
-	 *  lastId: ?int,
-	 *  newest: ?RevisionRecord
-	 * }>
-	 */
+	/** @var array<string, RemotePageState> What is known about the pages that the batch wrote to, by title. */
 	private array $pages = [];
 
 	public function __construct(
@@ -117,8 +103,8 @@ class RemoteRevisionWriter {
 	private function savePages(): void {
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
 		foreach ( $this->pages as $known ) {
-			if ( $known['newest'] !== null ) {
-				$known['page']->updateRevisionOn( $dbw, $known['newest'], $known['latestId'] ?: null );
+			if ( $known->newest !== null ) {
+				$known->page->updateRevisionOn( $dbw, $known->newest, $known->latestId ?: null );
 			}
 		}
 
@@ -162,30 +148,21 @@ class RemoteRevisionWriter {
 			return null;
 		}
 
-		$this->pages[$key] = [
-			'page' => $page,
-			'id' => (int)$pageId,
-			'created' => $created,
-			'latestId' => $latestId,
-			'latestTime' => $latestTime,
-			'lastTime' => null,
-			'lastId' => null,
-			'newest' => null,
-		];
+		$this->pages[$key] = new RemotePageState( $page, (int)$pageId, $created, $latestId, $latestTime );
 
 		return $key;
 	}
 
 	/** Remembers an edit as the one that the page is pointed at, if it is newer than what the page has. */
 	private function noteNewest( string $key, RevisionRecord $record ): void {
-		$known = &$this->pages[$key];
+		$known = $this->pages[$key];
 		$time = $record->getTimestamp();
-		if ( $known['latestTime'] !== null && $time < $known['latestTime'] ) {
+		if ( $known->latestTime !== null && $time < $known->latestTime ) {
 			return;
 		}
 
-		if ( $known['newest'] === null || $time >= $known['newest']->getTimestamp() ) {
-			$known['newest'] = $record;
+		if ( $known->newest === null || $time >= $known->newest->getTimestamp() ) {
+			$known->newest = $record;
 		}
 	}
 
@@ -212,10 +189,10 @@ class RemoteRevisionWriter {
 			return null;
 		}
 
-		$pageId = $this->pages[$key]['id'];
+		$pageId = $this->pages[$key]->id;
 
 		// A page that was made just now has no edits yet, so there is nothing that the edit can be the same as.
-		if ( !$this->pages[$key]['created'] ) {
+		if ( !$this->pages[$key]->created ) {
 			$existing = $this->findSame( $pageId, $revision );
 			if ( $existing !== null ) {
 				$this->noteNewest( $key, $existing );
@@ -236,14 +213,13 @@ class RemoteRevisionWriter {
 			$this->usedIds[(int)$inserted->getId()] = true;
 		}
 
-		$known = &$this->pages[$key];
+		$known = $this->pages[$key];
 		$time = $inserted->getTimestamp();
-		if ( $known['lastTime'] === null || $time >= $known['lastTime'] ) {
-			$known['lastTime'] = $time;
-			$known['lastId'] = (int)$inserted->getId();
+		if ( $known->lastTime === null || $time >= $known->lastTime ) {
+			$known->lastTime = $time;
+			$known->lastId = (int)$inserted->getId();
 		}
 
-		unset( $known );
 		$this->noteNewest( $key, $inserted );
 
 		if ( $revision->tags ) {
@@ -270,23 +246,23 @@ class RemoteRevisionWriter {
 		$known = $this->pages[$key];
 		$time = $revisionRecord->getTimestamp();
 
-		if ( $known['lastTime'] === null && $known['created'] ) {
+		if ( $known->lastTime === null && $known->created ) {
 			return 0;
 		}
 
 		if (
-			$known['lastTime'] !== null &&
-			$known['lastId'] !== null &&
-			$time > $known['lastTime'] &&
-			( $known['latestTime'] === null || $time >= $known['latestTime'] )
+			$known->lastTime !== null &&
+			$known->lastId !== null &&
+			$time > $known->lastTime &&
+			( $known->latestTime === null || $time >= $known->latestTime )
 		) {
-			return $known['lastId'];
+			return $known->lastId;
 		}
 
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
 		$previous = $this->revisionStore->newSelectQueryBuilder( $dbw )
 			->joinComment()
-			->where( [ 'rev_page' => $known['id'] ] )
+			->where( [ 'rev_page' => $known->id ] )
 			->andWhere( $dbw->expr( 'rev_timestamp', '<=', $dbw->timestamp( $time ) ) )
 			->orderBy( [ 'rev_timestamp', 'rev_id' ], SelectQueryBuilder::SORT_DESC )
 			->caller( __METHOD__ )

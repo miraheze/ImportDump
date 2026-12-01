@@ -54,7 +54,7 @@ class CredentialCipherTest extends MediaWikiUnitTestCase {
 	public function testChangedOrBrokenTextIsNotRead(): void {
 		$cipher = new CredentialCipher( self::SECRET );
 		$raw = base64_decode( $cipher->encrypt( 5, 'Name@Import', 'hunter2' ), true );
-		$raw[strlen( $raw ) - 1] = $raw[strlen( $raw ) - 1] ^ "\x01";
+		$raw[strlen( $raw ) - 1] ^= "\x01";
 
 		$this->assertNull( $cipher->decrypt( 5, 'Name@Import', base64_encode( $raw ) ) );
 		$this->assertNull( $cipher->decrypt( 5, 'Name@Import', 'not base64 !' ) );

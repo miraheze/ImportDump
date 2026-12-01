@@ -41,7 +41,8 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	}
 
 	/** @return array<string, mixed> */
-	private function newPage( int $pageId, int ...$revisionIds ): array {
+	/** @param list<int> $revisionIds */
+	private function newPage( int $pageId, array $revisionIds ): array {
 		$revisions = [];
 		foreach ( $revisionIds as $id ) {
 			$revisions[] = [
@@ -75,11 +76,11 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 		$fetcher = new FakeRemoteFetcher( [
 			self::API . '?' . http_build_query( $params + [ 'adrcontinue' => 'next|1' ] ) => json_encode( [
-				'query' => [ 'alldeletedrevisions' => [ $this->newPage( 2, 20 ) ] ],
+				'query' => [ 'alldeletedrevisions' => [ $this->newPage( 2, [ 20 ] ) ] ],
 			] ),
 			self::API . '?' . http_build_query( $params ) => json_encode( [
 				'continue' => [ 'adrcontinue' => 'next|1' ],
-				'query' => [ 'alldeletedrevisions' => [ $this->newPage( 1, 10 ) ] ],
+				'query' => [ 'alldeletedrevisions' => [ $this->newPage( 1, [ 10 ] ) ] ],
 			] ),
 		] );
 
@@ -94,7 +95,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	public function testOnlyEditsFromTheGivenTimeAreAskedFor(): void {
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 'max', null ) . '&arvstart=2020-01-01T00%3A00%3A00Z' => json_encode( [
-				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, [ 10 ] ) ] ],
 			] ),
 		] );
 
@@ -113,7 +114,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
 
 		try {
-			iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false );
+			$this->assertEmpty( iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false ) );
 			$this->fail( 'The error was ignored' );
 		} catch ( RemoteWikiException $e ) {
 			$this->assertSame( PreflightProblemKind::PermissionDenied, $e->kind );
@@ -123,11 +124,11 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	public function testAnswersAreReadUntilNothingContinues(): void {
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 'max', 'next|1' ) => json_encode( [
-				'query' => [ 'allrevisions' => [ $this->newPage( 3, 30 ) ] ],
+				'query' => [ 'allrevisions' => [ $this->newPage( 3, [ 30 ] ) ] ],
 			] ),
 			$this->getUrl( 'max', null ) => json_encode( [
 				'continue' => [ 'arvcontinue' => 'next|1' ],
-				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10, 11 ), $this->newPage( 2, 20 ) ] ],
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, [ 10, 11 ] ), $this->newPage( 2, [ 20 ] ) ] ],
 			] ),
 		] );
 
@@ -140,12 +141,12 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testEditsThatCannotBeReadAreCounted(): void {
-		$hidden = $this->newPage( 1, 10 );
+		$hidden = $this->newPage( 1, [ 10 ] );
 		$hidden['revisions'][0]['texthidden'] = true;
 
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 'max', null ) => json_encode( [
-				'query' => [ 'allrevisions' => [ $hidden, $this->newPage( 2, 20 ) ] ],
+				'query' => [ 'allrevisions' => [ $hidden, $this->newPage( 2, [ 20 ] ) ] ],
 			] ),
 		] );
 
@@ -158,7 +159,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	public function testTheMostThatTheWikiAllowsIsAskedForFirst(): void {
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 'max', null ) => json_encode( [
-				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, [ 10 ] ) ] ],
 			] ),
 		] );
 
@@ -170,7 +171,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 'max', null ) => new RemoteWikiException( PreflightProblemKind::BadResponse, 'too big' ),
 			$this->getUrl( 50, null ) => json_encode( [
-				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, [ 10 ] ) ] ],
 			] ),
 		] );
 
@@ -185,7 +186,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 			$this->getUrl( 'max', null ) => new RemoteWikiException( PreflightProblemKind::BadResponse, 'too big' ),
 			$this->getUrl( 50, null ) => new RemoteWikiException( PreflightProblemKind::BadResponse, 'too big' ),
 			$this->getUrl( 25, null ) => json_encode( [
-				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, [ 10 ] ) ] ],
 			] ),
 		] );
 

@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use Generator;
+use function array_merge;
 use function array_reverse;
 use function is_array;
 use function is_int;
@@ -41,7 +42,7 @@ class RemoteFileReader {
 			$response = $this->client->query(
 				$fetcher,
 				$apiUrl,
-				[ 'list' => 'allimages', 'ailimit' => self::BATCH_SIZE ] + $order + $continue
+				array_merge( [ 'list' => 'allimages', 'ailimit' => self::BATCH_SIZE ], $order, $continue )
 			);
 
 			$images = $response['query']['allimages'] ?? [];
@@ -67,12 +68,12 @@ class RemoteFileReader {
 		$continue = [];
 
 		do {
-			$response = $this->client->query( $fetcher, $apiUrl, [
+			$response = $this->client->query( $fetcher, $apiUrl, array_merge( [
 				'prop' => 'imageinfo',
 				'titles' => "$namespaceName:$name",
 				'iilimit' => self::BATCH_SIZE,
 				'iiprop' => 'timestamp|user|comment|url|size|sha1',
-			] + $continue );
+			], $continue ) );
 
 			$pages = $response['query']['pages'] ?? [];
 			foreach ( is_array( $pages ) ? $pages : [] as $page ) {

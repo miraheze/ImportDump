@@ -252,13 +252,14 @@ class ImportXmlJob extends Job {
 		}
 
 		$lastUpdate = 0;
+		$method = __METHOD__;
 		$result = $this->remoteImporter->import(
 			$this->requestID,
 			$remote,
 			$this->requestManager->getTarget(),
 			$this->requestManager->getInterwikiPrefix(),
-			function ( int $done, int $total ) use ( &$lastUpdate ): void {
-				$this->connectionProvider->commitAndWaitForReplication( __METHOD__, $this->ticket );
+			function ( int $done, int $total ) use ( &$lastUpdate, $method ): void {
+				$this->connectionProvider->commitAndWaitForReplication( $method, $this->ticket );
 				$this->beat( force: false );
 
 				$now = time();

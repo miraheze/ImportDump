@@ -4,6 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Tests\Remote;
 
+use MediaWiki\Content\TextContent;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
@@ -12,11 +13,13 @@ use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteIdType;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
+use Miraheze\RequestImport\Remote\RemoteImportResult;
 use Miraheze\RequestImport\Remote\RemoteLogParams;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Remote\RemoteTimeLimitReached;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
+use Wikimedia\Rdbms\IDBAccessObject;
 use function array_map;
 use function http_build_query;
 use function iterator_to_array;
@@ -90,7 +93,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		string $timestamp,
 		string $user,
 		string $text,
-		string $model = 'wikitext'
+		string $model
 	): array {
 		return [
 			'revid' => $id,
@@ -110,8 +113,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 				'ns' => 0,
 				'title' => 'Remote import page',
 				'revisions' => [
-					$this->newRevision( 900, '2020-01-01T00:00:00Z', '192.0.2.1', 'First text' ),
-					$this->newRevision( 901, '2020-01-02T00:00:00Z', 'RemoteWriter', 'Second text' ),
+					$this->newRevision( 900, '2020-01-01T00:00:00Z', '192.0.2.1', 'First text', 'wikitext' ),
+					$this->newRevision( 901, '2020-01-02T00:00:00Z', 'RemoteWriter', 'Second text', 'wikitext' ),
 				],
 			],
 			[
@@ -119,7 +122,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 				'ns' => 0,
 				'title' => 'Remote other page',
 				'revisions' => [
-					$this->newRevision( 902, '2020-01-03T00:00:00Z', 'RemoteWriter', 'Other text' ),
+					$this->newRevision( 902, '2020-01-03T00:00:00Z', 'RemoteWriter', 'Other text', 'wikitext' ),
 				],
 			],
 		];
@@ -131,14 +134,26 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
 	 */
-	private function import(
+	private function import( array $pages, array $options, int $revisions, array $logs ): array {
+		return $this->importWith( $pages, $options, $revisions, $logs, null, null, false );
+	}
+
+	/**
+	 * @param list<array<string, mixed>> $pages
+	 * @param array<string, bool> $options
+	 * @param array<string, list<array<string, mixed>>> $logs
+	 * @param ?callable(): bool $shouldStop
+	 * @param ?callable(RequestStage): void $onStage
+	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
+	 */
+	private function importWith(
 		array $pages,
 		array $options,
 		int $revisions,
 		array $logs,
-		?callable $shouldStop = null,
-		?callable $onStage = null,
-		bool $pagesDone = false
+		?callable $shouldStop,
+		?callable $onStage,
+		bool $pagesDone
 	): array {
 		$this->setService(
 			'RequestImport.RemoteFetcher',
@@ -169,9 +184,11 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			static function ( int $done, int $total ) use ( &$calls ): void {
 				$calls[] = [ $done, $total ];
 			},
-			shouldStop: $shouldStop,
-			onStage: $onStage,
-			pagesDone: $pagesDone
+			true,
+			$shouldStop,
+			$onStage,
+			0,
+			$pagesDone
 		);
 
 		return [ $result, $calls ];
@@ -179,6 +196,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	private function getText( Title $title ): string {
 		$content = $this->getServiceContainer()->getWikiPageFactory()->newFromTitle( $title )->getContent();
+		$this->assertInstanceOf( TextContent::class, $content );
 		return $content->getText();
 	}
 
@@ -189,7 +207,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$result = $this->getDb()->newSelectQueryBuilder()
 			->select( 'rev_id' )
 			->from( 'revision' )
-			->where( [ 'rev_page' => $title->getArticleID( Title::READ_LATEST ) ] )
+			->where( [ 'rev_page' => $title->getArticleID( IDBAccessObject::READ_LATEST ) ] )
 			->orderBy( 'rev_timestamp' )
 			->caller( __METHOD__ )
 			->fetchFieldValues();
@@ -217,7 +235,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	public function testImportStopsWhenTheTimeIsUsedAndCarriesOnLater(): void {
 		try {
-			$this->import( $this->newPages(), [], 3, [], static fn (): bool => true );
+			$this->importWith( $this->newPages(), [], 3, [], static fn (): bool => true, null, false );
 			$this->fail( 'The import went on after its time was used' );
 		} catch ( RemoteTimeLimitReached ) {
 			// What was read before it stopped is kept.
@@ -236,13 +254,13 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			$stages[] = $stage;
 		};
 
-		$this->import( $this->newPages(), [], 3, [], null, $onStage );
+		$this->importWith( $this->newPages(), [], 3, [], null, $onStage, false );
 
 		$this->assertSame( [ RequestStage::Files ], $stages );
 	}
 
 	public function testPagesAreLeftAloneWhenTheyWereDoneBefore(): void {
-		[ $result ] = $this->import( $this->newPages(), [], 3, [], null, null, true );
+		[ $result ] = $this->importWith( $this->newPages(), [], 3, [], null, null, true );
 
 		$this->assertSame( 0, $result->added );
 		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote import page' )->exists() );
@@ -255,7 +273,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$rows = $this->getDb()->newSelectQueryBuilder()
 			->select( [ 'rev_id', 'rev_parent_id' ] )
 			->from( 'revision' )
-			->where( [ 'rev_page' => $title->getArticleID( Title::READ_LATEST ) ] )
+			->where( [ 'rev_page' => $title->getArticleID( IDBAccessObject::READ_LATEST ) ] )
 			->orderBy( 'rev_timestamp' )
 			->caller( __METHOD__ )
 			->fetchResultSet();
@@ -270,7 +288,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			(int)$this->getDb()->newSelectQueryBuilder()
 				->select( 'page_latest' )
 				->from( 'page' )
-				->where( [ 'page_id' => $title->getArticleID( Title::READ_LATEST ) ] )
+				->where( [ 'page_id' => $title->getArticleID( IDBAccessObject::READ_LATEST ) ] )
 				->caller( __METHOD__ )
 				->fetchField()
 		);
@@ -283,8 +301,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			'ns' => 0,
 			'title' => 'Remote deleted page',
 			'revisions' => [
-				$this->newRevision( 800, '2019-01-01T00:00:00Z', 'RemoteWriter', 'Old text' ),
-				$this->newRevision( 801, '2019-01-02T00:00:00Z', 'RemoteWriter', 'Newer old text' ),
+				$this->newRevision( 800, '2019-01-01T00:00:00Z', 'RemoteWriter', 'Old text', 'wikitext' ),
+				$this->newRevision( 801, '2019-01-02T00:00:00Z', 'RemoteWriter', 'Newer old text', 'wikitext' ),
 			],
 		] ];
 	}
@@ -353,16 +371,16 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->import( $this->newPages(), [ 'preserveids' => true ], 3, [] );
 
 		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
-		$this->assertSame( 777, $title->getArticleID( Title::READ_LATEST ) );
-		$this->assertSame( 901, $title->getLatestRevID( Title::READ_LATEST ) );
-		$this->assertSame( 778, Title::makeTitle( NS_MAIN, 'Remote other page' )->getArticleID( Title::READ_LATEST ) );
+		$this->assertSame( 777, $title->getArticleID( IDBAccessObject::READ_LATEST ) );
+		$this->assertSame( 901, $title->getLatestRevID( IDBAccessObject::READ_LATEST ) );
+		$this->assertSame( 778, Title::makeTitle( NS_MAIN, 'Remote other page' )->getArticleID( IDBAccessObject::READ_LATEST ) );
 	}
 
 	public function testIdsAreNotKeptUnlessAskedFor(): void {
 		$this->import( $this->newPages(), [], 3, [] );
 
 		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
-		$this->assertNotSame( 777, $title->getArticleID( Title::READ_LATEST ) );
+		$this->assertNotSame( 777, $title->getArticleID( IDBAccessObject::READ_LATEST ) );
 	}
 
 	public function testIdsOfTheImportedWikiAreRemembered(): void {
@@ -373,7 +391,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 		$pageId = $map->get( self::API, WikiMap::getCurrentWikiId(), RemoteIdType::Page, 777 );
 		$this->assertSame(
-			Title::makeTitle( NS_MAIN, 'Remote import page' )->getArticleID( Title::READ_LATEST ),
+			Title::makeTitle( NS_MAIN, 'Remote import page' )->getArticleID( IDBAccessObject::READ_LATEST ),
 			$pageId
 		);
 		$this->assertCount(
@@ -387,7 +405,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
 
 		$this->assertSame( 0, $result->added );
-		$pageId = Title::makeTitle( NS_MAIN, 'Remote import page' )->getArticleID( Title::READ_LATEST );
+		$pageId = Title::makeTitle( NS_MAIN, 'Remote import page' )->getArticleID( IDBAccessObject::READ_LATEST );
 		$this->assertSame( 2, (int)$this->getDb()->newSelectQueryBuilder()
 			->select( 'COUNT(*)' )
 			->from( 'revision' )
@@ -408,7 +426,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( 0, $result->added );
 		$this->assertSame( 1, $result->skipped );
-		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote odd page' )->exists( Title::READ_LATEST ) );
+		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote odd page' )->exists( IDBAccessObject::READ_LATEST ) );
 	}
 
 	/** @return array<string, list<array<string, mixed>>> */

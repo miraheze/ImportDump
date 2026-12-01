@@ -10,6 +10,7 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Permissions\RestrictionStore;
 use MediaWiki\Title\Title;
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Timestamp\TimestampFormat;
 use function in_array;
 use function wfTimestamp;
@@ -50,7 +51,7 @@ class RemoteProtectionWriter {
 	}
 
 	private function writePage( Title $title, RemoteProtection $protection ): int {
-		$pageId = $title->getArticleID( Title::READ_LATEST );
+		$pageId = $title->getArticleID( IDBAccessObject::READ_LATEST );
 		if ( $pageId === 0 ) {
 			return 0;
 		}

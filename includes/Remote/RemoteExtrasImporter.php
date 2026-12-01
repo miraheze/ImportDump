@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use MediaWiki\Title\Title;
+use function array_keys;
 use function array_map;
 use function in_array;
 
@@ -48,7 +49,7 @@ class RemoteExtrasImporter {
 		}
 
 		$filters = [ 0, 0 ];
-		if ( $remote->options->abusefilters ) {
+		if ( $remote->options->abuseFilters ) {
 			$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $onBatch );
 		}
 
@@ -71,7 +72,7 @@ class RemoteExtrasImporter {
 		$skipped = 0;
 
 		$batches = [];
-		foreach ( $info->namespaces as $id => $namespace ) {
+		foreach ( array_keys( $info->namespaces ) as $id ) {
 			if ( $id >= 0 ) {
 				$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
 			}

@@ -65,7 +65,7 @@ final class RemoteUrlGuard {
 	 */
 	public function __construct(
 		private readonly HostResolver $resolver,
-		private readonly bool $proxied = false,
+		private readonly bool $proxied,
 	) {
 	}
 

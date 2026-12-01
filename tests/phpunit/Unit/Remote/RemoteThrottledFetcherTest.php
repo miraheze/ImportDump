@@ -171,7 +171,7 @@ class RemoteThrottledFetcherTest extends MediaWikiUnitTestCase {
 		try {
 			$fetcher->fetch( 'https://example.org/a' );
 			$this->fail( 'The wiki was read' );
-		} catch ( RemoteWikiException $e ) {
+		} catch ( RemoteWikiException ) {
 			$this->assertSame( [ 60000 ], $this->slept );
 		}
 	}

@@ -18,6 +18,7 @@ use Miraheze\RequestImport\Remote\RemoteVerifier;
 use Miraheze\RequestImport\Remote\RemoteWikiInfo;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
 use function array_filter;
+use function array_values;
 use function count;
 use function json_encode;
 use function str_contains;
@@ -37,6 +38,9 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
 
 	private FakeRemoteFetcher $fetcher;
+
+	/** @var list<array{int, int}> How far the import said it was after each batch. */
+	private array $progress = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -98,8 +102,14 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 			$remote,
 			WikiMap::getCurrentWikiId(),
 			'remote',
-			static function ( int $done, int $total ): void {
-			}
+			function ( int $done, int $total ): void {
+				$this->progress[] = [ $done, $total ];
+			},
+			true,
+			null,
+			null,
+			0,
+			false
 		);
 	}
 
@@ -113,10 +123,10 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 
 	/** @return list<string> */
 	private function getRevisionRequests(): array {
-		return array_filter(
+		return array_values( array_filter(
 			$this->fetcher->requested,
 			static fn ( string $url ): bool => str_contains( $url, 'list=allrevisions' )
-		);
+		) );
 	}
 
 	private function getState(): RemoteSyncState {

@@ -74,7 +74,8 @@ return [
 	},
 	'RequestImport.CredentialCipher' => static function ( MediaWikiServices $services ): CredentialCipher {
 		return new CredentialCipher(
-			(string)$services->get( 'RequestImport.Config' )->get( ConfigNames::RemoteCredentialSecret )
+			(string)$services->getConfigFactory()->makeConfig( 'RequestImport' )
+				->get( ConfigNames::RemoteCredentialSecret )
 		);
 	},
 	'RequestImport.DumpProcessor' => static function ( MediaWikiServices $services ): DumpProcessor {

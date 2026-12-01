@@ -4,6 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Remote;
 
+use CookieJar;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Http\HttpRequestFactory;
 use Miraheze\RequestImport\ConfigNames;
@@ -43,8 +44,8 @@ class HttpRemoteFetcher implements RemoteFetcher {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
-	/** @var \MediaWiki\Http\CookieJar|null The cookies of this session, which are only kept if it is one. */
-	private $cookieJar = null;
+	/** The cookies of this session, which are only kept if it is one. */
+	private ?CookieJar $cookieJar = null;
 
 	/** @inheritDoc */
 	public function fetch( string $url ): string {

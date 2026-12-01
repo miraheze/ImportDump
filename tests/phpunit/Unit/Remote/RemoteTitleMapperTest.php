@@ -33,7 +33,7 @@ class RemoteTitleMapperTest extends MediaWikiUnitTestCase {
 		$factory = $this->createMock( TitleFactory::class );
 		$factory->expects( $this->once() )
 			->method( 'makeTitleSafe' )
-			->with( $expectedNamespace, $expectedTitle )
+			->with( ...[ $expectedNamespace, $expectedTitle ] )
 			->willReturn( $title );
 
 		return new RemoteTitleMapper( $namespaceInfo, $factory );

@@ -20,7 +20,7 @@ class RemoteUrlGuardTest extends MediaWikiUnitTestCase {
 			'ipv6.example.org' => [ '2606:2800:220:1:248:1893:25c8:1946' ],
 			'internal.example.org' => [ '10.1.2.3' ],
 			'mixed.example.org' => [ '93.184.216.34', '192.168.0.10' ],
-		] ) );
+		] ), false );
 	}
 
 	private function assertRefused( PreflightProblemKind $kind, string $url ): void {

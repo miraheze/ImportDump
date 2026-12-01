@@ -4,7 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Tests\Remote;
 
-use LocalFile;
+use MediaWiki\FileRepo\File\LocalFile;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
@@ -28,6 +28,10 @@ use const NS_FILE;
  * @covers \Miraheze\RequestImport\Remote\RemoteFileReader
  */
 class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
+
+	/** @var list<array{int, int}> How far the import said it was after each file. */
+	private array $progress = [];
+
 
 	private const API = 'https://example.org/w/api.php';
 	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
@@ -87,14 +91,23 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 			$remote,
 			WikiMap::getCurrentWikiId(),
 			'remote',
-			static function ( int $done, int $total ): void {
-			}
+			function ( int $done, int $total ): void {
+				$this->progress[] = [ $done, $total ];
+			},
+			true,
+			null,
+			null,
+			0,
+			false
 		);
 	}
 
 	private function getFile(): LocalFile {
-		return $this->getServiceContainer()->getRepoGroup()->getLocalRepo()
+		$file = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()
 			->newFile( Title::makeTitle( NS_FILE, 'Remote test.png' ) );
+
+		$this->assertInstanceOf( LocalFile::class, $file );
+		return $file;
 	}
 
 	public function testFileIsUploadedWithItsOriginalTimeAndUploader(): void {
@@ -106,7 +119,10 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 		$file = $this->getFile();
 		$this->assertTrue( $file->exists() );
 		$this->assertSame( '20200102030405', $file->getTimestamp() );
-		$this->assertSame( 'remote>RemoteUploader', $file->getUploader()->getName() );
+		$uploader = $file->getUploader();
+		$this->assertNotNull( $uploader );
+		$this->assertSame( 'remote>RemoteUploader', $uploader->getName() );
+		$this->assertContains( [ 1, 1 ], $this->progress );
 	}
 
 	public function testFileThatIsAlreadyHereIsNotUploadedAgain(): void {

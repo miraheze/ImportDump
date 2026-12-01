@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use Generator;
+use function array_merge;
 use function is_array;
 
 /** Reads what restricts the pages of a wiki, and the titles that it does not let be created. */
@@ -29,14 +30,14 @@ class RemoteProtectionReader {
 		$continue = [];
 
 		do {
-			$response = $this->client->query( $fetcher, $apiUrl, [
+			$response = $this->client->query( $fetcher, $apiUrl, array_merge( [
 				'generator' => 'allpages',
 				'gapnamespace' => $namespace,
 				'gapprtype' => 'edit|move|upload',
 				'gaplimit' => self::BATCH_SIZE,
 				'prop' => 'info',
 				'inprop' => 'protection',
-			] + $continue );
+			], $continue ) );
 
 			$protections = [];
 			$skipped = 0;
@@ -68,11 +69,11 @@ class RemoteProtectionReader {
 		$continue = [];
 
 		do {
-			$response = $this->client->query( $fetcher, $apiUrl, [
+			$response = $this->client->query( $fetcher, $apiUrl, array_merge( [
 				'list' => 'protectedtitles',
 				'ptlimit' => self::BATCH_SIZE,
 				'ptprop' => 'timestamp|level|expiry|comment',
-			] + $continue );
+			], $continue ) );
 
 			$protections = [];
 			$skipped = 0;
