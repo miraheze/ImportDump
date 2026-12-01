@@ -8,9 +8,10 @@ use MediaWiki\Logger\LoggerFactory;
 use Miraheze\RequestImport\Request\RequestManager;
 use Wikimedia\Rdbms\DBQueryError;
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Timestamp\TimestampFormat;
 use function is_string;
-use function usleep;
+use function time;
 use function wfTimestamp;
 
 /**
@@ -19,11 +20,11 @@ use function wfTimestamp;
  */
 class RemoteSyncState {
 
-	/** How often a write is tried when the row is locked by something else. */
-	private const int WRITE_ATTEMPTS = 4;
+	/** The seconds that writes are left out for after one failed. */
+	private const int PAUSE = 300;
 
-	/** The microseconds to wait before the first retry, which doubles with each one. */
-	private const int RETRY_DELAY = 500_000;
+	/** The time until which writes are left out, as a Unix time, or 0 if they are not. */
+	private int $pausedUntil = 0;
 
 	public function __construct(
 		private readonly IConnectionProvider $connectionProvider,
@@ -54,44 +55,49 @@ class RemoteSyncState {
 
 	/**
 	 * Remembers how far a part was read. This only saves work the next time, as what is read again is
-	 * skipped, so a row that stays locked is given up on instead of failing an import that went well.
+	 * skipped, so a row that cannot be written is given up on instead of failing an import that went well.
+	 *
+	 * The write is its own section that can be cancelled. A query that fails, such as one that waited too long
+	 * for a lock, leaves the transaction of the import unusable unless that section is rolled back, and the
+	 * write is not tried for a while after, as each try would wait for the lock again.
 	 */
 	public function set( string $source, string $target, RemoteSyncKind $kind, string $timestamp ): void {
-		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
-		$delay = self::RETRY_DELAY;
-
-		for ( $attempt = 1; $attempt <= self::WRITE_ATTEMPTS; $attempt++ ) {
-			try {
-				$dbw->newReplaceQueryBuilder()
-					->replaceInto( 'import_remote_sync' )
-					->uniqueIndexFields( [ 'sync_source', 'sync_target', 'sync_kind' ] )
-					->row( [
-						'sync_source' => $source,
-						'sync_target' => $target,
-						'sync_kind' => $kind->value,
-						'sync_timestamp' => $dbw->timestamp( $timestamp ),
-					] )
-					->caller( __METHOD__ )
-					->execute();
-
-				return;
-			} catch ( DBQueryError $e ) {
-				if ( $attempt === self::WRITE_ATTEMPTS ) {
-					LoggerFactory::getInstance( 'RequestImport' )->warning(
-						'Could not remember how far {kind} of {source} was read: {error}',
-						[
-							'kind' => $kind->value,
-							'source' => $source,
-							'error' => $e->getMessage(),
-						]
-					);
-					return;
-				}
-
-				usleep( $delay );
-				$delay *= 2;
-			}
+		if ( $this->pausedUntil > time() ) {
+			return;
 		}
+
+		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
+		$fname = __METHOD__;
+
+		$dbw->startAtomic( $fname, IDatabase::ATOMIC_CANCELABLE );
+		try {
+			$dbw->newReplaceQueryBuilder()
+				->replaceInto( 'import_remote_sync' )
+				->uniqueIndexFields( [ 'sync_source', 'sync_target', 'sync_kind' ] )
+				->row( [
+					'sync_source' => $source,
+					'sync_target' => $target,
+					'sync_kind' => $kind->value,
+					'sync_timestamp' => $dbw->timestamp( $timestamp ),
+				] )
+				->caller( $fname )
+				->execute();
+		} catch ( DBQueryError $e ) {
+			$dbw->cancelAtomic( $fname );
+			$this->pausedUntil = time() + self::PAUSE;
+
+			LoggerFactory::getInstance( 'RequestImport' )->warning(
+				'Could not remember how far {kind} of {source} was read: {error}',
+				[
+					'kind' => $kind->value,
+					'source' => $source,
+					'error' => $e->getMessage(),
+				]
+			);
+			return;
+		}
+
+		$dbw->endAtomic( $fname );
 	}
 
 	/** Forgets how far a wiki was read, for importing it from scratch. */
