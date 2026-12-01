@@ -44,6 +44,8 @@ module.exports = exports = defineComponent( {
 
 				if ( this.remote && this.remote.checked !== selected.includes( 'remote' ) ) {
 					this.remote.checked = selected.includes( 'remote' );
+					// The fields that depend on it listen for this.
+					this.remote.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 				}
 			}
 		}

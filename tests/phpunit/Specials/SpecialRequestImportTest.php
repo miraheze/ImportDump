@@ -1295,7 +1295,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 		$this->assertArrayHasKey( 'RemoteOption-logs', $fields );
 		$this->assertArrayNotHasKey( 'RemoteOption-deleted', $fields );
 		$this->assertArrayNotHasKey( 'RemoteOption-protections', $fields );
-		$this->assertStringContainsString( 'ext-requestimport-pane-remote', $fields['RemoteOption-logs']['cssclass'] );
+		$this->assertSame( [ '!==', 'wpRemoteImport', '1' ], $fields['RemoteOption-logs']['hide-if'] );
 	}
 
 	/**

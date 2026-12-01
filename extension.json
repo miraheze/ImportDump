@@ -251,6 +251,7 @@
 			]
 		},
 		"ext.requestimport.importprogress": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
 			"packageFiles": [
 				"ext.requestimport.importprogress/index.js",
 				"ext.requestimport.importprogress/App.vue"
@@ -298,6 +299,7 @@
 			"styles": "ext.requestimport.oouiform.ooui.less"
 		},
 		"ext.requestimport.preflight": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
 			"packageFiles": [
 				"ext.requestimport.preflight/index.js",
 				"ext.requestimport.preflight/App.vue",
