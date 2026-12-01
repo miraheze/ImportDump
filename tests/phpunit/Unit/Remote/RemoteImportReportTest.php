@@ -25,7 +25,12 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		return new RemoteRequest( 1, 'https://example.org/w/api.php', 'Example', '', '', 10, 50, 2, $options );
 	}
 
-	private function newResult( ?string $resumedFrom, RemoteVerification $verification ): RemoteImportResult {
+	/** @param list<string> $notices */
+	private function newResult(
+		?string $resumedFrom,
+		RemoteVerification $verification,
+		array $notices
+	): RemoteImportResult {
 		return new RemoteImportResult(
 			1200,
 			3,
@@ -39,6 +44,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 			new RemoteReplayResult( 3, 2, 14, 5 ),
 			new RemoteExtrasResult( 2, 1, 3, 4, 6, 7 ),
 			[ 'model:Scribunto' => 12, 'slot:thing' => 40 ],
+			$notices,
 			$verification,
 			$resumedFrom
 		);
@@ -57,7 +63,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		$options = RemoteImportOptions::fromArray( [ 'deleted' => true, 'logs' => true ] );
 		$report = RemoteImportReport::format(
 			$this->newRemote( $options ),
-			$this->newResult( null, $this->newSame() )
+			$this->newResult( null, $this->newSame(), [] )
 		);
 
 		$this->assertStringContainsString( 'This import read the wiki from the start.', $report );
@@ -82,7 +88,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		] );
 		$report = RemoteImportReport::format(
 			$this->newRemote( $options ),
-			$this->newResult( null, $this->newSame() )
+			$this->newResult( null, $this->newSame(), [] )
 		);
 
 		$this->assertStringContainsString( 'Protections: 6 added, 7 skipped', $report );
@@ -93,7 +99,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 	public function testUpdateOfAnEarlierImportSaysHowFarThatGot(): void {
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( '20200102030405', $this->newSame() )
+			$this->newResult( '20200102030405', $this->newSame(), [] )
 		);
 
 		$this->assertStringContainsString( 'That one had reached 2020-01-02 03:04:05 UTC.', $report );
@@ -106,7 +112,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 	public function testWhatCannotBeKeptIsListedMostFirst(): void {
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newSame() )
+			$this->newResult( null, $this->newSame(), [] )
 		);
 
 		$this->assertLessThan( strpos( $report, 'model:Scribunto (12)' ), strpos( $report, 'slot:thing (40)' ) );
@@ -120,7 +126,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newVerification( $checks, '' ) )
+			$this->newResult( null, $this->newVerification( $checks, '' ), [] )
 		);
 
 		$this->assertStringContainsString( 'Edits: 94,100 of 94,200 (99.9%)', $report );
@@ -133,7 +139,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 	public function testVerificationThatFoundNothingSaysSo(): void {
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newSame() )
+			$this->newResult( null, $this->newSame(), [] )
 		);
 
 		$this->assertStringContainsString( 'Everything that was compared is the same.', $report );
@@ -143,7 +149,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		$checks = [ RemoteCheckResult::newFailed( 'Log lines', 'rate-limited' ) ];
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newVerification( $checks, '' ) )
+			$this->newResult( null, $this->newVerification( $checks, '' ), [] )
 		);
 
 		$this->assertStringContainsString( 'Log lines could not be compared (rate-limited).', $report );
@@ -153,9 +159,25 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 	public function testVerificationThatCouldNotReadTheCountsSaysSo(): void {
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newVerification( [], 'rate-limited' ) )
+			$this->newResult( null, $this->newVerification( [], 'rate-limited' ), [] )
 		);
 
 		$this->assertStringContainsString( 'The counts could not be read (rate-limited).', $report );
+	}
+
+	public function testReportTellsWhatWasLeftOut(): void {
+		$report = RemoteImportReport::format(
+			$this->newRemote( RemoteImportOptions::none() ),
+			$this->newResult( null, $this->newSame(), [ 'The deleted edits were left out.' ] )
+		);
+
+		$this->assertStringContainsString( "Left out:\n  The deleted edits were left out.", $report );
+		$this->assertStringNotContainsString(
+			'Left out:',
+			RemoteImportReport::format(
+				$this->newRemote( RemoteImportOptions::none() ),
+				$this->newResult( null, $this->newSame(), [] )
+			)
+		);
 	}
 }

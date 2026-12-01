@@ -24,6 +24,7 @@ final readonly class RemoteImportResult {
 	 * @param RemoteExtrasResult $extras What was done with the extra content that was asked for.
 	 * @param array<string, int> $unsupported What this wiki cannot keep of the edits, such as a content model or
 	 *  a slot that it does not have, by name, and how many edits have it.
+	 * @param list<string> $notices What was left out, and why, as the wiki did not let it be read.
 	 * @param RemoteVerification $verification How close this wiki is to the wiki that it was imported from.
 	 * @param ?string $resumedFrom The time that an import before this one had reached, as a time of MediaWiki, or null
 	 *  if this one read the wiki from the start.
@@ -41,6 +42,7 @@ final readonly class RemoteImportResult {
 		public RemoteReplayResult $replay,
 		public RemoteExtrasResult $extras,
 		public array $unsupported,
+		public array $notices,
 		public RemoteVerification $verification,
 		public ?string $resumedFrom,
 	) {

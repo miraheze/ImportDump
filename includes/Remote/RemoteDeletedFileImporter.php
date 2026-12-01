@@ -76,8 +76,9 @@ class RemoteDeletedFileImporter {
 	 * @param string $imagesUrl The address of the folder of images of the wiki, which has its deleted files in a
 	 *  folder of its own, or empty to take them from its page for restoring a file.
 	 * @param callable(): void $onFile Called after each file has been done, which is the time to commit.
-	 * @return array{added: int, skipped: int, missing: int} How many versions were put in the table, how many could
-	 *  not be, and how many of those that are in the table have no file, as the wiki did not give it.
+	 * @return array{added: int, skipped: int, missing: int, denied: string} How many versions were put in the table,
+	 *  how many could not be, how many of those that are in the table have no file, as the wiki did not give it, and
+	 *  what the wiki said if it did not let the deleted files be read, which is empty if it did.
 	 * @throws RemoteWikiException If the wiki cannot be read any more, such as when it limits the requests.
 	 */
 	public function import(
@@ -87,22 +88,30 @@ class RemoteDeletedFileImporter {
 		string $imagesUrl,
 		callable $onFile
 	): array {
-		$result = [ 'added' => 0, 'skipped' => 0, 'missing' => 0 ];
+		$result = [ 'added' => 0, 'skipped' => 0, 'missing' => 0, 'denied' => '' ];
 		$group = [];
 
-		foreach ( $this->reader->readDeleted( $fetcher, $apiUrl ) as $batch ) {
-			$result['skipped'] += $batch['skipped'];
+		try {
+			foreach ( $this->reader->readDeleted( $fetcher, $apiUrl ) as $batch ) {
+				$result['skipped'] += $batch['skipped'];
 
-			foreach ( $batch['files'] as $file ) {
-				// The versions of a file come together, and the page that has their files is one for the file.
-				if ( $group && $group[0]->name !== $file->name ) {
-					$this->importFile( $fetcher, $apiUrl, $userNames, $imagesUrl, $group, $result );
-					$onFile();
-					$group = [];
+				foreach ( $batch['files'] as $file ) {
+					// The versions of a file come together, and the page that has their files is one for the file.
+					if ( $group && $group[0]->name !== $file->name ) {
+						$this->importFile( $fetcher, $apiUrl, $userNames, $imagesUrl, $group, $result );
+						$onFile();
+						$group = [];
+					}
+
+					$group[] = $file;
 				}
-
-				$group[] = $file;
 			}
+		} catch ( RemoteWikiException $e ) {
+			if ( $e->kind !== PreflightProblemKind::PermissionDenied ) {
+				throw $e;
+			}
+
+			$result['denied'] = $e->getMessage();
 		}
 
 		if ( $group ) {
@@ -119,7 +128,7 @@ class RemoteDeletedFileImporter {
 	 * @param ExternalUserNames $userNames
 	 * @param string $imagesUrl
 	 * @param list<RemoteDeletedFile> $versions The versions of one file.
-	 * @param array{added: int, skipped: int, missing: int} &$result
+	 * @param array{added: int, skipped: int, missing: int, denied: string} &$result
 	 */
 	private function importFile(
 		RemoteFetcher $fetcher,

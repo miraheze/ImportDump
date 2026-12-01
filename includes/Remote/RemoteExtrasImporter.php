@@ -34,6 +34,7 @@ class RemoteExtrasImporter {
 	 * @param string $target
 	 * @param bool $preserveIds Whether what is added keeps the ID that it has on the imported wiki.
 	 * @param callable(): void $onBatch Called after each batch has been written, which is the time to commit.
+	 * @param list<string> &$notices What was left out, which this adds to.
 	 * @throws RemoteWikiException If the wiki cannot be read any more.
 	 */
 	public function import(
@@ -42,7 +43,8 @@ class RemoteExtrasImporter {
 		RemoteRequest $remote,
 		string $target,
 		bool $preserveIds,
-		callable $onBatch
+		callable $onBatch,
+		array &$notices
 	): RemoteExtrasResult {
 		$protections = [ 0, 0 ];
 		if ( $remote->options->protections ) {
@@ -56,7 +58,16 @@ class RemoteExtrasImporter {
 
 		$filters = [ 0, 0 ];
 		if ( $remote->options->abuseFilters ) {
-			$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $preserveIds, $onBatch );
+			try {
+				$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $preserveIds, $onBatch );
+			} catch ( RemoteWikiException $e ) {
+				if ( $e->kind !== PreflightProblemKind::PermissionDenied ) {
+					throw $e;
+				}
+
+				$notices[] = 'The abuse filters were left out, as the wiki does not let them be read: ' .
+					$e->getMessage() . '. A login that may view them can import them.';
+			}
 		}
 
 		return new RemoteExtrasResult(

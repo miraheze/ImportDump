@@ -1085,4 +1085,40 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 0, $result->logsAdded );
 		$this->assertCount( 3, $this->getLogRows() );
 	}
+
+	private function refuse( string $list ): void {
+		$this->overrides = [
+			self::QUERY . "&list=$list" => json_encode( [
+				'error' => [ 'code' => 'permissiondenied', 'info' => 'You need a right.' ],
+			] ),
+		];
+	}
+
+	public function testDeletedEditsThatTheWikiDoesNotAllowAreLeftOutAndSaid(): void {
+		$this->refuse( 'alldeletedrevisions' );
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 3, $result->added );
+		$this->assertSame( 0, $result->deletedAdded );
+		$this->assertCount( 1, $result->notices );
+		$this->assertStringContainsString( 'deleted edits were left out', $result->notices[0] );
+		$this->assertStringContainsString( 'permissiondenied for alldeletedrevisions', $result->notices[0] );
+	}
+
+	public function testDeletedFilesThatTheWikiDoesNotAllowAreLeftOutAndSaid(): void {
+		$this->refuse( 'filearchive' );
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 3, $result->added );
+		$this->assertSame( 0, $result->deletedFiles->added );
+		$this->assertCount( 1, $result->notices );
+		$this->assertStringContainsString( 'deleted files were left out', $result->notices[0] );
+		$this->assertStringContainsString( 'permissiondenied for filearchive', $result->notices[0] );
+	}
+
+	public function testNothingIsSaidToBeLeftOutWhenNothingWasRefused(): void {
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( [], $result->notices );
+	}
 }

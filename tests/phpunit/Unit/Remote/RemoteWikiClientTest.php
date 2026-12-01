@@ -187,6 +187,26 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 		$this->fail( 'The error was accepted' );
 	}
 
+	public function testQueryNamesWhatTheWikiRefused(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			'https://example.org/api.php?' => json_encode( [ 'error' => [ 'code' => 'permissiondenied' ] ] ),
+		] );
+		$client = new RemoteWikiClient( $fetcher );
+
+		try {
+			$client->query( $fetcher, 'https://example.org/api.php', [ 'list' => 'alldeletedrevisions' ] );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::PermissionDenied, $e->kind );
+			$this->assertSame(
+				'https://example.org/api.php answered with the error permissiondenied for alldeletedrevisions',
+				$e->getMessage()
+			);
+			return;
+		}
+
+		$this->fail( 'The error was accepted' );
+	}
+
 	private const string TOKENS = 'https://example.org/w/api.php?action=query&format=json&formatversion=2'
 		. '&meta=tokens&type=login';
 
