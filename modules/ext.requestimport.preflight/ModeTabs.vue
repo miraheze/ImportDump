@@ -1,14 +1,13 @@
 <template>
-	<div class="ext-requestimport-modes" role="tablist">
+	<div class="ext-requestimport-modes" role="group">
 		<button
 			v-for="tab in tabs"
 			:key="tab.mode"
 			type="button"
-			role="tab"
 			class="ext-requestimport-mode"
-			:class="{ 'ext-requestimport-mode--selected': tab.mode === modelValue }"
-			:aria-selected="tab.mode === modelValue ? 'true' : 'false'"
-			@click="$emit( 'update:modelValue', tab.mode )"
+			:class="{ 'ext-requestimport-mode--selected': tab.selected }"
+			:aria-pressed="tab.selected ? 'true' : 'false'"
+			@click="$emit( 'toggle', tab.mode )"
 		>
 			{{ tab.label }}
 		</button>
@@ -22,9 +21,9 @@ const { defineComponent } = require( 'vue' );
 module.exports = exports = defineComponent( {
 	name: 'ModeTabs',
 	props: {
-		/** The mode that is selected: xml, images or remote. */
-		modelValue: {
-			type: String,
+		/** The modes that are selected. */
+		selected: {
+			type: Array,
 			required: true
 		},
 		/** The modes that can be chosen, as the names of them. */
@@ -33,7 +32,7 @@ module.exports = exports = defineComponent( {
 			required: true
 		}
 	},
-	emits: [ 'update:modelValue' ],
+	emits: [ 'toggle' ],
 	computed: {
 		tabs() {
 			// Messages that can be used here:
@@ -42,6 +41,7 @@ module.exports = exports = defineComponent( {
 			// * requestimport-mode-xml
 			return this.modes.map( ( mode ) => ( {
 				mode,
+				selected: this.selected.includes( mode ),
 				label: this.$i18n( 'requestimport-mode-' + mode ).text()
 			} ) );
 		}

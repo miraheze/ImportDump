@@ -124,25 +124,17 @@
 		display: none;
 	}
 
-	.ext-requestimport-mode-xml {
-		.ext-requestimport-pane-images,
-		#ext-requestimport-preflight {
+	.ext-requestimport-modes-active {
+		&:not( .ext-requestimport-mode-xml ) .ext-requestimport-pane-xml,
+		&:not( .ext-requestimport-mode-images ) .ext-requestimport-pane-images,
+		&:not( .ext-requestimport-mode-remote ) .ext-requestimport-pane-remote,
+		&:not( .ext-requestimport-mode-remote ) #ext-requestimport-preflight {
 			display: none;
 		}
-	}
 
-	.ext-requestimport-mode-images {
-		.ext-requestimport-pane-xml,
-		.ext-requestimport-pane-upload,
-		#ext-requestimport-preflight {
-			display: none;
-		}
-	}
-
-	.ext-requestimport-mode-remote {
-		.ext-requestimport-pane-xml,
-		.ext-requestimport-pane-images,
-		.ext-requestimport-pane-upload {
+		// The text that says that either can be sent is only needed when both are shown.
+		&:not( .ext-requestimport-mode-xml ) .ext-requestimport-pane-upload,
+		&:not( .ext-requestimport-mode-images ) .ext-requestimport-pane-upload {
 			display: none;
 		}
 	}

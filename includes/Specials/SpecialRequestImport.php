@@ -180,7 +180,7 @@ class SpecialRequestImport extends FormSpecialPage {
 				'type' => 'info',
 				'default' => Html::element( 'div', [ 'id' => 'ext-requestimport-preflight' ] ),
 				'raw' => true,
-				'hide-if' => [ '!==', 'wpRemoteImport', '1' ],
+				'cssclass' => 'ext-requestimport-pane-remote',
 			];
 		}
 
@@ -304,7 +304,8 @@ class SpecialRequestImport extends FormSpecialPage {
 
 	/** @return array<string, array<string, mixed>> The fields for importing a wiki from its address. */
 	private function getRemoteFields( bool $prefilled ): array {
-		$hideUnlessRemote = [ '!==', 'wpRemoteImport', '1' ];
+		// The tabs at the top of the form show these only for a wiki that is imported from its address.
+		$remoteOnly = 'ext-requestimport-pane-remote';
 		$fields = [
 			// The tabs at the top of the form set this, so it is only shown without scripts.
 			'RemoteImport' => [
@@ -327,8 +328,7 @@ class SpecialRequestImport extends FormSpecialPage {
 				'label-message' => "requestimport-label-remote-always-$always",
 				'default' => true,
 				'disabled' => true,
-				'cssclass' => 'ext-requestimport-option',
-				'hide-if' => $hideUnlessRemote,
+				'cssclass' => "ext-requestimport-option $remoteOnly",
 			];
 		}
 
@@ -355,8 +355,7 @@ class SpecialRequestImport extends FormSpecialPage {
 				'type' => 'check',
 				'help-message' => "requestimport-help-remote-option-$name",
 				'default' => in_array( $name, self::DEFAULT_REMOTE_OPTIONS, true ),
-				'cssclass' => 'ext-requestimport-option',
-				'hide-if' => $hideUnlessRemote,
+				'cssclass' => "ext-requestimport-option $remoteOnly",
 			];
 
 			if ( $name === 'deleted' ) {
@@ -382,7 +381,7 @@ class SpecialRequestImport extends FormSpecialPage {
 			'default' => '',
 			'maxlength' => RemoteCredentialStore::MAX_LENGTH,
 			'autocomplete' => 'off',
-			'hide-if' => $hideUnlessRemote,
+			'cssclass' => $remoteOnly,
 		];
 
 		$fields['RemotePassword'] = [
@@ -391,7 +390,7 @@ class SpecialRequestImport extends FormSpecialPage {
 			'default' => '',
 			'maxlength' => RemoteCredentialStore::MAX_LENGTH,
 			'autocomplete' => 'off',
-			'hide-if' => $hideUnlessRemote,
+			'cssclass' => $remoteOnly,
 		];
 
 		return $fields;
@@ -407,7 +406,7 @@ class SpecialRequestImport extends FormSpecialPage {
 				$this->msg( $message )->text()
 			),
 			'raw' => true,
-			'hide-if' => [ '!==', 'wpRemoteImport', '1' ],
+			'cssclass' => 'ext-requestimport-pane-remote',
 		];
 	}
 

@@ -1,5 +1,5 @@
 <template>
-	<mode-tabs v-model="mode" :modes="modes"></mode-tabs>
+	<mode-tabs :selected="selected" :modes="modes" @toggle="toggle"></mode-tabs>
 </template>
 
 <script>
@@ -29,22 +29,42 @@ module.exports = exports = defineComponent( {
 	},
 	data() {
 		return {
-			mode: this.remote && this.remote.checked ? 'remote' : 'xml'
+			selected: this.remote && this.remote.checked ? [ 'remote' ] : [ 'xml' ]
 		};
 	},
 	watch: {
-		mode: {
+		selected: {
 			immediate: true,
-			handler( mode ) {
+			deep: true,
+			handler( selected ) {
+				this.form.classList.add( 'ext-requestimport-modes-active' );
 				this.modes.forEach( ( name ) => {
-					this.form.classList.toggle( 'ext-requestimport-mode-' + name, name === mode );
+					this.form.classList.toggle( 'ext-requestimport-mode-' + name, selected.includes( name ) );
 				} );
 
-				if ( this.remote && this.remote.checked !== ( mode === 'remote' ) ) {
-					this.remote.checked = mode === 'remote';
-					// The fields that depend on it listen for this.
-					this.remote.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+				if ( this.remote && this.remote.checked !== selected.includes( 'remote' ) ) {
+					this.remote.checked = selected.includes( 'remote' );
 				}
+			}
+		}
+	},
+	methods: {
+		/**
+		 * A file and images can be sent together, so those two can both be on. A wiki from its
+		 * address is on its own, as everything else is ignored when it is chosen.
+		 *
+		 * @param {string} mode
+		 */
+		toggle( mode ) {
+			if ( mode === 'remote' || this.selected.includes( 'remote' ) ) {
+				this.selected = [ mode ];
+				return;
+			}
+
+			if ( !this.selected.includes( mode ) ) {
+				this.selected = [ ...this.selected, mode ];
+			} else if ( this.selected.length > 1 ) {
+				this.selected = this.selected.filter( ( name ) => name !== mode );
 			}
 		}
 	}
