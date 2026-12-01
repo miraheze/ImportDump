@@ -11,12 +11,17 @@ final readonly class RemoteImportResult {
 	 * @param int $added How many edits were added.
 	 * @param int $skipped How many edits could not be added, such as when their text is hidden or their
 	 *  content model is not on this wiki.
+	 * @param int $filesAdded How many versions of files were uploaded.
+	 * @param int $filesSkipped How many versions of files could not be uploaded, such as when they are too big
+	 *  or are not allowed.
 	 * @param int $logsAdded How many lines of the logs were added.
 	 * @param int $logsSkipped How many lines of the logs could not be added.
 	 */
 	public function __construct(
 		public int $added,
 		public int $skipped,
+		public int $filesAdded,
+		public int $filesSkipped,
 		public int $logsAdded,
 		public int $logsSkipped,
 	) {

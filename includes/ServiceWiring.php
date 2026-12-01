@@ -20,6 +20,8 @@ use Miraheze\RequestImport\Remote\HttpRemoteFetcher;
 use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteCredentialStore;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
+use Miraheze\RequestImport\Remote\RemoteFileImporter;
+use Miraheze\RequestImport\Remote\RemoteFileReader;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteLogReader;
@@ -159,6 +161,20 @@ return [
 
 		return new RemoteImporter(
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
+			new RemoteFileImporter(
+				$services->getMimeAnalyzer(),
+				new RemoteFileReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
+				$userResolver,
+				$services->getRepoGroup(),
+				new ServiceOptions(
+					RemoteFileImporter::CONSTRUCTOR_OPTIONS,
+					$services->get( 'RequestImport.Config' ),
+					$services->getMainConfig()
+				),
+				$services->get( 'RequestImport.TempFSFileFactory' ),
+				$services->getTitleFactory(),
+				$services->getUploadVerification()
+			),
 			$services->get( 'RequestImport.RemoteIdMap' ),
 			new RemoteLogReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
 			new RemoteLogWriter( $services->getConnectionProvider(), $userResolver ),

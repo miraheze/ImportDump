@@ -71,18 +71,6 @@ final class RemoteNotices implements NoticeProvider {
 			);
 		}
 
-		if ( $remote->files > 0 ) {
-			$notices[] = new RequestNotice(
-				severity: NoticeSeverity::Notice,
-				html: $context->msg( 'requestimport-info-remote-files-not-imported' )
-					->numParams( $remote->files )
-					->escaped(),
-				invalidates: false,
-				declines: false,
-				pinned: false,
-			);
-		}
-
 		return $notices;
 	}
 }

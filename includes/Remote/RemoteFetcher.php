@@ -24,6 +24,14 @@ interface RemoteFetcher {
 	 */
 	public function post( string $url, #[SensitiveParameter] array $fields ): string;
 
+	/**
+	 * Saves what an address answers with in a file, which is not kept in memory so that it can be big.
+	 *
+	 * @param int $maxBytes The most bytes to save. An answer that is bigger fails.
+	 * @throws RemoteWikiException If the address cannot be fetched or its answer is too big.
+	 */
+	public function download( string $url, string $path, int $maxBytes ): void;
+
 	/** A fetcher that keeps the cookies it is given, such as a login, apart from every other fetcher. */
 	public function newSession(): self;
 }

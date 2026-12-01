@@ -130,7 +130,6 @@
 	"requestimport-info-no-file-found": "No file was found at $1. It may have already been deleted.",
 	"requestimport-info-no-interwiki-prefix": "No interwiki prefix exists on the target wiki ($1), which is pointing to the source wiki ($2). It is recommended that you add one before continuing.",
 	"requestimport-info-remaining-commands": "If you prefer to finish this manually, run these commands in order: $1",
-	"requestimport-info-remote-files-not-imported": "This wiki has {{PLURAL:$1|$1 uploaded file|$1 uploaded files}}, which are not imported yet. Only pages and their history are.",
 	"requestimport-info-remote-options-not-ready": "This request asks for content that cannot be imported yet: $1. Decline it, or ask the requester to make a new request without it.",
 	"requestimport-info-request-private": "This request is marked as private. It is not publicly viewable.",
 	"requestimport-info-requester-blocked": "The requester ($1) has been blocked on this wiki ($2).",
