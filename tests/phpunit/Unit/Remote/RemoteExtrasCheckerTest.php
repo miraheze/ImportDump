@@ -146,7 +146,7 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 	 */
 	private function knowEdits( array $archived, array $kept ): void {
 		$this->idMap->method( 'getMany' )->willReturnCallback(
-			static fn ( string $source, string $target, RemoteIdType $type ): array => match ( $type ) {
+			static fn ( mixed ...$arguments ): array => match ( $arguments[2] ) {
 				RemoteIdType::Archive => $archived,
 				RemoteIdType::Revision => $kept,
 				default => [],
@@ -196,6 +196,7 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 
 	public function testLogLinesAreComparedAndTheTimeReachedIsKept(): void {
 		$this->logReader->expects( $this->once() )->method( 'read' )
+			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
 			->with( $this->anything(), self::API, null, null )
 			->willReturn( $this->yieldAll( [ [ 'entries' => [
 				$this->newEntry( 1, 'move', 'A', '2020-02-01T00:00:00Z' ),
@@ -205,20 +206,22 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 			], 'skipped' => 0 ] ] ) );
 
 		$this->titleMapper->method( 'map' )->willReturnCallback(
-			fn ( int $namespace, string $title ): ?Title => $title === 'Cannot be made' ?
+			fn ( mixed ...$arguments ): ?Title => $arguments[1] === 'Cannot be made' ?
 				null :
 				$this->createMock( Title::class )
 		);
 
 		// The line of a user has no page, and the line of a page that cannot be made is not looked for.
 		$this->idMap->method( 'getMany' )->willReturnCallback(
-			static fn ( string $source, string $target, RemoteIdType $type ): array =>
-				$type === RemoteIdType::Log ? [ 1 => 10, 4 => 40 ] : []
+			static fn ( mixed ...$arguments ): array =>
+				$arguments[2] === RemoteIdType::Log ? [ 1 => 10, 4 => 40 ] : []
 		);
 
+		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
 		$this->syncState->method( 'get' )->with( self::API, 'targetwiki', RemoteSyncKind::LogCheck )
 			->willReturn( null );
 		$this->syncState->expects( $this->once() )->method( 'set' )
+			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
 			->with( self::API, 'targetwiki', RemoteSyncKind::LogCheck, '20200203000000' );
 
 		$check = $this->newChecker( false )->checkLogs(
@@ -259,6 +262,7 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 
 	public function testOneTypeOfLogLinesIsAskedForFromTheWiki(): void {
 		$this->logReader->expects( $this->once() )->method( 'read' )
+			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
 			->with( $this->anything(), self::API, 'move', null )
 			->willReturn( $this->yieldAll( [] ) );
 
@@ -276,6 +280,7 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 	public function testLogLinesAreReadFromADayBeforeWhereTheCheckReachedBefore(): void {
 		$this->syncState->method( 'get' )->willReturn( '20200102000000' );
 		$this->logReader->expects( $this->once() )->method( 'read' )
+			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
 			->with( $this->anything(), self::API, null, '2020-01-01T00:00:00Z' )
 			->willReturn( $this->yieldAll( [] ) );
 
@@ -295,6 +300,7 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 		] ) );
 		$this->idMap->method( 'getMany' )->willReturn( [ 1 => 10, 2 => 20 ] );
 		$this->syncState->expects( $this->once() )->method( 'set' )
+			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
 			->with( self::API, 'targetwiki', RemoteSyncKind::LogCheck, '20200201000000' );
 
 		$this->expectException( RemoteTimeLimitReached::class );
@@ -310,6 +316,7 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 
 	public function testPagesAreOnlyReadForTheNamespacesThatWereAskedForAndThatAreOfPages(): void {
 		$this->protectionReader->expects( $this->once() )->method( 'readPages' )
+			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
 			->with( $this->anything(), self::API, 0 )
 			->willReturn( $this->yieldAll( [] ) );
 		$this->protectionReader->expects( $this->once() )->method( 'readTitles' )
@@ -432,8 +439,8 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 			$this->yieldAll( [ [ 'filters' => [ $this->newFilter( 1 ), $this->newFilter( 2 ) ], 'skipped' => 0 ] ] )
 		);
 		$this->idMap->method( 'getMany' )->willReturnCallback(
-			static fn ( string $source, string $target, RemoteIdType $type ): array =>
-				$type === RemoteIdType::AbuseFilter ? [ 1 => 5 ] : []
+			static fn ( mixed ...$arguments ): array =>
+				$arguments[2] === RemoteIdType::AbuseFilter ? [ 1 => 5 ] : []
 		);
 
 		$check = $this->newChecker( true )->checkAbuseFilters(
