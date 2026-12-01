@@ -56,7 +56,20 @@ class RemoteLogReaderTest extends MediaWikiUnitTestCase {
 	/** @return list<array{entries: list<RemoteLogEntry>, skipped: int}> */
 	private function read( FakeRemoteFetcher $fetcher ): array {
 		$reader = new RemoteLogReader( new RemoteWikiClient( $fetcher ) );
-		return iterator_to_array( $reader->read( $fetcher, self::API, 'move' ), false );
+		return iterator_to_array( $reader->read( $fetcher, self::API, 'move', null ), false );
+	}
+
+	public function testOnlyLinesFromTheGivenTimeAreAskedFor(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 500, null ) . '&lestart=2020-01-01T00%3A00%3A00Z' => json_encode( [
+				'query' => [ 'logevents' => [ $this->newEvent( 1 ) ] ],
+			] ),
+		] );
+
+		$reader = new RemoteLogReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->read( $fetcher, self::API, 'move', '2020-01-01T00:00:00Z' ), false );
+
+		$this->assertCount( 1, $batches );
 	}
 
 	public function testAnswersAreReadUntilNothingContinues(): void {

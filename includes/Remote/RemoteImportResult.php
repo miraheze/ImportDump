@@ -18,6 +18,12 @@ final readonly class RemoteImportResult {
 	 *  or are not allowed.
 	 * @param int $logsAdded How many lines of the logs were added.
 	 * @param int $logsSkipped How many lines of the logs could not be added.
+	 * @param RemoteExtrasResult $extras What was done with the extra content that was asked for.
+	 * @param array<string, int> $unsupported What this wiki cannot keep of the edits, such as a content model or
+	 *  a slot that it does not have, by name, and how many edits have it.
+	 * @param RemoteVerification $verification How close this wiki is to the wiki that it was imported from.
+	 * @param ?string $resumedFrom The time that an import before this one had reached, as a time of MediaWiki, or null
+	 *  if this one read the wiki from the start.
 	 */
 	public function __construct(
 		public int $added,
@@ -28,6 +34,10 @@ final readonly class RemoteImportResult {
 		public int $filesSkipped,
 		public int $logsAdded,
 		public int $logsSkipped,
+		public RemoteExtrasResult $extras,
+		public array $unsupported,
+		public RemoteVerification $verification,
+		public ?string $resumedFrom,
 	) {
 	}
 }

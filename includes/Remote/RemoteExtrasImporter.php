@@ -1,0 +1,175 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Remote;
+
+use MediaWiki\Title\Title;
+use function array_map;
+use function in_array;
+
+/** Imports what is kept next to the pages: what restricts them, interwiki prefixes and abuse filters. */
+class RemoteExtrasImporter {
+
+	/** The name that the wiki gives the Abuse Filter extension. */
+	private const string ABUSE_FILTER_EXTENSION = 'Abuse Filter';
+
+	public function __construct(
+		private readonly RemoteAbuseFilterReader $abuseFilterReader,
+		private readonly ?RemoteAbuseFilterWriter $abuseFilterWriter,
+		private readonly RemoteIdMap $idMap,
+		private readonly RemoteInterwikiReader $interwikiReader,
+		private readonly RemoteInterwikiWriter $interwikiWriter,
+		private readonly RemoteProtectionReader $protectionReader,
+		private readonly RemoteProtectionWriter $protectionWriter,
+		private readonly RemoteTitleMapper $titleMapper,
+	) {
+	}
+
+	/**
+	 * @param callable(): void $onBatch Called after each batch has been written, which is the time to commit.
+	 * @throws RemoteWikiException If the wiki cannot be read any more.
+	 */
+	public function import(
+		RemoteFetcher $fetcher,
+		RemoteWikiInfo $info,
+		RemoteRequest $remote,
+		string $target,
+		callable $onBatch
+	): RemoteExtrasResult {
+		$protections = [ 0, 0 ];
+		if ( $remote->options->protections ) {
+			$protections = $this->importProtections( $fetcher, $info, $onBatch );
+		}
+
+		$interwiki = [ 0, 0 ];
+		if ( $remote->options->interwiki ) {
+			$interwiki = $this->importInterwiki( $fetcher, $info, $onBatch );
+		}
+
+		$filters = [ 0, 0 ];
+		if ( $remote->options->abusefilters ) {
+			$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $onBatch );
+		}
+
+		return new RemoteExtrasResult(
+			$filters[0],
+			$filters[1],
+			$interwiki[0],
+			$interwiki[1],
+			$protections[0],
+			$protections[1]
+		);
+	}
+
+	/**
+	 * @param callable(): void $onBatch
+	 * @return array{int, int} How many restrictions were put on pages and titles, and how many had none put on.
+	 */
+	private function importProtections( RemoteFetcher $fetcher, RemoteWikiInfo $info, callable $onBatch ): array {
+		$added = 0;
+		$skipped = 0;
+
+		$batches = [];
+		foreach ( $info->namespaces as $id => $namespace ) {
+			if ( $id >= 0 ) {
+				$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
+			}
+		}
+
+		$batches[] = $this->protectionReader->readTitles( $fetcher, $info->apiUrl );
+
+		foreach ( $batches as $generator ) {
+			foreach ( $generator as $batch ) {
+				$skipped += $batch['skipped'];
+				foreach ( $batch['protections'] as $protection ) {
+					$title = $this->titleMapper->map( $protection->namespace, $protection->title, $info->namespaces );
+					$count = $title instanceof Title ? $this->protectionWriter->write( $title, $protection ) : 0;
+					if ( $count === 0 ) {
+						$skipped++;
+						continue;
+					}
+
+					$added += $count;
+				}
+
+				$onBatch();
+			}
+		}
+
+		return [ $added, $skipped ];
+	}
+
+	/**
+	 * @param callable(): void $onBatch
+	 * @return array{int, int} How many prefixes were added, and how many were not.
+	 */
+	private function importInterwiki( RemoteFetcher $fetcher, RemoteWikiInfo $info, callable $onBatch ): array {
+		$read = $this->interwikiReader->read( $fetcher, $info->apiUrl );
+
+		$added = 0;
+		$skipped = $read['skipped'];
+		foreach ( $read['interwikis'] as $interwiki ) {
+			if ( $this->interwikiWriter->write( $interwiki ) ) {
+				$added++;
+			} else {
+				$skipped++;
+			}
+		}
+
+		$onBatch();
+		return [ $added, $skipped ];
+	}
+
+	/**
+	 * @param callable(): void $onBatch
+	 * @return array{int, int} How many filters were added, and how many were not.
+	 */
+	private function importAbuseFilters(
+		RemoteFetcher $fetcher,
+		RemoteWikiInfo $info,
+		RemoteRequest $remote,
+		string $target,
+		callable $onBatch
+	): array {
+		// A wiki without the extension has no filters to read, and a wiki that does not have it here has nowhere
+		// to put them.
+		if ( $this->abuseFilterWriter === null || !in_array( self::ABUSE_FILTER_EXTENSION, $info->extensions, true ) ) {
+			return [ 0, 0 ];
+		}
+
+		$added = 0;
+		$skipped = 0;
+		foreach ( $this->abuseFilterReader->read( $fetcher, $info->apiUrl ) as $batch ) {
+			$skipped += $batch['skipped'];
+
+			$known = $this->idMap->getMany(
+				$remote->apiUrl,
+				$target,
+				RemoteIdType::AbuseFilter,
+				array_map( static fn ( RemoteAbuseFilter $filter ): int => $filter->id, $batch['filters'] )
+			);
+
+			$written = [];
+			foreach ( $batch['filters'] as $filter ) {
+				if ( isset( $known[$filter->id] ) ) {
+					continue;
+				}
+
+				$id = $this->abuseFilterWriter->write( $filter );
+				if ( $id === null ) {
+					$skipped++;
+					continue;
+				}
+
+				$written[$filter->id] = $id;
+				$added++;
+			}
+
+			$onBatch();
+			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::AbuseFilter, $written );
+		}
+
+		return [ $added, $skipped ];
+	}
+}

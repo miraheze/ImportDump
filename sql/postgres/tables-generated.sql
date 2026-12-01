@@ -91,6 +91,16 @@ CREATE INDEX map_local ON import_remote_map (
   map_target, map_type, map_local_id
 );
 
+CREATE TABLE import_remote_sync (
+  sync_source VARCHAR(255) NOT NULL,
+  sync_target VARCHAR(64) NOT NULL,
+  sync_kind VARCHAR(16) NOT NULL,
+  sync_timestamp TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY(
+    sync_source, sync_target, sync_kind
+  )
+);
+
 CREATE TABLE import_request_credentials (
   request_id BIGINT NOT NULL,
   credential_username VARCHAR(255) NOT NULL,

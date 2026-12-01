@@ -26,6 +26,7 @@ use Miraheze\RequestImport\Hooks\HookRunner;
 use Miraheze\RequestImport\Progress\ImportHeartbeat;
 use Miraheze\RequestImport\Progress\RefreshLinksWithProgress;
 use Miraheze\RequestImport\Remote\RemoteImporter;
+use Miraheze\RequestImport\Remote\RemoteImportReport;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Request\RequestStatus;
@@ -234,7 +235,7 @@ class ImportXmlJob extends Job {
 		}
 
 		$lastUpdate = 0;
-		$this->remoteImporter->import(
+		$result = $this->remoteImporter->import(
 			$this->requestID,
 			$remote,
 			$this->requestManager->getTarget(),
@@ -253,7 +254,24 @@ class ImportXmlJob extends Job {
 			}
 		);
 
+		$this->storeReport( RemoteImportReport::format( $remote, $result ) );
 		$this->beat( force: true );
+	}
+
+	/** Shows handlers what the import did, in the output of the request, and has the wiki of the requests keep it. */
+	private function storeReport( string $report ): void {
+		$this->requestManager->appendImportOutput( 0, $report );
+
+		$this->jobQueueGroupFactory->makeJobQueueGroup( $this->getLoggingWiki() )->push(
+			new JobSpecification(
+				StoreImportOutputJob::JOB_NAME,
+				[
+					'part' => 0,
+					'requestid' => $this->requestID,
+					'text' => $report,
+				]
+			)
+		);
 	}
 
 	private function updateSiteStats(): void {

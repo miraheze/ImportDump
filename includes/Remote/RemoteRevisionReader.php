@@ -22,16 +22,18 @@ class RemoteRevisionReader {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param ?string $since Only the edits from this time on, as the wiki writes a time, or null for all of them.
 	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}> The edits of each answer, and how
 	 *  many of them could not be read.
 	 * @throws RemoteWikiException
 	 */
-	public function read( RemoteFetcher $fetcher, string $apiUrl ): Generator {
-		return $this->readList( $fetcher, $apiUrl, 'allrevisions', 'arv' );
+	public function read( RemoteFetcher $fetcher, string $apiUrl, ?string $since ): Generator {
+		return $this->readList( $fetcher, $apiUrl, 'allrevisions', 'arv', $since );
 	}
 
 	/**
 	 * Reads the edits of the pages that were deleted. Only a login that may see deleted text can read them.
+	 * All of them are read each time, as a page that was deleted lately can have edits that are much older.
 	 *
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}> The edits of each answer, and how
@@ -39,16 +41,23 @@ class RemoteRevisionReader {
 	 * @throws RemoteWikiException
 	 */
 	public function readDeleted( RemoteFetcher $fetcher, string $apiUrl ): Generator {
-		return $this->readList( $fetcher, $apiUrl, 'alldeletedrevisions', 'adr' );
+		return $this->readList( $fetcher, $apiUrl, 'alldeletedrevisions', 'adr', null );
 	}
 
 	/**
 	 * @param string $list The list to read, which is the same for the edits of pages that exist and that do not.
 	 * @param string $prefix What the parameters of that list start with.
+	 * @param ?string $since Only the edits from this time on, or null for all of them.
 	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}>
 	 * @throws RemoteWikiException
 	 */
-	private function readList( RemoteFetcher $fetcher, string $apiUrl, string $list, string $prefix ): Generator {
+	private function readList(
+		RemoteFetcher $fetcher,
+		string $apiUrl,
+		string $list,
+		string $prefix,
+		?string $since
+	): Generator {
 		$limit = self::BATCH_SIZE;
 		$continue = null;
 
@@ -60,6 +69,10 @@ class RemoteRevisionReader {
 				"{$prefix}prop" => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
 				"{$prefix}slots" => '*',
 			];
+
+			if ( $since !== null ) {
+				$params["{$prefix}start"] = $since;
+			}
 
 			if ( $continue !== null ) {
 				$params["{$prefix}continue"] = $continue;

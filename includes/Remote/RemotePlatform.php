@@ -1,0 +1,80 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Remote;
+
+use function array_map;
+use function parse_url;
+use function preg_match;
+use function str_ends_with;
+use function strtolower;
+use const PHP_URL_HOST;
+use const PHP_URL_PATH;
+
+/**
+ * What is known about a service that hosts many wikis, which is where their APIs are and how fast they can be read.
+ * A wiki that is not on one is read as it is, with no pause between requests.
+ */
+final readonly class RemotePlatform {
+
+	/** A path that starts with a language code, as the wikis of those services in other languages do. */
+	private const string LANGUAGE_PATH = '#^/([a-z]{2,3}(?:-[a-z]{2,8})?)(?:/|$)#';
+
+	/**
+	 * @param string $name
+	 * @param list<string> $domains The domains of the service. A wiki on a subdomain of one is on the service.
+	 * @param list<string> $apiPaths Where the API can be, from the most likely, after the language of the wiki.
+	 * @param int $delay How many milliseconds to wait between two requests to the wiki.
+	 * @param list<int> $retryDelays How many seconds to wait before each try again, when the wiki says to slow down.
+	 */
+	public function __construct(
+		public string $name,
+		public array $domains,
+		public array $apiPaths,
+		public int $delay,
+		public array $retryDelays,
+	) {
+	}
+
+	/** What a wiki that is on no service is read with. */
+	public static function newGeneric(): self {
+		return new self( 'generic', [], [], 0, [] );
+	}
+
+	public function matches( string $url ): bool {
+		$host = strtolower( (string)parse_url( $url, PHP_URL_HOST ) );
+		foreach ( $this->domains as $domain ) {
+			if ( $host === $domain || str_ends_with( $host, ".$domain" ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The addresses that the API of the wiki of an address can have, which are tried before the usual ones.
+	 *
+	 * @return list<string>
+	 */
+	public function getApiCandidates( string $url ): array {
+		$origin = RemoteUrl::getOrigin( $url );
+		if ( $origin === null || !$this->matches( $url ) ) {
+			return [];
+		}
+
+		$language = '';
+		if ( preg_match( self::LANGUAGE_PATH, (string)parse_url( $url, PHP_URL_PATH ), $matches ) ) {
+			$first = $matches[1];
+			if ( $first !== 'api' ) {
+				$language = "/$first";
+			}
+		}
+
+		return array_map(
+			static fn ( string $path ): string => $origin . $language . $path,
+			$this->apiPaths
+		);
+	}
+}

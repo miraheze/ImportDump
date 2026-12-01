@@ -58,7 +58,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	/** @return list<array{revisions: list<RemoteRevision>, skipped: int}> */
 	private function read( FakeRemoteFetcher $fetcher ): array {
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
-		return iterator_to_array( $reader->read( $fetcher, self::API ), false );
+		return iterator_to_array( $reader->read( $fetcher, self::API, null ), false );
 	}
 
 	public function testDeletedEditsAreReadWithTheirOwnParameters(): void {
@@ -89,6 +89,20 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		$this->assertCount( 2, $batches );
 		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
 		$this->assertSame( 20, $batches[1]['revisions'][0]->id );
+	}
+
+	public function testOnlyEditsFromTheGivenTimeAreAskedFor(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 50, null ) . '&arvstart=2020-01-01T00%3A00%3A00Z' => json_encode( [
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+			] ),
+		] );
+
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->read( $fetcher, self::API, '2020-01-01T00:00:00Z' ), false );
+
+		$this->assertCount( 1, $batches );
+		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
 	}
 
 	public function testPermissionErrorIsReported(): void {

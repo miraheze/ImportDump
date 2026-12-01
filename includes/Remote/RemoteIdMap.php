@@ -7,6 +7,9 @@ namespace Miraheze\RequestImport\Remote;
 use Miraheze\RequestImport\Request\RequestManager;
 use Wikimedia\Rdbms\IConnectionProvider;
 use function array_chunk;
+use function count;
+use function intdiv;
+use function max;
 
 /**
  * Remembers which ID on the target wiki each ID on an imported wiki became, so that a wiki that is
@@ -77,6 +80,47 @@ class RemoteIdMap {
 				->fetchResultSet();
 
 			foreach ( $result as $row ) {
+				$ids[(int)$row->map_remote_id] = (int)$row->map_local_id;
+			}
+		}
+
+		return $ids;
+	}
+
+	/** How many IDs of a kind were imported from a wiki into a target wiki. */
+	public function count( string $source, string $target, RemoteIdType $type ): int {
+		return (int)$this->connectionProvider->getReplicaDatabase( RequestManager::VIRTUAL_DOMAIN )
+			->newSelectQueryBuilder()
+			->select( 'COUNT(*)' )
+			->from( 'import_remote_map' )
+			->where( [ 'map_source' => $source, 'map_target' => $target, 'map_type' => $type->value ] )
+			->caller( __METHOD__ )
+			->fetchField();
+	}
+
+	/**
+	 * Picks IDs that are spread over all of those that were imported, which gives the same ones each time.
+	 *
+	 * @return array<int, int> The IDs on the target wiki, by the ID on the imported wiki.
+	 */
+	public function sample( string $source, string $target, RemoteIdType $type, int $size ): array {
+		$total = $this->count( $source, $target, $type );
+		$step = max( 1, intdiv( $total, max( 1, $size ) ) );
+		$dbr = $this->connectionProvider->getReplicaDatabase( RequestManager::VIRTUAL_DOMAIN );
+
+		$ids = [];
+		for ( $offset = 0; $offset < $total && count( $ids ) < $size; $offset += $step ) {
+			$row = $dbr->newSelectQueryBuilder()
+				->select( [ 'map_remote_id', 'map_local_id' ] )
+				->from( 'import_remote_map' )
+				->where( [ 'map_source' => $source, 'map_target' => $target, 'map_type' => $type->value ] )
+				->orderBy( 'map_remote_id' )
+				->offset( $offset )
+				->limit( 1 )
+				->caller( __METHOD__ )
+				->fetchRow();
+
+			if ( $row ) {
 				$ids[(int)$row->map_remote_id] = (int)$row->map_local_id;
 			}
 		}
