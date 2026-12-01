@@ -1,0 +1,107 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Remote;
+
+use Generator;
+use function array_reverse;
+use function is_array;
+use function is_int;
+use function is_string;
+
+/** Reads which files a wiki has and every version of each of them. */
+class RemoteFileReader {
+
+	/** How many files or versions one answer has. */
+	public const int BATCH_SIZE = 500;
+
+	public function __construct(
+		private readonly RemoteWikiClient $client,
+	) {
+	}
+
+	/**
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @return Generator<int, string> The name of each file, without its namespace.
+	 * @throws RemoteWikiException
+	 */
+	public function listNames( RemoteFetcher $fetcher, string $apiUrl ): Generator {
+		$continue = [];
+
+		do {
+			$response = $this->client->query(
+				$fetcher,
+				$apiUrl,
+				[ 'list' => 'allimages', 'ailimit' => self::BATCH_SIZE ] + $continue
+			);
+
+			$images = $response['query']['allimages'] ?? [];
+			foreach ( is_array( $images ) ? $images : [] as $image ) {
+				if ( is_array( $image ) && is_string( $image['name'] ?? null ) && $image['name'] !== '' ) {
+					yield $image['name'];
+				}
+			}
+
+			$continue = $this->getContinue( $response );
+		} while ( $continue !== [] );
+	}
+
+	/**
+	 * @param string $namespaceName The name of the file namespace on the imported wiki.
+	 * @return array{versions: list<RemoteFileVersion>, skipped: int} The versions of the file, oldest first, and
+	 *  how many could not be read.
+	 * @throws RemoteWikiException
+	 */
+	public function getVersions( RemoteFetcher $fetcher, string $apiUrl, string $namespaceName, string $name ): array {
+		$versions = [];
+		$skipped = 0;
+		$continue = [];
+
+		do {
+			$response = $this->client->query( $fetcher, $apiUrl, [
+				'prop' => 'imageinfo',
+				'titles' => "$namespaceName:$name",
+				'iilimit' => self::BATCH_SIZE,
+				'iiprop' => 'timestamp|user|comment|url|size|sha1',
+			] + $continue );
+
+			$pages = $response['query']['pages'] ?? [];
+			foreach ( is_array( $pages ) ? $pages : [] as $page ) {
+				if ( !is_array( $page ) || !is_array( $page['imageinfo'] ?? null ) ) {
+					continue;
+				}
+
+				foreach ( $page['imageinfo'] as $info ) {
+					$version = is_array( $info ) ? RemoteFileVersion::newFromApi( $name, $info ) : null;
+					if ( $version === null ) {
+						$skipped++;
+						continue;
+					}
+
+					$versions[] = $version;
+				}
+			}
+
+			$continue = $this->getContinue( $response );
+		} while ( $continue !== [] );
+
+		// The wiki gives the newest version first.
+		return [ 'versions' => array_reverse( $versions ), 'skipped' => $skipped ];
+	}
+
+	/**
+	 * @param array<string, mixed> $response
+	 * @return array<string, string|int>
+	 */
+	private function getContinue( array $response ): array {
+		$continue = [];
+		foreach ( is_array( $response['continue'] ?? null ) ? $response['continue'] : [] as $key => $value ) {
+			if ( is_string( $value ) || is_int( $value ) ) {
+				$continue[(string)$key] = $value;
+			}
+		}
+
+		return $continue;
+	}
+}

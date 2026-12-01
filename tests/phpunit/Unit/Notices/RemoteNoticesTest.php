@@ -30,7 +30,6 @@ class RemoteNoticesTest extends MediaWikiUnitTestCase {
 		$message = $this->createMock( Message::class );
 		$message->method( 'text' )->willReturn( 'label' );
 		$message->method( 'plaintextParams' )->willReturnSelf();
-		$message->method( 'numParams' )->willReturnSelf();
 		$message->method( 'escaped' )->willReturn( 'shown' );
 
 		$language = $this->createMock( Language::class );
@@ -69,12 +68,8 @@ class RemoteNoticesTest extends MediaWikiUnitTestCase {
 		$this->assertFalse( $notices[0]->declines );
 	}
 
-	public function testFilesAreSaidToBeLeftOutWithoutStoppingTheRequest(): void {
-		$notices = $this->getNotices( $this->newRemote( 4, RemoteImportOptions::none() ) );
-
-		$this->assertCount( 1, $notices );
-		$this->assertSame( NoticeSeverity::Notice, $notices[0]->severity );
-		$this->assertFalse( $notices[0]->invalidates );
+	public function testFilesDoNotStopTheRequest(): void {
+		$this->assertSame( [], $this->getNotices( $this->newRemote( 4, RemoteImportOptions::none() ) ) );
 	}
 
 	public function testRequestsThatAreNotRemoteAreLeftAlone(): void {

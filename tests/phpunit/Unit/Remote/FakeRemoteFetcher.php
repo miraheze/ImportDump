@@ -7,7 +7,9 @@ namespace Miraheze\RequestImport\Tests\Unit\Remote;
 use Miraheze\RequestImport\Remote\PreflightProblemKind;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
+use function file_put_contents;
 use function str_starts_with;
+use function strlen;
 
 class FakeRemoteFetcher implements RemoteFetcher {
 
@@ -46,6 +48,16 @@ class FakeRemoteFetcher implements RemoteFetcher {
 		}
 
 		throw new RemoteWikiException( PreflightProblemKind::Unreachable, "Nothing for $url" );
+	}
+
+	/** @inheritDoc */
+	public function download( string $url, string $path, int $maxBytes ): void {
+		$body = $this->fetch( $url );
+		if ( strlen( $body ) > $maxBytes ) {
+			throw new RemoteWikiException( PreflightProblemKind::BadResponse, "The answer of $url is too big" );
+		}
+
+		file_put_contents( $path, $body );
 	}
 
 	/** @inheritDoc */

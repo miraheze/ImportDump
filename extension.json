@@ -295,7 +295,8 @@
 		},
 		"ext.requestimport.preflight": {
 			"packageFiles": [
-				"ext.requestimport.preflight.js"
+				"ext.requestimport.preflight.js",
+				"PreflightPanel.vue"
 			],
 			"dependencies": [
 				"@wikimedia/codex",
@@ -446,6 +447,10 @@
 		"RequestImportRemoteCredentialSecret": {
 			"value": "",
 			"description": "String. The secret that the logins of wikis that are imported from their address are encrypted with. Logins cannot be given while this is empty. It must be long and random, and changing it makes the logins that were already given unreadable."
+		},
+		"RequestImportRemoteMaxFileSize": {
+			"value": 52428800,
+			"description": "Number of bytes that a file of a wiki that is imported from its address can have. A version of a file that is bigger is left out."
 		},
 		"RequestImportRemoteMaxFiles": {
 			"value": 100000,

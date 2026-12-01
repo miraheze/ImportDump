@@ -8,6 +8,9 @@ use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Http\HttpRequestFactory;
 use Miraheze\RequestImport\ConfigNames;
 use SensitiveParameter;
+use function fclose;
+use function fopen;
+use function fwrite;
 use function in_array;
 use function is_string;
 use function str_starts_with;
@@ -40,7 +43,12 @@ class HttpRemoteFetcher implements RemoteFetcher {
 
 	/** @inheritDoc */
 	public function fetch( string $url ): string {
-		return $this->request( $url, null );
+		return $this->request( $url, null, null, (int)$this->options->get( ConfigNames::RemoteMaxResponseSize ) );
+	}
+
+	/** @inheritDoc */
+	public function download( string $url, string $path, int $maxBytes ): void {
+		$this->request( $url, null, $path, $maxBytes );
 	}
 
 	/** @inheritDoc */
@@ -49,7 +57,7 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			throw new RemoteWikiException( PreflightProblemKind::LoginInsecure, "$url does not use https" );
 		}
 
-		return $this->request( $url, $fields );
+		return $this->request( $url, $fields, null, (int)$this->options->get( ConfigNames::RemoteMaxResponseSize ) );
 	}
 
 	/** @inheritDoc */
@@ -57,14 +65,27 @@ class HttpRemoteFetcher implements RemoteFetcher {
 		return new self( $this->httpRequestFactory, $this->guard, $this->options, true );
 	}
 
-	/** @param ?array<string, string|int> $fields What to send, or null to only read the address. */
-	private function request( string $url, #[SensitiveParameter] ?array $fields ): string {
+	/**
+	 * @param ?array<string, string|int> $fields What to send, or null to only read the address.
+	 * @param ?string $path Where to save the answer, or null to give it back.
+	 * @param int $limit The most bytes of the answer.
+	 */
+	private function request(
+		string $url,
+		#[SensitiveParameter] ?array $fields,
+		?string $path,
+		int $limit
+	): string {
 		for ( $redirects = 0; $redirects <= self::MAX_REDIRECTS; $redirects++ ) {
 			$this->guard->assertSafe( $url );
 
 			$body = '';
+			$size = 0;
 			$tooBig = false;
-			$limit = (int)$this->options->get( ConfigNames::RemoteMaxResponseSize );
+			$handle = $path === null ? null : fopen( $path, 'wb' );
+			if ( $path !== null && $handle === false ) {
+				throw new RemoteWikiException( PreflightProblemKind::Unreachable, "$path cannot be written" );
+			}
 
 			$request = $this->httpRequestFactory->create( $url, $this->getRequestOptions( $fields ), __METHOD__ );
 			if ( $this->cookieJar !== null ) {
@@ -73,18 +94,30 @@ class HttpRemoteFetcher implements RemoteFetcher {
 
 			$request->setCallback(
 				/** @param mixed $resource @phan-unused-param */
-				static function ( mixed $resource, string $chunk ) use ( &$body, &$tooBig, $limit ): int {
-					$body .= $chunk;
-					if ( strlen( $body ) > $limit ) {
+				static function (
+					mixed $resource,
+					string $chunk
+				) use ( &$body, &$size, &$tooBig, $handle, $limit ): int {
+					$size += strlen( $chunk );
+					if ( $size > $limit ) {
 						$tooBig = true;
 						return 0;
 					}
 
+					if ( $handle ) {
+						return (int)fwrite( $handle, $chunk );
+					}
+
+					$body .= $chunk;
 					return strlen( $chunk );
 				}
 			);
 
 			$status = $request->execute();
+			if ( $handle ) {
+				fclose( $handle );
+			}
+
 			if ( $this->keepsCookies ) {
 				$this->cookieJar = $request->getCookieJar();
 			}

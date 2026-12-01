@@ -15,6 +15,10 @@ use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
 use StatusValue;
 use function array_shift;
+use function file_get_contents;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
 
 /**
  * @covers \Miraheze\RequestImport\Remote\HttpRemoteFetcher
@@ -183,6 +187,50 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		$fetcher = $this->newFetcher( [ [ 200, 'more than ten bytes', null ] ], 10, '' );
 
 		$this->assertFails( PreflightProblemKind::BadResponse, $fetcher, 'https://example.org/' );
+	}
+
+	public function testDownloadIsWrittenToTheFile(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'file contents', null ] ], 10, '' );
+		$path = tempnam( sys_get_temp_dir(), 'requestimport-test' );
+
+		try {
+			$fetcher->download( 'https://example.org/a.png', $path, 100 );
+			$this->assertSame( 'file contents', file_get_contents( $path ) );
+		} finally {
+			unlink( $path );
+		}
+	}
+
+	public function testDownloadThatIsTooBigIsRefused(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'file contents', null ] ], 1000, '' );
+		$path = tempnam( sys_get_temp_dir(), 'requestimport-test' );
+
+		try {
+			$fetcher->download( 'https://example.org/a.png', $path, 5 );
+			$this->fail( 'The download was kept' );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::BadResponse, $e->kind );
+		} finally {
+			unlink( $path );
+		}
+	}
+
+	public function testDownloadRedirectToAnAddressInsideTheNetworkIsRefused(): void {
+		$fetcher = $this->newFetcher(
+			[ [ 302, '', 'http://internal.example.org/a.png' ], [ 200, 'secret', null ] ],
+			1000,
+			''
+		);
+		$path = tempnam( sys_get_temp_dir(), 'requestimport-test' );
+
+		try {
+			$fetcher->download( 'https://example.org/a.png', $path, 100 );
+			$this->fail( 'The redirect was followed' );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertCount( 1, $this->requests );
+		} finally {
+			unlink( $path );
+		}
 	}
 
 	public function testPostIsSentWithItsFields(): void {

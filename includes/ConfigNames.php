@@ -55,6 +55,8 @@ class ConfigNames {
 
 	public const string RemoteCredentialSecret = 'RequestImportRemoteCredentialSecret';
 
+	public const string RemoteMaxFileSize = 'RequestImportRemoteMaxFileSize';
+
 	public const string RemoteMaxFiles = 'RequestImportRemoteMaxFiles';
 
 	public const string RemoteMaxPages = 'RequestImportRemoteMaxPages';

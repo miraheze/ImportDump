@@ -18,6 +18,7 @@ class RemoteImporter {
 
 	public function __construct(
 		private readonly RemoteCredentialStore $credentialStore,
+		private readonly RemoteFileImporter $fileImporter,
 		private readonly RemoteIdMap $idMap,
 		private readonly RemoteLogReader $logReader,
 		private readonly RemoteLogWriter $logWriter,
@@ -106,6 +107,23 @@ class RemoteImporter {
 			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Revision, $revisions );
 		}
 
+		$filesAdded = 0;
+		$filesSkipped = 0;
+		if ( $info->files > 0 ) {
+			$files = $this->fileImporter->import(
+				$fetcher,
+				$info->apiUrl,
+				$info->namespaces,
+				$userNames,
+				static function () use ( $onBatch, $total ): void {
+					$onBatch( $total, $total );
+				}
+			);
+
+			$filesAdded = $files['added'];
+			$filesSkipped = $files['skipped'];
+		}
+
 		$logsAdded = 0;
 		$logsSkipped = 0;
 		if ( $remote->options->logs ) {
@@ -142,6 +160,6 @@ class RemoteImporter {
 			}
 		}
 
-		return new RemoteImportResult( $added, $skipped, $logsAdded, $logsSkipped );
+		return new RemoteImportResult( $added, $skipped, $filesAdded, $filesSkipped, $logsAdded, $logsSkipped );
 	}
 }

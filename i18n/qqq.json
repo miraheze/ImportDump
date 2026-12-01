@@ -134,7 +134,6 @@
 	"requestimport-info-no-file-found": "Message displayed instead of generated command and file size, if the file for the request is not found. $1 is the full path to the file.",
 	"requestimport-info-no-interwiki-prefix": "Message that is displayed on the 'handling' section of Special:RequestImportQueue when no interwiki prefix is found on the target wiki, which is pointing to the source wiki. $1 is the target wiki; $2 is the source wiki's hostname.",
 	"requestimport-info-remaining-commands": "Shown after {{msg-mw|requestimport-info-already-imported}}. $1 is a list of commands, one per line.",
-	"requestimport-info-remote-files-not-imported": "Shown to handlers on a request that imports a wiki from its address, when the wiki has uploaded files. $1 is the number of files.",
 	"requestimport-info-remote-options-not-ready": "Shown to handlers on a request that imports a wiki from its address, when it asks for extra content that cannot be imported yet. $1 is a list of the names of the options.",
 	"requestimport-info-request-private": "Message that is displayed on the 'handling' section of Special:RequestImportQueue when viewing a request that is private.",
 	"requestimport-info-requester-blocked": "Message that is displayed on the 'handling' section of Special:RequestImportQueue when the requester has been blocked on the current wiki. $1 is the requester's username; $2 is the current wiki's ID.",
