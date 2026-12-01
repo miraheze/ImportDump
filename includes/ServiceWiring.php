@@ -14,10 +14,13 @@ use Miraheze\RequestImport\Progress\ImportHeartbeat;
 use Miraheze\RequestImport\Progress\ImportOutput;
 use Miraheze\RequestImport\Progress\ImportProgress;
 use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Remote\CredentialCipher;
 use Miraheze\RequestImport\Remote\DnsHostResolver;
 use Miraheze\RequestImport\Remote\HttpRemoteFetcher;
 use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
+use Miraheze\RequestImport\Remote\RemoteCredentialStore;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
@@ -46,6 +49,11 @@ return [
 	},
 	'RequestImport.Config' => static function ( MediaWikiServices $services ): Config {
 		return $services->getConfigFactory()->makeConfig( 'RequestImport' );
+	},
+	'RequestImport.CredentialCipher' => static function ( MediaWikiServices $services ): CredentialCipher {
+		return new CredentialCipher(
+			(string)$services->get( 'RequestImport.Config' )->get( ConfigNames::RemoteCredentialSecret )
+		);
 	},
 	'RequestImport.DumpProcessor' => static function ( MediaWikiServices $services ): DumpProcessor {
 		return new DumpProcessor(
@@ -92,6 +100,7 @@ return [
 			$services->getInterwikiLookup(),
 			$services->getJobQueueGroupFactory(),
 			$services->getNotificationService(),
+			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.RemoteRequestStore' ),
 			$services->get( 'RequestImport.Storage' ),
 			RequestContext::getMain(),
@@ -149,7 +158,16 @@ return [
 			new ServiceOptions(
 				HttpRemoteFetcher::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )
-			)
+			),
+			false
+		);
+	},
+	'RequestImport.RemoteCredentialStore' => static function (
+		MediaWikiServices $services
+	): RemoteCredentialStore {
+		return new RemoteCredentialStore(
+			$services->get( 'RequestImport.CredentialCipher' ),
+			$services->getConnectionProvider()
 		);
 	},
 	'RequestImport.RemoteIdMap' => static function ( MediaWikiServices $services ): RemoteIdMap {
@@ -163,6 +181,7 @@ return [
 	): RemoteRequestSubmitter {
 		return new RemoteRequestSubmitter(
 			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.PreflightChecker' ),
 			$services->get( 'RequestImport.RemoteRequestStore' ),
 			new ServiceOptions(

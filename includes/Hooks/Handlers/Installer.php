@@ -41,6 +41,14 @@ class Installer implements LoadExtensionSchemaUpdatesHook {
 			true,
 		] );
 
+		$updater->addExtensionUpdateOnVirtualDomain( [
+			RequestManager::VIRTUAL_DOMAIN,
+			'addTable',
+			'import_request_credentials',
+			"$dir/$dbType/patch-import_request_credentials.sql",
+			true,
+		] );
+
 		// The other databases keep the type as text, so only MySQL has to be told about the new one.
 		if ( $dbType === 'mysql' ) {
 			$updater->addExtensionUpdateOnVirtualDomain( [

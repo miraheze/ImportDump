@@ -38,6 +38,8 @@ use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Jobs\ProcessUploadJob;
 use Miraheze\RequestImport\Notifications\AttentionNotifier;
 use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Remote\RemoteCredentials;
+use Miraheze\RequestImport\Remote\RemoteCredentialStore;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Request\RequestManager;
@@ -296,6 +298,25 @@ class SpecialRequestImport extends FormSpecialPage {
 				'hide-if' => $hideUnlessRemote,
 			];
 		}
+
+		$fields['RemoteUsername'] = [
+			'type' => 'text',
+			'label-message' => 'requestimport-label-remote-username',
+			'help-message' => 'requestimport-help-remote-login',
+			'default' => '',
+			'maxlength' => RemoteCredentialStore::MAX_LENGTH,
+			'autocomplete' => 'off',
+			'hide-if' => $hideUnlessRemote,
+		];
+
+		$fields['RemotePassword'] = [
+			'type' => 'password',
+			'label-message' => 'requestimport-label-remote-password',
+			'default' => '',
+			'maxlength' => RemoteCredentialStore::MAX_LENGTH,
+			'autocomplete' => 'off',
+			'hide-if' => $hideUnlessRemote,
+		];
 
 		$fields['RemotePreflight'] = [
 			'type' => 'info',
@@ -568,7 +589,11 @@ class SpecialRequestImport extends FormSpecialPage {
 			$data['source'],
 			$data['target'],
 			$data['reason'],
-			RemoteImportOptions::fromArray( $requested )
+			RemoteImportOptions::fromArray( $requested ),
+			RemoteCredentials::fromInput(
+				(string)( $data['RemoteUsername'] ?? '' ),
+				(string)( $data['RemotePassword'] ?? '' )
+			)
 		);
 
 		if ( !$submitted->isOK() ) {

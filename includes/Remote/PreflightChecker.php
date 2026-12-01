@@ -36,15 +36,22 @@ class PreflightChecker {
 	/**
 	 * Checks whether the wiki at an address can be imported into a wiki, without importing anything.
 	 * The requester needs an account on the target wiki.
+	 *
+	 * @param ?RemoteCredentials $credentials The login to read the wiki with, or null to read it without.
 	 */
-	public function check( string $url, string $target, string $userName ): PreflightResult {
+	public function check(
+		string $url,
+		string $target,
+		string $userName,
+		?RemoteCredentials $credentials
+	): PreflightResult {
 		$targetExists = in_array( $target, $this->options->get( MainConfigNames::LocalDatabases ), true );
 		if ( !$targetExists || $this->targetStateProvider->getGroups( $target, $userName ) === null ) {
 			return new PreflightResult( null, [ new PreflightProblem( PreflightProblemKind::InvalidTarget, [] ) ] );
 		}
 
 		try {
-			$info = $this->client->connect( trim( $url ) );
+			$info = $this->client->connect( trim( $url ), $credentials );
 		} catch ( RemoteWikiException $e ) {
 			return new PreflightResult( null, [ new PreflightProblem( $e->kind, [] ) ] );
 		}
