@@ -10,6 +10,7 @@ use Throwable;
 use function array_flip;
 use function array_keys;
 use function array_map;
+use function array_sum;
 use function array_values;
 use function count;
 use function in_array;
@@ -104,7 +105,13 @@ class RemoteReplayer {
 			}
 		}
 
-		return new RemoteReplayResult( $run->moved, $run->archived, $run->restored, $run->protections );
+		return new RemoteReplayResult(
+			$run->moved,
+			$run->archived,
+			$run->restored,
+			$run->protections,
+			$run->merged
+		);
 	}
 
 	/**
@@ -325,7 +332,7 @@ class RemoteReplayer {
 			}
 
 			$this->write( $run, $batch['revisions'], $live );
-			$this->bringTogether( $run, $batch['revisions'], $live );
+			$run->merged += $this->bringTogether( $run, $batch['revisions'], $live );
 		}
 	}
 
@@ -336,10 +343,11 @@ class RemoteReplayer {
 	 * @param RemoteReplayRun $run
 	 * @param list<RemoteRevision> $revisions
 	 * @param array<int, int> $live The edits that this wiki had before, by the ID that they have on the imported wiki.
+	 * @return int How many edits were put on another page.
 	 */
-	private function bringTogether( RemoteReplayRun $run, array $revisions, array $live ): void {
+	private function bringTogether( RemoteReplayRun $run, array $revisions, array $live ): int {
 		if ( !$live ) {
-			return;
+			return 0;
 		}
 
 		$source = $run->remote->apiUrl;
@@ -373,6 +381,8 @@ class RemoteReplayer {
 		foreach ( $left as $pageId ) {
 			$this->localPages->refreshLatest( $pageId );
 		}
+
+		return array_sum( array_map( count( ... ), $moves ) );
 	}
 
 	/**

@@ -29,6 +29,7 @@ final class RemoteImportReport {
 			$lines[] = 'Later changes: ' . number_format( $replay->moved ) . ' pages moved, ' .
 				number_format( $replay->archived ) . ' pages deleted, ' .
 				number_format( $replay->restored ) . ' edits restored, ' .
+				number_format( $replay->merged ) . ' edits merged into other pages, ' .
 				number_format( $replay->protections ) . ' protections put on again';
 		}
 

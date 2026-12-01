@@ -19,8 +19,10 @@ use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Maintenance\FakeMaintenance;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Permissions\UltimateAuthority;
 use MediaWiki\SiteStats\SiteStatsInit;
+use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Hooks\HookRunner;
@@ -44,6 +46,7 @@ use function array_diff_key;
 use function date;
 use function error_get_last;
 use function file_exists;
+use function gc_collect_cycles;
 use function get_class;
 use function gethostname;
 use function getmypid;
@@ -53,6 +56,8 @@ use function intdiv;
 use function is_dir;
 use function json_encode;
 use function max;
+use function memory_get_peak_usage;
+use function memory_get_usage;
 use function min;
 use function register_shutdown_function;
 use function sprintf;
@@ -60,6 +65,7 @@ use function str_repeat;
 use function time;
 use function unlink;
 use function wfMkdirParents;
+use function wfShorthandToInteger;
 use function wfTempDir;
 use const E_COMPILE_ERROR;
 use const E_CORE_ERROR;
@@ -78,6 +84,7 @@ class ImportXmlJob extends Job {
 	private const int LOCK_RETRY = 60;
 	private const int LOCK_ATTEMPTS = 180;
 	private const int MEMORY_RESERVE = 2097152;
+	private const int MEMORY_HANDOVER_PERCENT = 70;
 	private const int FATAL_ERRORS = E_ERROR | E_PARSE | E_CORE_ERROR |
 		E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
 
@@ -98,6 +105,10 @@ class ImportXmlJob extends Job {
 	/** Taken before anything is written, as it cannot be taken once changes are pending. */
 	private mixed $ticket = null;
 	private int $refreshLinksChunkSize = 1000;
+
+	private int $memoryLimit = 0;
+
+	private string $handoverReason = 'the time of the job was used';
 
 	public function __construct(
 		array $params,
@@ -173,6 +184,7 @@ class ImportXmlJob extends Job {
 
 		$limit = $this->getTimeLimit();
 		$this->deadline = $limit > 0 ? time() + $limit : 0;
+		$this->memoryLimit = wfShorthandToInteger( (string)ini_get( 'memory_limit' ), 0 );
 
 		$this->running = true;
 		$this->registerShutdownHandler();
@@ -326,6 +338,8 @@ class ImportXmlJob extends Job {
 				}
 
 				$lastUpdate = $now;
+				$this->releaseMemory();
+
 				// A part of the import with no known total only has what is done so far.
 				$this->requestManager->setImportPercent(
 					$total > 0 ? intdiv( $done * 100, $total ) : null,
@@ -361,7 +375,43 @@ class ImportXmlJob extends Job {
 	}
 
 	private function isOutOfTime(): bool {
-		return $this->deadline > 0 && time() >= $this->deadline;
+		if ( $this->deadline > 0 && time() >= $this->deadline ) {
+			$this->handoverReason = 'the time of the job was used';
+			return true;
+		}
+
+		if ( $this->memoryLimit <= 0 || !$this->isMemoryHigh() ) {
+			return false;
+		}
+
+		// What the caches hold is let go before the job gives up, as that may be all that is needed.
+		$this->releaseMemory();
+		if ( !$this->isMemoryHigh() ) {
+			return false;
+		}
+
+		$this->handoverReason = sprintf(
+			'the job used %s of the %s of memory that it may use',
+			$this->formatMegabytes( memory_get_usage( true ) ),
+			$this->formatMegabytes( $this->memoryLimit )
+		);
+
+		return true;
+	}
+
+	private function isMemoryHigh(): bool {
+		return memory_get_usage( true ) * 100 >= $this->memoryLimit * self::MEMORY_HANDOVER_PERCENT;
+	}
+
+	/** Lets go of what the page and link caches hold, which grows with each page that is written. */
+	private function releaseMemory(): void {
+		MediaWikiServices::getInstance()->getLinkCache()->clear();
+		Title::clearCaches();
+		gc_collect_cycles();
+	}
+
+	private function formatMegabytes( int $bytes ): string {
+		return sprintf( '%.0f MB', $bytes / 1048576 );
 	}
 
 	/**
@@ -371,7 +421,11 @@ class ImportXmlJob extends Job {
 	private function carryOnInNewJob( RemoteTimeLimitReached $reached ): void {
 		$this->connectionProvider->commitAndWaitForReplication( __METHOD__, $this->ticket );
 
-		$this->requestManager->appendImportOutput( 0, "Carried on in a new job, as the time of the job was used.\n" );
+		$this->requestManager->appendImportOutput( 0, sprintf(
+			"Carried on in a new job, as %s. The most memory used was %s.\n",
+			$this->handoverReason,
+			$this->formatMegabytes( memory_get_peak_usage( true ) )
+		) );
 
 		$this->jobQueueGroupFactory->makeJobQueueGroup()->push(
 			new JobSpecification(

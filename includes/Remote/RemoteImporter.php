@@ -125,7 +125,7 @@ class RemoteImporter {
 
 		// What was done to the pages since, such as moving or deleting them, is brought over before the edits are
 		// read, as an edit of a page that was moved is written to the title that it has now.
-		$replay = new RemoteReplayResult( 0, 0, 0, 0 );
+		$replay = new RemoteReplayResult( 0, 0, 0, 0, 0 );
 		if ( $resumedFrom !== null && !$pagesDone ) {
 			$replayBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Replay );
 			$replay = $this->replayer->replay(

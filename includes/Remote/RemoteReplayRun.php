@@ -17,6 +17,8 @@ final class RemoteReplayRun {
 
 	public int $protections = 0;
 
+	public int $merged = 0;
+
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @param RemoteWikiInfo $info
