@@ -2,9 +2,9 @@ name: Call reusable MediaWiki tests
 
 on:
   push:
-    branches: [ main, 'renovate/**' ]
+    branches: [ main, remote-import, 'renovate/**' ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, remote-import ]
 
 jobs:
   call-mediawiki-tests-workflow:

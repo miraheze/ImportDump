@@ -25,6 +25,9 @@ interface RequestImportGetTargetStateHook {
 	 *  The 'fileExtensions' setting is the exception, it lists the extensions of $wgFileExtensions on the
 	 *  target wiki. The images of a request are checked against it when they are verified, instead of
 	 *  the extensions of the wiki that stores the requests, which is used if it is left out.
+	 *  The 'license' setting is a list with the address of the license that the content of the target
+	 *  wiki is under. A wiki can only be imported from its address if its license can be imported
+	 *  into it, which is not known if it is left out.
 	 * @param string[] &$rights The rights that the requester has on the target wiki, including
 	 *  the ones from implicit groups. Leave it empty if they are not known.
 	 * @return void This hook must not abort, it must return no value.

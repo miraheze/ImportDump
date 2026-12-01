@@ -34,6 +34,12 @@
 				"RequestImport.RequestManager"
 			]
 		},
+		"requestimportpreflight": {
+			"class": "Miraheze\\RequestImport\\Api\\ApiRequestImportPreflight",
+			"services": [
+				"RequestImport.PreflightChecker"
+			]
+		},
 		"requestimportprogress": {
 			"class": "Miraheze\\RequestImport\\Api\\ApiRequestImportProgress",
 			"services": [
@@ -365,6 +371,29 @@
 			"value": [],
 			"description": "A mapping of 'domain => interwiki prefix' for multi-level interwiki prefix generation for --username-prefix."
 		},
+		"RequestImportLicenseCompatibility": {
+			"value": {
+				"https://creativecommons.org/licenses/by-sa/4.0/": [
+					"https://creativecommons.org/licenses/by-sa/3.0/",
+					"https://creativecommons.org/licenses/by/3.0/",
+					"https://creativecommons.org/licenses/by/4.0/",
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/licenses/by-sa/3.0/": [
+					"https://creativecommons.org/licenses/by/3.0/",
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/licenses/by/4.0/": [
+					"https://creativecommons.org/licenses/by/3.0/",
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/licenses/by/3.0/": [
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/publicdomain/": []
+			},
+			"description": "A mapping of 'license address of a target wiki => list of license addresses'. A wiki can be imported from its address only if the license that it gives for its content is the same as the license of the target wiki, or starts with one of the addresses that are listed for it. The target wiki reports its license through the RequestImportGetTargetState hook. The scheme, a leading www and a trailing slash are ignored, and an address matches the addresses that continue it. A target license that is not a key allows only itself. This only compares the license of the whole wiki, not the licenses of single files."
+		},
 		"RequestImportMaintenanceCommand": {
 			"value": "php {IP}/maintenance/{script} --wiki={wiki} {arguments}",
 			"description": "Generated command to use for each of the maintenance scripts that still need to be run when an import stopped after its pages were already imported. {script} is the script file name, such as refreshLinks.php, {script-name} is the same without .php, and {arguments} is any arguments the script needs."
@@ -384,6 +413,30 @@
 		"RequestImportMaxUploadSize": {
 			"value": null,
 			"description": "Maximum total size in bytes of a file uploaded in chunks. Chunked uploads ignore $wgMaxUploadSize. Leave as null for no limit."
+		},
+		"RequestImportRemoteMaxFiles": {
+			"value": 100000,
+			"description": "Maximum number of uploaded files that a wiki can have to be imported from its address."
+		},
+		"RequestImportRemoteMaxPages": {
+			"value": 500000,
+			"description": "Maximum number of pages that a wiki can have to be imported from its address."
+		},
+		"RequestImportRemoteMaxResponseSize": {
+			"value": 2097152,
+			"description": "Maximum size in bytes of one answer that is read from a wiki that is imported from its address."
+		},
+		"RequestImportRemoteMaxRevisions": {
+			"value": 5000000,
+			"description": "Maximum number of edits that a wiki can have to be imported from its address."
+		},
+		"RequestImportRemoteTimeout": {
+			"value": 20,
+			"description": "Number of seconds to wait for a wiki that is imported from its address, both to connect and to answer."
+		},
+		"RequestImportRemoteUserAgent": {
+			"value": "",
+			"description": "String. The user agent to use when reading a wiki from its address. Leave empty for the default of MediaWiki, which includes the address of this wiki."
 		},
 		"RequestImportRequiredRights": {
 			"value": {

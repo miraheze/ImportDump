@@ -1,0 +1,158 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Remote;
+
+use function array_merge;
+use function array_slice;
+use function array_unique;
+use function array_values;
+use function explode;
+use function http_build_query;
+use function in_array;
+use function is_array;
+use function json_decode;
+use function parse_url;
+use function preg_match;
+use function preg_match_all;
+use function str_contains;
+use function str_ends_with;
+use const PHP_URL_PATH;
+
+class RemoteWikiClient {
+
+	private const int MAX_CANDIDATES = 4;
+
+	/** The problems of one address that still leave the next address worth trying. */
+	private const array NEXT_CANDIDATE_KINDS = [
+		PreflightProblemKind::ApiNotFound,
+		PreflightProblemKind::BadResponse,
+		PreflightProblemKind::Unreachable,
+	];
+
+	public function __construct(
+		private readonly RemoteFetcher $fetcher,
+	) {
+	}
+
+	/**
+	 * Finds the API of the wiki that an address belongs to, and reads what the wiki says about itself.
+	 *
+	 * @throws RemoteWikiException If there is no wiki that can be read.
+	 */
+	public function connect( string $url ): RemoteWikiInfo {
+		$last = new RemoteWikiException( PreflightProblemKind::ApiNotFound, "No API was found for $url" );
+		foreach ( $this->getCandidates( $url ) as $candidate ) {
+			try {
+				return $this->readSiteInfo( $candidate );
+			} catch ( RemoteWikiException $e ) {
+				if ( !in_array( $e->kind, self::NEXT_CANDIDATE_KINDS, true ) ) {
+					throw $e;
+				}
+
+				$last = $e;
+			}
+		}
+
+		throw $last;
+	}
+
+	/**
+	 * @param string $apiUrl
+	 * @param array<string, string|int> $params
+	 * @return array<string, mixed>
+	 * @throws RemoteWikiException
+	 */
+	public function query( string $apiUrl, array $params ): array {
+		$parameters = array_merge( [ 'action' => 'query', 'format' => 'json', 'formatversion' => 2 ], $params );
+		$body = $this->fetcher->fetch( $apiUrl . '?' . http_build_query( $parameters ) );
+
+		$response = json_decode( $body, true );
+		if ( !is_array( $response ) ) {
+			throw new RemoteWikiException( PreflightProblemKind::BadResponse, "$apiUrl did not answer with JSON" );
+		}
+
+		$error = is_array( $response['error'] ?? null ) ? $response['error'] : [];
+		if ( isset( $error['code'] ) ) {
+			$kind = $error['code'] === 'readapidenied' ?
+				PreflightProblemKind::PrivateWiki :
+				PreflightProblemKind::BadResponse;
+
+			throw new RemoteWikiException( $kind, "$apiUrl answered with the error {$error['code']}" );
+		}
+
+		return $response;
+	}
+
+	/** @throws RemoteWikiException */
+	private function readSiteInfo( string $apiUrl ): RemoteWikiInfo {
+		$response = $this->query( $apiUrl, [
+			'meta' => 'siteinfo',
+			'siprop' => 'general|namespaces|rightsinfo|statistics|extensions',
+		] );
+
+		return RemoteWikiInfo::newFromSiteInfo( $apiUrl, $response );
+	}
+
+	/** @return list<string> The addresses that could be the API, from the most to the least likely. */
+	private function getCandidates( string $url ): array {
+		$path = (string)parse_url( $url, PHP_URL_PATH );
+		if ( str_ends_with( $path, '/api.php' ) ) {
+			return [ explode( '?', $url, 2 )[0] ];
+		}
+
+		$candidates = [];
+		$advertised = $this->findAdvertisedApi( $url );
+		if ( $advertised !== null ) {
+			$candidates[] = $advertised;
+		}
+
+		$origin = RemoteUrl::getOrigin( $url );
+		if ( $origin !== null ) {
+			$candidates[] = "$origin/w/api.php";
+			$candidates[] = "$origin/api.php";
+		}
+
+		return array_slice( array_values( array_unique( $candidates ) ), 0, self::MAX_CANDIDATES );
+	}
+
+	/**
+	 * Reads the address that a wiki page gives for its own API, in a link of the head.
+	 *
+	 * @throws RemoteWikiException If the page cannot be fetched at all, such as for an address that is refused.
+	 */
+	private function findAdvertisedApi( string $url ): ?string {
+		try {
+			$html = $this->fetcher->fetch( $url );
+		} catch ( RemoteWikiException $e ) {
+			if ( !in_array( $e->kind, self::NEXT_CANDIDATE_KINDS, true ) ) {
+				throw $e;
+			}
+
+			return null;
+		}
+
+		preg_match_all( '/<link\b[^>]*>/i', $html, $links );
+		foreach ( $links[0] as $link ) {
+			if (
+				!preg_match( '/\brel\s*=\s*["\']EditURI["\']/i', $link ) ||
+				!preg_match( '/\bhref\s*=\s*["\']([^"\']+)["\']/i', $link, $matches )
+			) {
+				continue;
+			}
+
+			$href = RemoteUrl::resolve( $url, $matches[1] );
+			if ( $href === null ) {
+				continue;
+			}
+
+			$apiPath = (string)parse_url( $href, PHP_URL_PATH );
+			if ( str_ends_with( $apiPath, '/api.php' ) ) {
+				return str_contains( $href, '?' ) ? explode( '?', $href, 2 )[0] : $href;
+			}
+		}
+
+		return null;
+	}
+}
