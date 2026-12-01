@@ -8,6 +8,7 @@ use MediaWiki\Api\ApiBase;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Api\ApiResult;
 use Miraheze\RequestImport\Remote\PreflightChecker;
+use Miraheze\RequestImport\Remote\RemoteCredentials;
 use Wikimedia\ParamValidator\ParamValidator;
 
 class ApiRequestImportPreflight extends ApiBase {
@@ -29,7 +30,12 @@ class ApiRequestImportPreflight extends ApiBase {
 		}
 
 		$params = $this->extractRequestParams();
-		$result = $this->preflightChecker->check( $params['url'], $params['target'], $this->getUser()->getName() );
+		$result = $this->preflightChecker->check(
+			$params['url'],
+			$params['target'],
+			$this->getUser()->getName(),
+			RemoteCredentials::fromInput( $params['username'], $params['password'] )
+		);
 
 		$problems = [];
 		foreach ( $result->problems as $problem ) {
@@ -73,6 +79,15 @@ class ApiRequestImportPreflight extends ApiBase {
 			'url' => [
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => true,
+			],
+			'username' => [
+				ParamValidator::PARAM_TYPE => 'string',
+				ParamValidator::PARAM_DEFAULT => '',
+			],
+			'password' => [
+				ParamValidator::PARAM_TYPE => 'string',
+				ParamValidator::PARAM_DEFAULT => '',
+				ParamValidator::PARAM_SENSITIVE => true,
 			],
 		];
 	}

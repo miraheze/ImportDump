@@ -11,6 +11,7 @@ use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\PreflightProblemKind;
 use Miraheze\RequestImport\Remote\PreflightResult;
+use Miraheze\RequestImport\Remote\RemoteCredentials;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
 use Miraheze\RequestImport\Remote\RemoteWikiInfo;
@@ -92,7 +93,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		string $targetLicense
 	): PreflightResult {
 		return $this->newChecker( $answer, self::MAP, $targetLicense, [] )
-			->check( ' https://example.org ', 'targetwiki', 'Requester' );
+			->check( ' https://example.org ', 'targetwiki', 'Requester', null );
 	}
 
 	public function testWikiThatFitsIsAccepted(): void {
@@ -175,7 +176,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	public function testTargetThatReportsNoLicenseCannotBeCompared(): void {
 		$checker = $this->newChecker( $this->newInfo( self::TARGET, 'CC', 1, 1, 1 ), self::MAP, null, [] );
 
-		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester' );
+		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester', null );
 
 		$this->assertCount( 1, $result->problems );
 		$this->assertSame( PreflightProblemKind::TargetLicenseUnknown, $result->problems[0]->kind );
@@ -189,7 +190,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 			[]
 		);
 
-		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester' );
+		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester', null );
 
 		$this->assertSame( PreflightProblemKind::LicenseNotAllowed, $result->problems[0]->kind );
 	}
@@ -202,7 +203,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 			[]
 		);
 
-		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester' );
+		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester', null );
 
 		$this->assertSame( PreflightProblemKind::LicenseNotAllowed, $result->problems[0]->kind );
 	}
@@ -248,7 +249,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 			MainConfigNames::LocalDatabases => [ 'targetwiki' ],
 		] ), $this->createMock( TargetStateProvider::class ) );
 
-		$result = $checker->check( 'https://example.org', 'otherwiki', 'Requester' );
+		$result = $checker->check( 'https://example.org', 'otherwiki', 'Requester', null );
 
 		$this->assertNull( $result->info );
 		$this->assertSame( PreflightProblemKind::InvalidTarget, $result->problems[0]->kind );
@@ -257,9 +258,33 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	public function testRequesterWithoutAnAccountOnTheTargetIsRefused(): void {
 		$checker = $this->newChecker( $this->newInfo( self::TARGET, 'CC', 1, 1, 1 ), self::MAP, self::TARGET, null );
 
-		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester' );
+		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester', null );
 
 		$this->assertNull( $result->info );
 		$this->assertSame( PreflightProblemKind::InvalidTarget, $result->problems[0]->kind );
+	}
+
+	public function testLoginIsPassedToTheWiki(): void {
+		$credentials = new RemoteCredentials( 'Name@Import', 'hunter2' );
+		$client = $this->createMock( RemoteWikiClient::class );
+		$client->expects( $this->once() )
+			->method( 'connect' )
+			->with( 'https://example.org', $credentials )
+			->willThrowException( new RemoteWikiException( PreflightProblemKind::LoginFailed, 'refused' ) );
+
+		$provider = $this->createMock( TargetStateProvider::class );
+		$provider->method( 'getGroups' )->willReturn( [] );
+
+		$checker = new PreflightChecker( $client, new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, [
+			ConfigNames::LicenseCompatibility => self::MAP,
+			ConfigNames::RemoteMaxFiles => 100,
+			ConfigNames::RemoteMaxPages => 1000,
+			ConfigNames::RemoteMaxRevisions => 5000,
+			MainConfigNames::LocalDatabases => [ 'targetwiki' ],
+		] ), $provider );
+
+		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester', $credentials );
+
+		$this->assertSame( PreflightProblemKind::LoginFailed, $result->problems[0]->kind );
 	}
 }

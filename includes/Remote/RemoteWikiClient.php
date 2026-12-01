@@ -12,6 +12,7 @@ use function explode;
 use function http_build_query;
 use function in_array;
 use function is_array;
+use function is_string;
 use function json_decode;
 use function parse_url;
 use function preg_match;
@@ -39,13 +40,21 @@ class RemoteWikiClient {
 	/**
 	 * Finds the API of the wiki that an address belongs to, and reads what the wiki says about itself.
 	 *
+	 * @param ?RemoteCredentials $credentials The login to read the wiki with, or null to read it without.
+	 *  A login is only sent to the wiki that the address is on, whatever that wiki links to.
 	 * @throws RemoteWikiException If there is no wiki that can be read.
 	 */
-	public function connect( string $url ): RemoteWikiInfo {
+	public function connect( string $url, ?RemoteCredentials $credentials ): RemoteWikiInfo {
 		$last = new RemoteWikiException( PreflightProblemKind::ApiNotFound, "No API was found for $url" );
+		$origin = RemoteUrl::getOrigin( $url );
 		foreach ( $this->getCandidates( $url ) as $candidate ) {
+			if ( $credentials !== null && RemoteUrl::getOrigin( $candidate ) !== $origin ) {
+				continue;
+			}
+
 			try {
-				return $this->readSiteInfo( $candidate );
+				$fetcher = $credentials === null ? $this->fetcher : $this->openSession( $candidate, $credentials );
+				return $this->readSiteInfo( $fetcher, $candidate );
 			} catch ( RemoteWikiException $e ) {
 				if ( !in_array( $e->kind, self::NEXT_CANDIDATE_KINDS, true ) ) {
 					throw $e;
@@ -59,19 +68,47 @@ class RemoteWikiClient {
 	}
 
 	/**
-	 * @param string $apiUrl
+	 * Logs in to a wiki, and gives the fetcher that is logged in, which is the one to read the wiki with.
+	 *
+	 * @throws RemoteWikiException If the wiki does not give a login, such as when it refuses the password.
+	 */
+	public function openSession( string $apiUrl, RemoteCredentials $credentials ): RemoteFetcher {
+		$session = $this->fetcher->newSession();
+
+		$tokens = $this->query( $session, $apiUrl, [ 'meta' => 'tokens', 'type' => 'login' ] );
+		$token = $tokens['query']['tokens']['logintoken'] ?? null;
+		if ( !is_string( $token ) ) {
+			throw new RemoteWikiException( PreflightProblemKind::BadResponse, "$apiUrl did not give a login token" );
+		}
+
+		$response = $this->decode(
+			$apiUrl,
+			$session->post( $apiUrl, [
+				'action' => 'login',
+				'format' => 'json',
+				'formatversion' => 2,
+				'lgname' => $credentials->username,
+				'lgpassword' => $credentials->password,
+				'lgtoken' => $token,
+			] )
+		);
+
+		$result = is_array( $response['login'] ?? null ) ? ( $response['login']['result'] ?? null ) : null;
+		if ( $result !== 'Success' ) {
+			throw new RemoteWikiException( PreflightProblemKind::LoginFailed, "$apiUrl refused the login" );
+		}
+
+		return $session;
+	}
+
+	/**
 	 * @param array<string, string|int> $params
 	 * @return array<string, mixed>
 	 * @throws RemoteWikiException
 	 */
-	public function query( string $apiUrl, array $params ): array {
+	public function query( RemoteFetcher $fetcher, string $apiUrl, array $params ): array {
 		$parameters = array_merge( [ 'action' => 'query', 'format' => 'json', 'formatversion' => 2 ], $params );
-		$body = $this->fetcher->fetch( $apiUrl . '?' . http_build_query( $parameters ) );
-
-		$response = json_decode( $body, true );
-		if ( !is_array( $response ) ) {
-			throw new RemoteWikiException( PreflightProblemKind::BadResponse, "$apiUrl did not answer with JSON" );
-		}
+		$response = $this->decode( $apiUrl, $fetcher->fetch( $apiUrl . '?' . http_build_query( $parameters ) ) );
 
 		$error = is_array( $response['error'] ?? null ) ? $response['error'] : [];
 		if ( isset( $error['code'] ) ) {
@@ -85,9 +122,22 @@ class RemoteWikiClient {
 		return $response;
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 * @throws RemoteWikiException If the body is not JSON of the API.
+	 */
+	private function decode( string $apiUrl, string $body ): array {
+		$response = json_decode( $body, true );
+		if ( !is_array( $response ) ) {
+			throw new RemoteWikiException( PreflightProblemKind::BadResponse, "$apiUrl did not answer with JSON" );
+		}
+
+		return $response;
+	}
+
 	/** @throws RemoteWikiException */
-	private function readSiteInfo( string $apiUrl ): RemoteWikiInfo {
-		$response = $this->query( $apiUrl, [
+	private function readSiteInfo( RemoteFetcher $fetcher, string $apiUrl ): RemoteWikiInfo {
+		$response = $this->query( $fetcher, $apiUrl, [
 			'meta' => 'siteinfo',
 			'siprop' => 'general|namespaces|rightsinfo|statistics|extensions',
 		] );

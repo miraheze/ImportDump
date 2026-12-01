@@ -9,6 +9,8 @@ use MediaWiki\Status\Status;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Remote\CredentialCipher;
+use Miraheze\RequestImport\Remote\RemoteCredentials;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Request\RequestStatus;
@@ -82,7 +84,8 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 			'https://example.org/w/api.php',
 			WikiMap::getCurrentWikiId(),
 			'A reason',
-			$requested
+			$requested,
+			null
 		);
 	}
 
@@ -148,11 +151,83 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 			'https://example.org/' . str_repeat( 'a', 300 ) . '/api.php',
 			WikiMap::getCurrentWikiId(),
 			'A reason',
-			RemoteImportOptions::none()
+			RemoteImportOptions::none(),
+			null
 		);
 
 		$this->assertStatusError( 'requestimport-preflight-invalid-url', $status );
 		$this->assertSame( 0, $this->countRequests() );
+	}
+
+	private function submitWithLogin( RemoteCredentials $credentials ): Status {
+		return $this->getSubmitter()->submit(
+			$this->getTestUser()->getUser(),
+			'https://example.org/w/api.php',
+			WikiMap::getCurrentWikiId(),
+			'A reason',
+			RemoteImportOptions::none(),
+			$credentials
+		);
+	}
+
+	public function testLoginIsKeptEncryptedForTheRequest(): void {
+		$this->useWiki( self::TARGET_LICENSE );
+		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( 'a long and random secret' ) );
+
+		$status = $this->submitWithLogin( new RemoteCredentials( 'Name@Import', 'hunter2' ) );
+		$this->assertStatusGood( $status );
+
+		$requestId = (int)$status->getValue();
+		$stored = $this->getDb()->newSelectQueryBuilder()
+			->select( 'credential_secret' )
+			->from( 'import_request_credentials' )
+			->where( [ 'request_id' => $requestId ] )
+			->caller( __METHOD__ )
+			->fetchField();
+
+		$this->assertNotSame( 'hunter2', $stored );
+		$this->assertStringNotContainsString( 'hunter2', (string)$stored );
+
+		$store = $this->getServiceContainer()->getService( 'RequestImport.RemoteCredentialStore' );
+		$this->assertSame( 'Name@Import', $store->getUsername( $requestId ) );
+		$this->assertSame( 'hunter2', $store->get( $requestId )?->password );
+	}
+
+	public function testLoginIsRefusedWithoutASecret(): void {
+		$this->useWiki( self::TARGET_LICENSE );
+		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( '' ) );
+
+		$status = $this->submitWithLogin( new RemoteCredentials( 'Name@Import', 'hunter2' ) );
+
+		$this->assertStatusError( 'requestimport-remote-credentials-unavailable', $status );
+		$this->assertSame( 0, $this->countRequests() );
+	}
+
+	public function testLoginThatIsTooLongIsRefused(): void {
+		$this->useWiki( self::TARGET_LICENSE );
+		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( 'a long and random secret' ) );
+
+		$status = $this->submitWithLogin( new RemoteCredentials( 'Name@Import', str_repeat( 'a', 256 ) ) );
+
+		$this->assertStatusError( 'requestimport-remote-credentials-too-long', $status );
+		$this->assertSame( 0, $this->countRequests() );
+	}
+
+	public function testLoginIsRemovedWhenTheRequestIsComplete(): void {
+		$this->useWiki( self::TARGET_LICENSE );
+		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( 'a long and random secret' ) );
+
+		$requestId = (int)$this->submitWithLogin( new RemoteCredentials( 'Name@Import', 'hunter2' ) )->getValue();
+
+		$manager = $this->getServiceContainer()->getService( 'RequestImport.RequestManager' );
+		$manager->loadFromID( $requestId );
+		$this->assertSame( 'Name@Import', $manager->getRemoteLoginName() );
+
+		$manager->setStatus( RequestStatus::Failed );
+		$this->assertSame( 'Name@Import', $manager->getRemoteLoginName() );
+
+		$manager->setStatus( RequestStatus::Declined );
+		$this->assertNull( $manager->getRemoteLoginName() );
 	}
 
 	private function countRequests(): int {

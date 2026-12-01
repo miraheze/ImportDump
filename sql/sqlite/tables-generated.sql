@@ -88,3 +88,11 @@ CREATE TABLE /*_*/import_remote_map (
 CREATE INDEX map_local ON /*_*/import_remote_map (
   map_target, map_type, map_local_id
 );
+
+CREATE TABLE /*_*/import_request_credentials (
+  request_id BIGINT UNSIGNED NOT NULL,
+  credential_username VARCHAR(255) NOT NULL,
+  credential_secret BLOB NOT NULL,
+  credential_timestamp BLOB NOT NULL,
+  PRIMARY KEY(request_id)
+);

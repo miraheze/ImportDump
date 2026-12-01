@@ -442,6 +442,16 @@ class RequestFormBuilder {
 			$remote->options->getEnabled()
 		);
 
+		$login = $this->requestManager->getRemoteLoginName();
+		$loginField = $login === null ? [] : [
+			'remote-login' => [
+				'label-message' => 'requestimport-label-remote-login',
+				'type' => 'info',
+				'section' => 'details',
+				'default' => $login,
+			],
+		];
+
 		return [
 			'remote-wiki' => [
 				'label-message' => 'requestimport-label-remote-wiki',
@@ -474,7 +484,7 @@ class RequestFormBuilder {
 					$this->context->getLanguage()->commaList( $options ) :
 					$this->context->msg( 'requestimport-remote-none' )->text(),
 			],
-		];
+		] + $loginField;
 	}
 
 	private function getStageDescriptor(): array {

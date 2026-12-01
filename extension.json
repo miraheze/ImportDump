@@ -9,6 +9,7 @@
 	"requires": {
 		"MediaWiki": ">= 1.46.0",
 		"platform": {
+			"ext-sodium": "*",
 			"php": ">= 8.4"
 		}
 	},
@@ -440,6 +441,10 @@
 		"RequestImportMaxUploadSize": {
 			"value": null,
 			"description": "Maximum total size in bytes of a file uploaded in chunks. Chunked uploads ignore $wgMaxUploadSize. Leave as null for no limit."
+		},
+		"RequestImportRemoteCredentialSecret": {
+			"value": "",
+			"description": "String. The secret that the logins of wikis that are imported from their address are encrypted with. Logins cannot be given while this is empty. It must be long and random, and changing it makes the logins that were already given unreadable."
 		},
 		"RequestImportRemoteMaxFiles": {
 			"value": 100000,

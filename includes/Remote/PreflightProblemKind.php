@@ -24,6 +24,12 @@ enum PreflightProblemKind: string {
 	/** The wiki has a license that cannot be imported into the license of the target wiki. */
 	case LicenseNotAllowed = 'license-not-allowed';
 
+	/** The login was refused by the wiki. */
+	case LoginFailed = 'login-failed';
+
+	/** The login would have been sent to a wiki that does not use https. */
+	case LoginInsecure = 'login-insecure';
+
 	/** The wiki needs a login to be read. */
 	case PrivateWiki = 'private-wiki';
 
@@ -58,6 +64,8 @@ enum PreflightProblemKind: string {
 	 * * requestimport-preflight-invalid-url
 	 * * requestimport-preflight-license-missing
 	 * * requestimport-preflight-license-not-allowed
+	 * * requestimport-preflight-login-failed
+	 * * requestimport-preflight-login-insecure
 	 * * requestimport-preflight-private-wiki
 	 * * requestimport-preflight-rate-limited
 	 * * requestimport-preflight-target-license-unknown

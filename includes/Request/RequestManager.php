@@ -34,6 +34,7 @@ use Miraheze\RequestImport\Notifications\RequestNotification;
 use Miraheze\RequestImport\Progress\ImportOutput;
 use Miraheze\RequestImport\Progress\ImportProgress;
 use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Remote\RemoteCredentialStore;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Requirements\RequirementChecker;
@@ -145,6 +146,7 @@ class RequestManager {
 		private readonly InterwikiLookup $interwikiLookup,
 		private readonly JobQueueGroupFactory $jobQueueGroupFactory,
 		private readonly NotificationService $notificationService,
+		private readonly RemoteCredentialStore $remoteCredentialStore,
 		private readonly RemoteRequestStore $remoteRequestStore,
 		private readonly RequestStorage $storage,
 		private readonly MessageLocalizer $messageLocalizer,
@@ -1118,6 +1120,15 @@ class RequestManager {
 		return $this->remoteRequestStore->get( $this->ID );
 	}
 
+	/** The name of the login that the wiki of a request is read with, or null if it is read without one. */
+	public function getRemoteLoginName(): ?string {
+		if ( $this->getType() !== RequestType::Remote ) {
+			return null;
+		}
+
+		return $this->remoteCredentialStore->getUsername( $this->ID );
+	}
+
 	public function getType(): RequestType {
 		return RequestType::tryFrom( $this->row->request_type ?? '' ) ?? RequestType::Xml;
 	}
@@ -1394,6 +1405,12 @@ class RequestManager {
 			->execute();
 
 		$this->row->request_status = $status->value;
+
+		// The login is only kept for as long as the wiki still has to be read, so a request that is over
+		// or that will not be done has no use for it.
+		if ( $status === RequestStatus::Complete || $status === RequestStatus::Declined ) {
+			$this->remoteCredentialStore->delete( $this->ID );
+		}
 
 		if ( $oldStatus !== $status ) {
 			$this->hookRunner->onRequestImportStatusUpdate( $this, $status, $oldStatus );

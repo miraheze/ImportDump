@@ -3,6 +3,8 @@
 const mountPoint = document.getElementById( 'ext-requestimport-preflight' );
 const sourceInput = document.querySelector( 'input[name="wpsource"]' );
 const targetInput = document.querySelector( 'input[name="wptarget"]' );
+const usernameInput = document.querySelector( 'input[name="wpRemoteUsername"]' );
+const passwordInput = document.querySelector( 'input[name="wpRemotePassword"]' );
 
 if ( mountPoint && sourceInput && targetInput ) {
 	const Vue = require( 'vue' );
@@ -45,8 +47,10 @@ if ( mountPoint && sourceInput && targetInput ) {
 				api.postWithToken( 'csrf', {
 					action: 'requestimportpreflight',
 					formatversion: 2,
+					password: passwordInput ? passwordInput.value : '',
 					target: targetInput.value,
-					url: sourceInput.value
+					url: sourceInput.value,
+					username: usernameInput ? usernameInput.value : ''
 				} ).then( ( data ) => {
 					const result = data.requestimportpreflight;
 					const wiki = result.wiki;

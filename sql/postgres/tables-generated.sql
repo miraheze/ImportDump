@@ -90,3 +90,11 @@ CREATE TABLE import_remote_map (
 CREATE INDEX map_local ON import_remote_map (
   map_target, map_type, map_local_id
 );
+
+CREATE TABLE import_request_credentials (
+  request_id BIGINT NOT NULL,
+  credential_username VARCHAR(255) NOT NULL,
+  credential_secret TEXT NOT NULL,
+  credential_timestamp TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY(request_id)
+);

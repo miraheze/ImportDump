@@ -7,9 +7,12 @@ namespace Miraheze\RequestImport\Remote;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Http\HttpRequestFactory;
 use Miraheze\RequestImport\ConfigNames;
+use SensitiveParameter;
 use function in_array;
 use function is_string;
+use function str_starts_with;
 use function strlen;
+use function strtolower;
 
 class HttpRemoteFetcher implements RemoteFetcher {
 
@@ -27,12 +30,35 @@ class HttpRemoteFetcher implements RemoteFetcher {
 		private readonly HttpRequestFactory $httpRequestFactory,
 		private readonly RemoteUrlGuard $guard,
 		private readonly ServiceOptions $options,
+		private readonly bool $keepsCookies,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
+	/** @var \MediaWiki\Http\CookieJar|null The cookies of this session, which are only kept if it is one. */
+	private $cookieJar = null;
+
 	/** @inheritDoc */
 	public function fetch( string $url ): string {
+		return $this->request( $url, null );
+	}
+
+	/** @inheritDoc */
+	public function post( string $url, #[SensitiveParameter] array $fields ): string {
+		if ( !str_starts_with( strtolower( $url ), 'https://' ) ) {
+			throw new RemoteWikiException( PreflightProblemKind::LoginInsecure, "$url does not use https" );
+		}
+
+		return $this->request( $url, $fields );
+	}
+
+	/** @inheritDoc */
+	public function newSession(): self {
+		return new self( $this->httpRequestFactory, $this->guard, $this->options, true );
+	}
+
+	/** @param ?array<string, string|int> $fields What to send, or null to only read the address. */
+	private function request( string $url, #[SensitiveParameter] ?array $fields ): string {
 		for ( $redirects = 0; $redirects <= self::MAX_REDIRECTS; $redirects++ ) {
 			$this->guard->assertSafe( $url );
 
@@ -40,7 +66,11 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			$tooBig = false;
 			$limit = (int)$this->options->get( ConfigNames::RemoteMaxResponseSize );
 
-			$request = $this->httpRequestFactory->create( $url, $this->getRequestOptions(), __METHOD__ );
+			$request = $this->httpRequestFactory->create( $url, $this->getRequestOptions( $fields ), __METHOD__ );
+			if ( $this->cookieJar !== null ) {
+				$request->setCookieJar( $this->cookieJar );
+			}
+
 			$request->setCallback(
 				/** @param mixed $resource @phan-unused-param */
 				static function ( mixed $resource, string $chunk ) use ( &$body, &$tooBig, $limit ): int {
@@ -55,6 +85,10 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			);
 
 			$status = $request->execute();
+			if ( $this->keepsCookies ) {
+				$this->cookieJar = $request->getCookieJar();
+			}
+
 			if ( $tooBig ) {
 				throw new RemoteWikiException( PreflightProblemKind::BadResponse, "The answer of $url is too big" );
 			}
@@ -65,6 +99,10 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			}
 
 			if ( in_array( $code, self::REDIRECT_STATUSES, true ) ) {
+				if ( $fields !== null ) {
+					throw new RemoteWikiException( PreflightProblemKind::BadResponse, "$url redirected a post" );
+				}
+
 				$location = $request->getResponseHeader( 'location' );
 				$next = is_string( $location ) ? RemoteUrl::resolve( $url, $location ) : null;
 				if ( $next === null ) {
@@ -85,14 +123,22 @@ class HttpRemoteFetcher implements RemoteFetcher {
 		throw new RemoteWikiException( PreflightProblemKind::BadResponse, 'Too many redirects' );
 	}
 
-	/** @return array<string, mixed> */
-	private function getRequestOptions(): array {
+	/**
+	 * @param ?array<string, string|int> $fields
+	 * @return array<string, mixed>
+	 */
+	private function getRequestOptions( #[SensitiveParameter] ?array $fields ): array {
 		$timeout = (int)$this->options->get( ConfigNames::RemoteTimeout );
 		$options = [
 			'timeout' => $timeout,
 			'connectTimeout' => $timeout,
 			'followRedirects' => false,
 		];
+
+		if ( $fields !== null ) {
+			$options['method'] = 'POST';
+			$options['postData'] = $fields;
+		}
 
 		$userAgent = (string)$this->options->get( ConfigNames::RemoteUserAgent );
 		if ( $userAgent !== '' ) {

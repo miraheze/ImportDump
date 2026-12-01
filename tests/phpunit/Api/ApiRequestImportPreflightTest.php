@@ -150,4 +150,56 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 			$this->getTestUser()->getAuthority()
 		);
 	}
+
+	public function testLoginIsUsedToReadAPrivateWiki(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			'https://example.org/w/api.php?action=query&format=json&formatversion=2&meta=tokens&type=login' =>
+				json_encode( [ 'query' => [ 'tokens' => [ 'logintoken' => 'abc' ] ] ] ),
+			'POST https://example.org/w/api.php' => json_encode( [ 'login' => [ 'result' => 'Success' ] ] ),
+			'https://example.org/w/api.php?' => $this->siteInfo( 'https://creativecommons.org/licenses/by-sa/3.0/' ),
+		] );
+		$this->setService( 'RequestImport.RemoteFetcher', $fetcher );
+
+		[ $result ] = $this->doApiRequestWithToken(
+			[
+				'action' => 'requestimportpreflight',
+				'url' => 'https://example.org/w/api.php',
+				'target' => WikiMap::getCurrentWikiId(),
+				'username' => 'Name@Import',
+				'password' => 'hunter2',
+			],
+			null,
+			$this->getTestUser()->getAuthority()
+		);
+
+		$this->assertTrue( $result['requestimportpreflight']['ok'] );
+		$this->assertSame( 'hunter2', $fetcher->posted[0]['fields']['lgpassword'] );
+		$this->assertStringNotContainsString( 'hunter2', json_encode( $result ) );
+	}
+
+	public function testRefusedLoginIsReported(): void {
+		$this->useFetcher( [
+			'https://example.org/w/api.php?action=query' =>
+				json_encode( [ 'query' => [ 'tokens' => [ 'logintoken' => 'abc' ] ] ] ),
+			'POST https://example.org/w/api.php' => json_encode( [ 'login' => [ 'result' => 'Failed' ] ] ),
+		] );
+
+		[ $result ] = $this->doApiRequestWithToken(
+			[
+				'action' => 'requestimportpreflight',
+				'url' => 'https://example.org/w/api.php',
+				'target' => WikiMap::getCurrentWikiId(),
+				'username' => 'Name@Import',
+				'password' => 'wrong',
+			],
+			null,
+			$this->getTestUser()->getAuthority()
+		);
+
+		$this->assertFalse( $result['requestimportpreflight']['ok'] );
+		$this->assertSame(
+			PreflightProblemKind::LoginFailed->value,
+			$result['requestimportpreflight']['problems'][0]['kind']
+		);
+	}
 }

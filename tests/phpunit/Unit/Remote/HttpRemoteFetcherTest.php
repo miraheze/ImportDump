@@ -69,7 +69,8 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 				ConfigNames::RemoteMaxResponseSize => $maxSize,
 				ConfigNames::RemoteTimeout => 7,
 				ConfigNames::RemoteUserAgent => $userAgent,
-			] )
+			] ),
+			false
 		);
 	}
 
@@ -182,5 +183,53 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		$fetcher = $this->newFetcher( [ [ 200, 'more than ten bytes', null ] ], 10, '' );
 
 		$this->assertFails( PreflightProblemKind::BadResponse, $fetcher, 'https://example.org/' );
+	}
+
+	public function testPostIsSentWithItsFields(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'ok', null ] ], 1000, '' );
+
+		$this->assertSame( 'ok', $fetcher->post( 'https://example.org/w/api.php', [ 'lgname' => 'Name' ] ) );
+		$this->assertSame( 'POST', $this->requests[0][1]['method'] );
+		$this->assertSame( [ 'lgname' => 'Name' ], $this->requests[0][1]['postData'] );
+	}
+
+	public function testPostWithoutHttpsIsRefusedBeforeAnythingIsSent(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'ok', null ] ], 1000, '' );
+
+		try {
+			$fetcher->post( 'http://example.org/w/api.php', [ 'lgpassword' => 'hunter2' ] );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::LoginInsecure, $e->kind );
+			$this->assertSame( [], $this->requests );
+			return;
+		}
+
+		$this->fail( 'The post was sent' );
+	}
+
+	public function testPostIsNeverRedirected(): void {
+		$fetcher = $this->newFetcher(
+			[ [ 307, '', 'https://example.org/elsewhere' ], [ 200, 'ok', null ] ],
+			1000,
+			''
+		);
+
+		try {
+			$fetcher->post( 'https://example.org/w/api.php', [ 'lgpassword' => 'hunter2' ] );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::BadResponse, $e->kind );
+			$this->assertCount( 1, $this->requests );
+			return;
+		}
+
+		$this->fail( 'The post was redirected' );
+	}
+
+	public function testOrdinaryFetchSendsNoFields(): void {
+		$fetcher = $this->newFetcher( [ [ 200, 'ok', null ] ], 1000, '' );
+		$fetcher->fetch( 'https://example.org/w/api.php' );
+
+		$this->assertArrayNotHasKey( 'postData', $this->requests[0][1] );
+		$this->assertArrayNotHasKey( 'method', $this->requests[0][1] );
 	}
 }

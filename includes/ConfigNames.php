@@ -53,6 +53,8 @@ class ConfigNames {
 
 	public const string MaxUploadSize = 'RequestImportMaxUploadSize';
 
+	public const string RemoteCredentialSecret = 'RequestImportRemoteCredentialSecret';
+
 	public const string RemoteMaxFiles = 'RequestImportRemoteMaxFiles';
 
 	public const string RemoteMaxPages = 'RequestImportRemoteMaxPages';
