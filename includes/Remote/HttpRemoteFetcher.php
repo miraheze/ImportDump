@@ -4,11 +4,11 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Remote;
 
-use CookieJar;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Http\HttpRequestFactory;
 use Miraheze\RequestImport\ConfigNames;
 use SensitiveParameter;
+use Wikimedia\CookieJar;
 use function ctype_digit;
 use function fclose;
 use function fopen;
