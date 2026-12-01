@@ -107,8 +107,8 @@ final readonly class RemoteImportOptions {
 			'preserveids' => $this->preserveIds,
 			'protections' => $this->protections,
 			'skipcomments' => $this->skipComments,
-			'namespaces' => $this->namespaces,
 			'logtypes' => $this->logTypes,
+			'namespaces' => $this->namespaces,
 		];
 	}
 

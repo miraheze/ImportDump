@@ -1283,6 +1283,8 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 	 * @covers ::getRemoteFields
 	 */
 	public function testRemoteFieldsAreOnlyThereWhenRemoteImportsAreEnabled(): void {
+		$this->overrideConfigValue( ConfigNames::EnableRemoteImports, false );
+
 		$page = TestingAccessWrapper::newFromObject( $this->specialRequestImport );
 		$this->assertArrayNotHasKey( 'RemoteImport', $page->getFormFields() );
 

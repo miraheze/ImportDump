@@ -63,6 +63,9 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 
 	private function useWiki( string $license ): void {
 		$this->setService( 'RequestImport.RemoteFetcher', new FakeRemoteFetcher( [
+			'https://example.org/w/api.php?action=query&format=json&formatversion=2&meta=tokens&type=login' =>
+				json_encode( [ 'query' => [ 'tokens' => [ 'logintoken' => 'abc' ] ] ] ),
+			'POST https://example.org/w/api.php' => json_encode( [ 'login' => [ 'result' => 'Success' ] ] ),
 			'https://example.org/w/api.php?' => json_encode( [
 				'query' => [
 					'general' => [ 'sitename' => 'Example', 'generator' => 'MediaWiki 1.43.0', 'lang' => 'en' ],

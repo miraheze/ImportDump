@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Tests\Remote;
 
 use MediaWiki\Content\TextContent;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
@@ -38,6 +39,8 @@ use const NS_MAIN;
  */
 class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
+	use TempUserTestTrait;
+
 	private const API = 'https://example.org/w/api.php';
 	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
 
@@ -46,6 +49,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+
+		$this->disableAutoCreateTempUser();
 
 		$this->overrideConfigValue( MainConfigNames::VirtualDomainsMapping, [
 			'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],

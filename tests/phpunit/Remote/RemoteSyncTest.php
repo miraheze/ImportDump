@@ -76,6 +76,7 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 		}
 
 		$this->fetcher = new FakeRemoteFetcher( [
+			self::QUERY . '&list=allimages' => json_encode( [ 'query' => [ 'allimages' => [] ] ] ),
 			self::QUERY . '&list=allrevisions' => json_encode( [ 'query' => [ 'allrevisions' => [ [
 				'pageid' => 600,
 				'ns' => 0,
@@ -204,6 +205,7 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 
 		// The same edit with another time on the wiki, which is what an edit that was changed there looks like.
 		$this->useFetcher( new FakeRemoteFetcher( [
+			self::QUERY . '&list=allimages' => json_encode( [ 'query' => [ 'allimages' => [] ] ] ),
 			self::QUERY . '&prop=revisions' => json_encode( [ 'query' => [ 'pages' => [ [
 				'revisions' => [ [ 'revid' => 10, 'timestamp' => '2021-06-01T00:00:00Z' ] ],
 			] ] ] ] ),
