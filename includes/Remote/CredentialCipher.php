@@ -27,7 +27,7 @@ class CredentialCipher {
 
 	private const string KEY_CONTEXT = 'requestimport-credentials';
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::RemoteCredentialSecret,
 	];
 
