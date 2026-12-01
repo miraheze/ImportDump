@@ -92,6 +92,10 @@ class RemoteExtrasChecker {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
+	 * @param string $target
 	 * @param ?callable(): bool $shouldStop Whether the time of the job is used, which is asked after each batch.
 	 * @throws RemoteWikiException If the wiki cannot be read.
 	 * @throws RemoteTimeLimitReached If the time is used before every line is compared. It can be started again.
@@ -217,6 +221,8 @@ class RemoteExtrasChecker {
 	}
 
 	/**
+	 * @param Title $title
+	 * @param RemoteProtection $protection
 	 * @param array<string, array{level: string, expiry: string}> $local The types and levels that the page has here.
 	 * @return ?string What differs, or null if the page is restricted as it is on the imported wiki.
 	 */

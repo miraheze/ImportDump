@@ -195,6 +195,12 @@ class RemoteRevisionChecker {
 	/**
 	 * Makes the edits that this wiki lacks, as they are made when they are imported.
 	 *
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
+	 * @param string $target
+	 * @param bool $preserveIds Whether the edits keep the IDs that they have on the imported wiki.
+	 * @param ExternalUserNames $userNames
 	 * @param list<int> $ids The IDs that the edits have on the imported wiki.
 	 * @return array<int, int> The ID on this wiki, by the ID on the imported wiki, of the edits that were put back.
 	 * @throws RemoteWikiException If the wiki limits the requests.
