@@ -14,11 +14,13 @@ use function max;
 class RemoteImporter {
 
 	/** The options that this can import. The others are asked for on a request, but are not done yet. */
-	public const array SUPPORTED_OPTIONS = [ 'preserveids' ];
+	public const array SUPPORTED_OPTIONS = [ 'logs', 'preserveids' ];
 
 	public function __construct(
 		private readonly RemoteCredentialStore $credentialStore,
 		private readonly RemoteIdMap $idMap,
+		private readonly RemoteLogReader $logReader,
+		private readonly RemoteLogWriter $logWriter,
 		private readonly RemoteRevisionReader $reader,
 		private readonly RemoteRevisionWriter $writer,
 		private readonly RemoteTitleMapper $titleMapper,
@@ -104,6 +106,42 @@ class RemoteImporter {
 			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Revision, $revisions );
 		}
 
-		return new RemoteImportResult( $added, $skipped );
+		$logsAdded = 0;
+		$logsSkipped = 0;
+		if ( $remote->options->logs ) {
+			foreach ( RemoteLogParams::TYPES as $type ) {
+				foreach ( $this->logReader->read( $fetcher, $info->apiUrl, $type ) as $batch ) {
+					$logsSkipped += $batch['skipped'];
+
+					$known = $this->idMap->getMany(
+						$remote->apiUrl,
+						$target,
+						RemoteIdType::Log,
+						array_map( static fn ( RemoteLogEntry $entry ): int => $entry->id, $batch['entries'] )
+					);
+
+					$logs = [];
+					foreach ( $batch['entries'] as $entry ) {
+						if ( isset( $known[$entry->id] ) ) {
+							continue;
+						}
+
+						$title = $this->titleMapper->map( $entry->namespace, $entry->title, $info->namespaces );
+						if ( !$title instanceof Title ) {
+							$logsSkipped++;
+							continue;
+						}
+
+						$logs[$entry->id] = $this->logWriter->write( $title, $entry, $preserveIds, $userNames );
+						$logsAdded++;
+					}
+
+					$onBatch( $total, $total );
+					$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Log, $logs );
+				}
+			}
+		}
+
+		return new RemoteImportResult( $added, $skipped, $logsAdded, $logsSkipped );
 	}
 }
