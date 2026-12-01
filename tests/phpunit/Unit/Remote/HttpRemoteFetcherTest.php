@@ -15,6 +15,7 @@ use Miraheze\RequestImport\Remote\RemotePlatform;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
 use StatusValue;
+use Wikimedia\CookieJar;
 use function array_shift;
 use function count;
 use function file_get_contents;
@@ -32,6 +33,12 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 
 	/** @var list<array<string, string>> The headers that were set on every request, in the same order. */
 	private array $headers = [];
+
+	/** The cookies that every answer has, which are the cookies of the session that asked for it. */
+	private ?CookieJar $cookieJar = null;
+
+	/** @var array<string, list<string>> The headers that every answer has. */
+	private array $responseHeaders = [];
 
 	/** @param list<array{int, string, ?string}> $answers The status, body and location of each answer in turn. */
 	private function newFetcher( array $answers, int $maxSize, string $userAgent ): HttpRemoteFetcher {
@@ -73,6 +80,8 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 
 				$request->method( 'getStatus' )->willReturn( $code );
 				$request->method( 'getResponseHeader' )->willReturn( $location );
+				$request->method( 'getResponseHeaders' )->willReturn( $this->responseHeaders );
+				$request->method( 'getCookieJar' )->willReturn( $this->cookieJar );
 				return $request;
 			}
 		);
@@ -358,6 +367,53 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [], $this->headers[0] );
 		$this->assertSame( [ 'X-Requested-With' => 'com.android.chrome' ], $this->headers[1] );
 		$this->assertSame( [], $this->headers[2] );
+	}
+
+	/** @return list<array{string, string}> The cookies that were given to the jar, and what they were for. */
+	private function readCookies( HttpRemoteFetcher $session, string $url ): array {
+		$given = [];
+		$jar = $this->createMock( CookieJar::class );
+		$jar->method( 'parseCookieResponseHeader' )->willReturnCallback(
+			static function ( string $cookie, string $domain ) use ( &$given ): void {
+				$given[] = [ $cookie, $domain ];
+			}
+		);
+
+		$this->cookieJar = $jar;
+		$session->fetch( $url );
+
+		return $given;
+	}
+
+	public function testCookiesOfFandomAreGivenForEveryWikiOfFandom(): void {
+		$fetcher = $this->newFetcher( [ [ 200, '{}', null ] ], 1000, '' );
+		$this->responseHeaders = [ 'set-cookie' => [
+			'access_token=abc; Domain=fandom.com; Path=/',
+			'other=1; domain=FANDOM.com',
+			'kept=2; Domain=.fandom.com',
+		] ];
+
+		$given = $this->readCookies( $fetcher->newSession(), 'https://services.fandom.com/whoami' );
+
+		$this->assertSame( [
+			[ 'access_token=abc; Domain=.fandom.com; Path=/', 'services.fandom.com' ],
+			[ 'other=1; Domain=.fandom.com', 'services.fandom.com' ],
+			[ 'kept=2; Domain=.fandom.com', 'services.fandom.com' ],
+		], $given );
+	}
+
+	public function testCookiesOfOtherSitesAreLeftAsTheyAre(): void {
+		$fetcher = $this->newFetcher( [ [ 200, '{}', null ] ], 1000, '' );
+		$this->responseHeaders = [ 'set-cookie' => [ 'a=b; Domain=example.org' ] ];
+
+		$this->assertSame( [], $this->readCookies( $fetcher->newSession(), 'https://example.org/w/api.php' ) );
+	}
+
+	public function testCookiesAreNotKeptWhenTheRequestIsNotOfASession(): void {
+		$fetcher = $this->newFetcher( [ [ 200, '{}', null ] ], 1000, '' );
+		$this->responseHeaders = [ 'set-cookie' => [ 'a=b; Domain=fandom.com' ] ];
+
+		$this->assertSame( [], $this->readCookies( $fetcher, 'https://terraria.fandom.com/api.php' ) );
 	}
 
 	public function testOrdinaryFetchSendsNoFields(): void {

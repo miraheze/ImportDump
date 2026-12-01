@@ -32,6 +32,9 @@ use function str_contains;
  * @covers \Miraheze\RequestImport\Remote\RemoteSyncState
  * @covers \Miraheze\RequestImport\Remote\RemoteVerifier
  * @covers \Miraheze\RequestImport\Remote\RemoteIdMap
+ * @covers \Miraheze\RequestImport\Remote\RemoteRevisionChecker
+ * @covers \Miraheze\RequestImport\Remote\RemoteRevisionReader
+ * @covers \Miraheze\RequestImport\Remote\RemoteSyncTime
  */
 class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 
