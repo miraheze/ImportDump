@@ -11,6 +11,7 @@
 	"action-handle-import-request-interwiki": "{{doc-action|handle-import-request-interwiki}}",
 	"action-handle-import-requests": "{{doc-action|handle-import-requests}}",
 	"action-request-import": "{{doc-action|request-import}}",
+	"action-requestimport-clearwiki": "{{doc-action|requestimport-clearwiki}}",
 	"action-view-private-import-requests": "{{doc-action|view-private-import-requests}}",
 	"apihelp-requestimportoutput-param-part": "{{doc-apihelp-param|requestimportoutput|part}}",
 	"apihelp-requestimportoutput-param-requestid": "{{doc-apihelp-param|requestimportoutput|requestid}}",

@@ -7,6 +7,7 @@
 	"action-handle-import-request-interwiki": "handle remote interwiki prefixes for import requests",
 	"action-handle-import-requests": "handle user import requests",
 	"action-request-import": "request imports",
+	"action-requestimport-clearwiki": "empty a wiki of its content before importing into it",
 	"action-view-private-import-requests": "view private import requests",
 	"apihelp-requestimportoutput-param-part": "The part of the output to get. Leave out to list the parts instead.",
 	"apihelp-requestimportoutput-param-requestid": "The ID of the request.",
