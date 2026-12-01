@@ -16,6 +16,7 @@ use MediaWiki\JobQueue\Job;
 use MediaWiki\JobQueue\JobQueueGroupFactory;
 use MediaWiki\JobQueue\JobSpecification;
 use MediaWiki\Language\MessageLocalizer;
+use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Maintenance\FakeMaintenance;
 use MediaWiki\Permissions\UltimateAuthority;
@@ -39,16 +40,22 @@ use RebuildTextIndex;
 use Throwable;
 use UpdateArticleCount;
 use Wikimedia\Rdbms\IConnectionProvider;
+use function array_diff_key;
+use function date;
 use function error_get_last;
 use function file_exists;
 use function get_class;
+use function gethostname;
+use function getmypid;
 use function implode;
 use function ini_get;
 use function intdiv;
 use function is_dir;
+use function json_encode;
 use function max;
 use function min;
 use function register_shutdown_function;
+use function sprintf;
 use function str_repeat;
 use function time;
 use function unlink;
@@ -60,12 +67,16 @@ use const E_ERROR;
 use const E_PARSE;
 use const E_RECOVERABLE_ERROR;
 use const E_USER_ERROR;
+use const PHP_SAPI;
 
 class ImportXmlJob extends Job {
 
 	public const string JOB_NAME = 'ImportXmlJob';
 
 	private const int HEARTBEAT_INTERVAL = 60;
+	private const int LOCK_WAIT = 30;
+	private const int LOCK_RETRY = 60;
+	private const int LOCK_ATTEMPTS = 180;
 	private const int MEMORY_RESERVE = 2097152;
 	private const int FATAL_ERRORS = E_ERROR | E_PARSE | E_CORE_ERROR |
 		E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
@@ -110,6 +121,43 @@ class ImportXmlJob extends Job {
 
 	/** @inheritDoc */
 	public function run(): true {
+		// Only one job can import into a wiki at a time. Two imports into the same wiki write to the same pages
+		// and wait for each other's locks until one fails. That also happens when the queue gives the same job to
+		// a second runner. A job that has to wait is queued again. The lock belongs to the connection, so it is
+		// let go if the process dies.
+		$this->requestManager->loadFromID( $this->requestID );
+		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
+		$lockName = 'RequestImport-import-' . $this->requestManager->getTarget();
+		if ( !$dbw->lock( $lockName, __METHOD__, self::LOCK_WAIT ) ) {
+			$attempts = (int)( $this->params['lockAttempts'] ?? 0 );
+			LoggerFactory::getInstance( 'RequestImport' )->warning(
+				'Import request {id} waits as another import into {target} is running.',
+				[ 'id' => $this->requestID, 'target' => $this->requestManager->getTarget() ]
+			);
+
+			if ( $attempts < self::LOCK_ATTEMPTS ) {
+				$this->jobQueueGroupFactory->makeJobQueueGroup()->push(
+					new JobSpecification(
+						self::JOB_NAME,
+						[
+							'jobReleaseTimestamp' => time() + self::LOCK_RETRY,
+							'lockAttempts' => $attempts + 1,
+						] + $this->params
+					)
+				);
+			}
+
+			return true;
+		}
+
+		try {
+			return $this->runLocked();
+		} finally {
+			$dbw->unlock( $lockName, __METHOD__ );
+		}
+	}
+
+	private function runLocked(): true {
 		$this->requestManager->loadFromID( $this->requestID );
 		if ( $this->requestManager->getStatus() === RequestStatus::Complete ) {
 			// Don't rerun a job that is already completed.
@@ -129,6 +177,16 @@ class ImportXmlJob extends Job {
 		$this->running = true;
 		$this->registerShutdownHandler();
 		$this->beat( force: true );
+
+		// Says what is running this job, so that two jobs for one request can be told apart in the output.
+		$this->requestManager->appendImportOutput( 0, sprintf(
+			"Job started: process %d on %s (%s) at %s, with %s.\n",
+			getmypid(),
+			gethostname(),
+			PHP_SAPI,
+			date( 'H:i:s' ),
+			json_encode( array_diff_key( $this->params, [ 'username' => true ] ) )
+		) );
 
 		try {
 			$importStreamSource = null;
