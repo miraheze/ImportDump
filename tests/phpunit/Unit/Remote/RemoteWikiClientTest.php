@@ -27,7 +27,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 
 	private function assertFails( PreflightProblemKind $kind, FakeRemoteFetcher $fetcher, string $url ): void {
 		try {
-			( new RemoteWikiClient( $fetcher ) )->connect( $url );
+			new RemoteWikiClient( $fetcher )->connect( $url );
 		} catch ( RemoteWikiException $e ) {
 			$this->assertSame( $kind, $e->kind );
 			return;
@@ -41,7 +41,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 			'https://example.org/w/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
-		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/w/api.php?action=help' );
+		$info = new RemoteWikiClient( $fetcher )->connect( 'https://example.org/w/api.php?action=help' );
 
 		$this->assertSame( 'https://example.org/w/api.php', $info->apiUrl );
 		$this->assertSame( 'Example', $info->siteName );
@@ -59,7 +59,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 			'https://example.org/custom/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
-		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/wiki/Main_Page' );
+		$info = new RemoteWikiClient( $fetcher )->connect( 'https://example.org/wiki/Main_Page' );
 
 		$this->assertSame( 'https://example.org/custom/api.php', $info->apiUrl );
 	}
@@ -82,7 +82,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 			'https://example.org/w/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
-		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/wiki/Main_Page' );
+		$info = new RemoteWikiClient( $fetcher )->connect( 'https://example.org/wiki/Main_Page' );
 
 		$this->assertSame( 'https://example.org/w/api.php', $info->apiUrl );
 	}
@@ -93,7 +93,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 			'https://example.org/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
-		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/' );
+		$info = new RemoteWikiClient( $fetcher )->connect( 'https://example.org/' );
 
 		$this->assertSame( 'https://example.org/api.php', $info->apiUrl );
 	}

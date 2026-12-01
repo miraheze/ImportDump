@@ -20,7 +20,7 @@ class TargetStateTest extends MediaWikiUnitTestCase {
 
 	/** @dataProvider provideUnknownLicenses */
 	public function testLicenseIsNullWhenItIsNotKnown( array $settings ): void {
-		$this->assertNull( ( new TargetState( null, $settings, [] ) )->getLicense() );
+		$this->assertNull( new TargetState( null, $settings, [] )->getLicense() );
 	}
 
 	public static function provideUnknownLicenses(): array {
