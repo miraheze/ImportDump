@@ -108,14 +108,13 @@ final class FileNotices implements NoticeProvider {
 		IContextSource $context,
 		RequestStatus $status
 	): string {
-		$fileInfo = $context->msg( 'requestimport-info-command' )->plaintextParams(
-			$requestManager->getCommand()
-		)->parse();
+		$command = $requestManager->getCommand();
+		$fileInfo = $context->msg( 'requestimport-info-command' )->plaintextParams( $command )->parse();
 
 		$fileInfo .= Html::element( 'button', [
 				'type' => 'button',
-				'onclick' => 'navigator.clipboard.writeText(
-      								$( \'.oo-ui-flaggedElement-notice\' ).text() );',
+				'data-command' => $command,
+				'onclick' => 'navigator.clipboard.writeText( this.dataset.command );',
 			],
 			$context->msg( 'requestimport-button-copy' )->text()
 		);
