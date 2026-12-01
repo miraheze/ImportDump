@@ -127,12 +127,12 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 
 	public function testOtherSoftwareIsNotFound(): void {
 		$fetcher = new FakeRemoteFetcher( [
-			'https://example.org/' => '<html></html>',
+			'https://example.org/wiki/Main_Page' => '<html></html>',
 			'https://example.org/w/api.php?' => $this->siteInfo( 'Wiki.js 2.5' ),
 			'https://example.org/api.php?' => $this->siteInfo( 'Wiki.js 2.5' ),
 		] );
 
-		$this->assertFails( PreflightProblemKind::ApiNotFound, $fetcher, 'https://example.org/' );
+		$this->assertFails( PreflightProblemKind::ApiNotFound, $fetcher, 'https://example.org/wiki/Main_Page' );
 	}
 
 	public function testNothingThereIsNotFound(): void {

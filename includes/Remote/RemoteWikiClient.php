@@ -117,11 +117,19 @@ class RemoteWikiClient {
 		return array_slice( array_values( array_unique( $candidates ) ), 0, self::MAX_CANDIDATES );
 	}
 
-	/** Reads the address that a wiki page gives for its own API, in a link of the head. */
+	/**
+	 * Reads the address that a wiki page gives for its own API, in a link of the head.
+	 *
+	 * @throws RemoteWikiException If the page cannot be fetched at all, such as for an address that is refused.
+	 */
 	private function findAdvertisedApi( string $url ): ?string {
 		try {
 			$html = $this->fetcher->fetch( $url );
-		} catch ( RemoteWikiException ) {
+		} catch ( RemoteWikiException $e ) {
+			if ( !in_array( $e->kind, self::NEXT_CANDIDATE_KINDS, true ) ) {
+				throw $e;
+			}
+
 			return null;
 		}
 
