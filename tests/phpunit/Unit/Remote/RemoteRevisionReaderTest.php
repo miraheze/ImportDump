@@ -21,7 +21,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 	private const API = 'https://example.org/w/api.php';
 
-	private function getUrl( int $limit, ?string $continue ): string {
+	private function getUrl( int|string $limit, ?string $continue ): string {
 		$params = [
 			'action' => 'query',
 			'format' => 'json',
@@ -68,7 +68,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 			'formatversion' => 2,
 			'list' => 'alldeletedrevisions',
 			'adrdir' => 'newer',
-			'adrlimit' => 50,
+			'adrlimit' => 'max',
 			'adrprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
 			'adrslots' => '*',
 		];
@@ -93,7 +93,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 	public function testOnlyEditsFromTheGivenTimeAreAskedFor(): void {
 		$fetcher = new FakeRemoteFetcher( [
-			$this->getUrl( 50, null ) . '&arvstart=2020-01-01T00%3A00%3A00Z' => json_encode( [
+			$this->getUrl( 'max', null ) . '&arvstart=2020-01-01T00%3A00%3A00Z' => json_encode( [
 				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
 			] ),
 		] );
@@ -122,10 +122,10 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 	public function testAnswersAreReadUntilNothingContinues(): void {
 		$fetcher = new FakeRemoteFetcher( [
-			$this->getUrl( 50, 'next|1' ) => json_encode( [
+			$this->getUrl( 'max', 'next|1' ) => json_encode( [
 				'query' => [ 'allrevisions' => [ $this->newPage( 3, 30 ) ] ],
 			] ),
-			$this->getUrl( 50, null ) => json_encode( [
+			$this->getUrl( 'max', null ) => json_encode( [
 				'continue' => [ 'arvcontinue' => 'next|1' ],
 				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10, 11 ), $this->newPage( 2, 20 ) ] ],
 			] ),
@@ -144,7 +144,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		$hidden['revisions'][0]['texthidden'] = true;
 
 		$fetcher = new FakeRemoteFetcher( [
-			$this->getUrl( 50, null ) => json_encode( [
+			$this->getUrl( 'max', null ) => json_encode( [
 				'query' => [ 'allrevisions' => [ $hidden, $this->newPage( 2, 20 ) ] ],
 			] ),
 		] );
@@ -155,8 +155,34 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		$this->assertCount( 1, $batches[0]['revisions'] );
 	}
 
+	public function testTheMostThatTheWikiAllowsIsAskedForFirst(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 'max', null ) => json_encode( [
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+			] ),
+		] );
+
+		$this->assertCount( 1, $this->read( $fetcher ) );
+		$this->assertCount( 1, $fetcher->requested );
+	}
+
+	public function testFiftyAreAskedForWhenTheMostIsTooBig(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 'max', null ) => new RemoteWikiException( PreflightProblemKind::BadResponse, 'too big' ),
+			$this->getUrl( 50, null ) => json_encode( [
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+			] ),
+		] );
+
+		$batches = $this->read( $fetcher );
+
+		$this->assertCount( 1, $batches );
+		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
+	}
+
 	public function testSmallerAnswersAreAskedForWhenABigOneFails(): void {
 		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 'max', null ) => new RemoteWikiException( PreflightProblemKind::BadResponse, 'too big' ),
 			$this->getUrl( 50, null ) => new RemoteWikiException( PreflightProblemKind::BadResponse, 'too big' ),
 			$this->getUrl( 25, null ) => json_encode( [
 				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
@@ -171,7 +197,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 	public function testFailureOfASingleEditIsReported(): void {
 		$responses = [];
-		foreach ( [ 50, 25, 12, 6, 3, 1 ] as $limit ) {
+		foreach ( [ 'max', 50, 25, 12, 6, 3, 1 ] as $limit ) {
 			$responses[$this->getUrl( $limit, null )] = new RemoteWikiException(
 				PreflightProblemKind::BadResponse,
 				'broken'
@@ -184,7 +210,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 	public function testOtherFailuresAreNotRetried(): void {
 		$fetcher = new FakeRemoteFetcher( [
-			$this->getUrl( 50, null ) => new RemoteWikiException( PreflightProblemKind::RateLimited, 'slow down' ),
+			$this->getUrl( 'max', null ) => new RemoteWikiException( PreflightProblemKind::RateLimited, 'slow down' ),
 		] );
 
 		try {

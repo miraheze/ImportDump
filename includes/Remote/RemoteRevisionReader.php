@@ -12,7 +12,7 @@ use function is_string;
 /** Reads the edits of every page of a wiki, oldest first, a few at a time. */
 class RemoteRevisionReader {
 
-	/** How many edits one answer has, which is the most that a wiki gives together with their text. */
+	/** How many edits one answer has when a wiki does not allow more, which it does not for most logins. */
 	public const int BATCH_SIZE = 50;
 
 	public function __construct(
@@ -58,7 +58,8 @@ class RemoteRevisionReader {
 		string $prefix,
 		?string $since
 	): Generator {
-		$limit = self::BATCH_SIZE;
+		// The most that the wiki allows this login, which is more for a login with high API limits.
+		$limit = 'max';
 		$continue = null;
 
 		while ( true ) {
@@ -82,8 +83,8 @@ class RemoteRevisionReader {
 				$response = $this->client->query( $fetcher, $apiUrl, $params );
 			} catch ( RemoteWikiException $e ) {
 				// An answer that is too big or that failed can work with fewer edits in it.
-				if ( $e->kind === PreflightProblemKind::BadResponse && $limit > 1 ) {
-					$limit = intdiv( $limit, 2 );
+				if ( $e->kind === PreflightProblemKind::BadResponse && $limit !== 1 ) {
+					$limit = $limit === 'max' ? self::BATCH_SIZE : intdiv( $limit, 2 );
 					continue;
 				}
 

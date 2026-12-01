@@ -7,8 +7,10 @@ namespace Miraheze\RequestImport\Remote;
 use MediaWiki\ChangeTags\ChangeTagsStore;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\IContentHandlerFactory;
+use MediaWiki\Page\WikiPage;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Revision\MutableRevisionRecord;
+use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionStore;
 use MediaWiki\Revision\SlotRoleRegistry;
 use MediaWiki\Title\Title;
@@ -21,8 +23,36 @@ use Wikimedia\Timestamp\TimestampFormat;
 use function max;
 use function wfTimestamp;
 
-/** Puts an edit of the wiki that is imported into this wiki, as a page and an edit of it. */
+/**
+ * Puts an edit of the wiki that is imported into this wiki, as a page and an edit of it.
+ *
+ * The edits of a batch are written between startBatch() and finishBatch(). What is the same for every edit of a
+ * page, such as the page itself and which edit was the latest, is only looked up once for the batch, and the page
+ * is pointed at its newest edit once. Without a batch, each edit does all of that for itself.
+ */
 class RemoteRevisionWriter {
+
+	/** @var bool Whether the edits are written in a batch, which saves the pages when it finishes. */
+	private bool $batching = false;
+
+	/** @var ?array<int, true> The IDs of edits that are used here, when they were looked up for the batch. */
+	private ?array $usedIds = null;
+
+	/**
+	 * What is known about the pages that the batch wrote to, by the title of the page.
+	 *
+	 * @var array<string, array{
+	 *  page: WikiPage,
+	 *  id: int,
+	 *  created: bool,
+	 *  latestId: int,
+	 *  latestTime: ?string,
+	 *  lastTime: ?string,
+	 *  lastId: ?int,
+	 *  newest: ?RevisionRecord
+	 * }>
+	 */
+	private array $pages = [];
 
 	public function __construct(
 		private readonly ChangeTagsStore $changeTagsStore,
@@ -33,6 +63,130 @@ class RemoteRevisionWriter {
 		private readonly SlotRoleRegistry $slotRoleRegistry,
 		private readonly WikiPageFactory $wikiPageFactory,
 	) {
+	}
+
+	/**
+	 * Starts writing the edits of a batch.
+	 *
+	 * @param bool $preserveIds Whether the edits keep their IDs, so that the IDs that are used here are looked up
+	 *  once for all of them.
+	 * @param list<int> $revisionIds The IDs that the edits have on the imported wiki.
+	 */
+	public function startBatch( bool $preserveIds, array $revisionIds ): void {
+		$this->pages = [];
+		$this->batching = true;
+		$this->usedIds = $preserveIds ? $this->findUsedIds( $revisionIds ) : null;
+	}
+
+	/** Points the pages of the batch at their newest edit, and ends the batch. */
+	public function finishBatch(): void {
+		$this->savePages();
+		$this->batching = false;
+		$this->usedIds = null;
+	}
+
+	/** @return array<int, true> */
+	private function findUsedIds( array $revisionIds ): array {
+		if ( !$revisionIds ) {
+			return [];
+		}
+
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$used = [];
+		$live = $dbw->newSelectQueryBuilder()
+			->select( 'rev_id' )
+			->from( 'revision' )
+			->where( [ 'rev_id' => $revisionIds ] )
+			->caller( __METHOD__ )
+			->fetchFieldValues();
+
+		$archived = $dbw->newSelectQueryBuilder()
+			->select( 'ar_rev_id' )
+			->from( 'archive' )
+			->where( [ 'ar_rev_id' => $revisionIds ] )
+			->caller( __METHOD__ )
+			->fetchFieldValues();
+
+		foreach ( [ ...$live, ...$archived ] as $id ) {
+			$used[(int)$id] = true;
+		}
+
+		return $used;
+	}
+
+	private function savePages(): void {
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		foreach ( $this->pages as $known ) {
+			if ( $known['newest'] !== null ) {
+				$known['page']->updateRevisionOn( $dbw, $known['newest'], $known['latestId'] ?: null );
+			}
+		}
+
+		$this->pages = [];
+	}
+
+	/**
+	 * Gives what is known about the page of a title, which is looked up the first time that the page is needed.
+	 *
+	 * @param bool $preserveIds Whether a page that is made takes the ID that it has on the imported wiki.
+	 * @return ?string The key of the page in what is known, or null if the page could not be made.
+	 */
+	private function getPage( Title $title, RemoteRevision $revision, bool $preserveIds ): ?string {
+		$key = $title->getPrefixedDBkey();
+		if ( isset( $this->pages[$key] ) ) {
+			return $key;
+		}
+
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$page = $this->wikiPageFactory->newFromTitle( $title );
+		$page->loadPageData( IDBAccessObject::READ_LATEST );
+
+		$created = !$page->exists();
+		$latestId = 0;
+		$latestTime = null;
+		if ( $created ) {
+			$pageId = $preserveIds ? $page->insertOn( $dbw, $revision->pageId ) : false;
+			if ( !$pageId ) {
+				$pageId = $page->insertOn( $dbw );
+			}
+		} else {
+			$pageId = $page->getId();
+			$latestId = $page->getLatest();
+			$latest = $latestId ?
+				$this->revisionStore->getRevisionById( $latestId, IDBAccessObject::READ_LATEST ) :
+				null;
+			$latestTime = $latest?->getTimestamp();
+		}
+
+		if ( !$pageId ) {
+			return null;
+		}
+
+		$this->pages[$key] = [
+			'page' => $page,
+			'id' => (int)$pageId,
+			'created' => $created,
+			'latestId' => $latestId,
+			'latestTime' => $latestTime,
+			'lastTime' => null,
+			'lastId' => null,
+			'newest' => null,
+		];
+
+		return $key;
+	}
+
+	/** Remembers an edit as the one that the page is pointed at, if it is newer than what the page has. */
+	private function noteNewest( string $key, RevisionRecord $record ): void {
+		$known = &$this->pages[$key];
+		$time = $record->getTimestamp();
+		if ( $known['latestTime'] !== null && $time < $known['latestTime'] ) {
+			return;
+		}
+
+		if ( $known['newest'] === null || $time >= $known['newest']->getTimestamp() ) {
+			$known['newest'] = $record;
+		}
 	}
 
 	/**
@@ -53,55 +207,92 @@ class RemoteRevisionWriter {
 
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
 
-		$page = $this->wikiPageFactory->newFromTitle( $title );
-		$page->loadPageData( IDBAccessObject::READ_LATEST );
-
-		$created = !$page->exists();
-		if ( $created ) {
-			$pageId = $preserveIds ? $page->insertOn( $dbw, $revision->pageId ) : false;
-			if ( !$pageId ) {
-				$pageId = $page->insertOn( $dbw );
-			}
-		} else {
-			$pageId = $page->getId();
-			$existing = $this->findSame( $pageId, $revision );
-			if ( $existing !== null ) {
-				return new RemoteWritten( $pageId, $existing, false );
-			}
-		}
-
-		if ( !$pageId ) {
+		$key = $this->getPage( $title, $revision, $preserveIds );
+		if ( $key === null ) {
 			return null;
 		}
 
-		$previous = $this->revisionStore->newSelectQueryBuilder( $dbw )
-			->joinComment()
-			->where( [ 'rev_page' => $pageId ] )
-			->andWhere( $dbw->expr( 'rev_timestamp', '<=', $dbw->timestamp( $revisionRecord->getTimestamp() ) ) )
-			->orderBy( [ 'rev_timestamp', 'rev_id' ], SelectQueryBuilder::SORT_DESC )
-			->caller( __METHOD__ )
-			->fetchRow();
+		$pageId = $this->pages[$key]['id'];
 
-		$revisionRecord->setParentId( $previous ? (int)$previous->rev_id : 0 );
+		// A page that was made just now has no edits yet, so there is nothing that the edit can be the same as.
+		if ( !$this->pages[$key]['created'] ) {
+			$existing = $this->findSame( $pageId, $revision );
+			if ( $existing !== null ) {
+				$this->noteNewest( $key, $existing );
+				$this->saveIfNotBatching();
+				return new RemoteWritten( $pageId, (int)$existing->getId(), false );
+			}
+		}
+
+		$revisionRecord->setParentId( $this->findParentId( $key, $revisionRecord ) );
 		$revisionRecord->setPageId( $pageId );
 
 		if ( $preserveIds && !$this->revisionIdIsUsed( $revision->id ) ) {
 			$revisionRecord->setId( $revision->id );
 		}
 
-		$latestId = $page->getLatest();
-		$latest = $latestId ? $this->revisionStore->getRevisionById( $latestId, IDBAccessObject::READ_LATEST ) : null;
-
 		$inserted = $this->revisionStore->insertRevisionOn( $revisionRecord, $dbw );
-		if ( !$latest || $revisionRecord->getTimestamp() >= $latest->getTimestamp() ) {
-			$page->updateRevisionOn( $dbw, $inserted, $latestId ?: null );
+		if ( $this->usedIds !== null ) {
+			$this->usedIds[(int)$inserted->getId()] = true;
 		}
+
+		$known = &$this->pages[$key];
+		$time = $inserted->getTimestamp();
+		if ( $known['lastTime'] === null || $time >= $known['lastTime'] ) {
+			$known['lastTime'] = $time;
+			$known['lastId'] = (int)$inserted->getId();
+		}
+
+		unset( $known );
+		$this->noteNewest( $key, $inserted );
 
 		if ( $revision->tags ) {
 			$this->changeTagsStore->addTags( $revision->tags, null, $inserted->getId() );
 		}
 
+		$this->saveIfNotBatching();
+
 		return new RemoteWritten( $pageId, $inserted->getId(), true );
+	}
+
+	private function saveIfNotBatching(): void {
+		if ( !$this->batching ) {
+			$this->savePages();
+		}
+	}
+
+	/**
+	 * The edit that comes before one on its page, which is the newest edit with an earlier or the same time.
+	 * The edits of a batch come oldest first, so for most of them it is the one that was written just before, and
+	 * the page only has to be asked about the first. A page that was made just now has none before.
+	 */
+	private function findParentId( string $key, MutableRevisionRecord $revisionRecord ): int {
+		$known = $this->pages[$key];
+		$time = $revisionRecord->getTimestamp();
+
+		if ( $known['lastTime'] === null && $known['created'] ) {
+			return 0;
+		}
+
+		if (
+			$known['lastTime'] !== null &&
+			$known['lastId'] !== null &&
+			$time > $known['lastTime'] &&
+			( $known['latestTime'] === null || $time >= $known['latestTime'] )
+		) {
+			return $known['lastId'];
+		}
+
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$previous = $this->revisionStore->newSelectQueryBuilder( $dbw )
+			->joinComment()
+			->where( [ 'rev_page' => $known['id'] ] )
+			->andWhere( $dbw->expr( 'rev_timestamp', '<=', $dbw->timestamp( $time ) ) )
+			->orderBy( [ 'rev_timestamp', 'rev_id' ], SelectQueryBuilder::SORT_DESC )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		return $previous ? (int)$previous->rev_id : 0;
 	}
 
 	/**
@@ -325,8 +516,8 @@ class RemoteRevisionWriter {
 		return $revisionRecord;
 	}
 
-	/** Gives the ID of the edit that this wiki already has for the same time and text, if there is one. */
-	private function findSame( int $pageId, RemoteRevision $revision ): ?int {
+	/** Gives the edit that this wiki already has for the same time and text, if there is one. */
+	private function findSame( int $pageId, RemoteRevision $revision ): ?RevisionRecord {
 		if ( $revision->sha1 === '' ) {
 			return null;
 		}
@@ -345,7 +536,7 @@ class RemoteRevisionWriter {
 		foreach ( $ids as $id ) {
 			$existing = $this->revisionStore->getRevisionById( (int)$id, IDBAccessObject::READ_LATEST );
 			if ( $existing && RemoteHash::matches( (string)$existing->getSha1(), $revision->sha1 ) ) {
-				return (int)$id;
+				return $existing;
 			}
 		}
 
@@ -354,6 +545,10 @@ class RemoteRevisionWriter {
 
 	/** An ID is used by the edits of pages that exist and by those that were deleted. */
 	private function revisionIdIsUsed( int $id ): bool {
+		if ( $this->usedIds !== null ) {
+			return isset( $this->usedIds[$id] );
+		}
+
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
 
 		return (bool)$dbw->newSelectQueryBuilder()

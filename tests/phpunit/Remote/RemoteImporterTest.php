@@ -248,6 +248,34 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote import page' )->exists() );
 	}
 
+	public function testEditsOfAPageAreChainedAndThePageIsPointedAtTheNewest(): void {
+		$this->import( $this->newPages(), [], 3, [] );
+
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$rows = $this->getDb()->newSelectQueryBuilder()
+			->select( [ 'rev_id', 'rev_parent_id' ] )
+			->from( 'revision' )
+			->where( [ 'rev_page' => $title->getArticleID( Title::READ_LATEST ) ] )
+			->orderBy( 'rev_timestamp' )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		$rows = iterator_to_array( $rows, false );
+		$this->assertCount( 2, $rows );
+		$this->assertSame( 0, (int)$rows[0]->rev_parent_id );
+		$this->assertSame( (int)$rows[0]->rev_id, (int)$rows[1]->rev_parent_id );
+
+		$this->assertSame(
+			(int)$rows[1]->rev_id,
+			(int)$this->getDb()->newSelectQueryBuilder()
+				->select( 'page_latest' )
+				->from( 'page' )
+				->where( [ 'page_id' => $title->getArticleID( Title::READ_LATEST ) ] )
+				->caller( __METHOD__ )
+				->fetchField()
+		);
+	}
+
 	/** @return list<array<string, mixed>> */
 	private function newDeletedPages(): array {
 		return [ [

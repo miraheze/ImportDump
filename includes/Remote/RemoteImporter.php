@@ -9,7 +9,10 @@ use MediaWiki\Title\Title;
 use Miraheze\RequestImport\Request\RequestStage;
 use MediaWiki\User\ExternalUserNames;
 use Wikimedia\Timestamp\TimestampFormat;
+use function array_diff;
+use function array_keys;
 use function array_map;
+use function array_values;
 use function count;
 use function max;
 use function min;
@@ -125,31 +128,44 @@ class RemoteImporter {
 
 			$pages = [];
 			$revisions = [];
-			foreach ( $batch['revisions'] as $revision ) {
-				$latest = max( $latest, $revision->timestamp );
-				if ( isset( $imported[$revision->id] ) ) {
-					continue;
-				}
+			$this->writer->startBatch(
+				$preserveIds,
+				array_values( array_diff(
+					array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] ),
+					array_keys( $imported )
+				) )
+			);
 
-				$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
-				if ( $title instanceof Title ) {
-					$this->countUnsupported( $unsupported, $title, $revision );
-				}
+			try {
+				foreach ( $batch['revisions'] as $revision ) {
+					$latest = max( $latest, $revision->timestamp );
+					if ( isset( $imported[$revision->id] ) ) {
+						continue;
+					}
 
-				$written = $title instanceof Title ?
-					$this->writer->write( $title, $revision, $preserveIds, $userNames ) :
-					null;
+					$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
+					if ( $title instanceof Title ) {
+						$this->countUnsupported( $unsupported, $title, $revision );
+					}
 
-				if ( $written === null ) {
-					$skipped++;
-					continue;
-				}
+					$written = $title instanceof Title ?
+						$this->writer->write( $title, $revision, $preserveIds, $userNames ) :
+						null;
 
-				$pages[$revision->pageId] = $written->pageId;
-				$revisions[$revision->id] = $written->revisionId;
-				if ( $written->added ) {
-					$added++;
+					if ( $written === null ) {
+						$skipped++;
+						continue;
+					}
+
+					$pages[$revision->pageId] = $written->pageId;
+					$revisions[$revision->id] = $written->revisionId;
+					if ( $written->added ) {
+						$added++;
+					}
 				}
+			} finally {
+				// The pages are pointed at their newest edit once, here, and not for every edit.
+				$this->writer->finishBatch();
 			}
 
 			$done += count( $batch['revisions'] ) + $batch['skipped'];
