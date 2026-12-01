@@ -15,8 +15,8 @@ class RemoteCredentialStore {
 	public const int MAX_LENGTH = 255;
 
 	public function __construct(
-		private readonly CredentialCipher $cipher,
 		private readonly IConnectionProvider $connectionProvider,
+		private readonly CredentialCipher $cipher,
 	) {
 	}
 

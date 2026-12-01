@@ -24,8 +24,8 @@ class RemoteRequestSubmitter {
 
 	public function __construct(
 		private readonly IConnectionProvider $connectionProvider,
-		private readonly RemoteCredentialStore $credentialStore,
 		private readonly PreflightChecker $preflightChecker,
+		private readonly RemoteCredentialStore $credentialStore,
 		private readonly RemoteRequestStore $store,
 		private readonly ServiceOptions $options,
 	) {

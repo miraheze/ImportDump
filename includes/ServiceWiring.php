@@ -154,6 +154,14 @@ return [
 			$services->get( 'RequestImport.TargetStateProvider' )
 		);
 	},
+	'RequestImport.RemoteCredentialStore' => static function (
+		MediaWikiServices $services
+	): RemoteCredentialStore {
+		return new RemoteCredentialStore(
+			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.CredentialCipher' )
+		);
+	},
 	'RequestImport.RemoteFetcher' => static function ( MediaWikiServices $services ): RemoteFetcher {
 		return new HttpRemoteFetcher(
 			$services->getHttpRequestFactory(),
@@ -163,14 +171,6 @@ return [
 				$services->get( 'RequestImport.Config' )
 			),
 			false
-		);
-	},
-	'RequestImport.RemoteCredentialStore' => static function (
-		MediaWikiServices $services
-	): RemoteCredentialStore {
-		return new RemoteCredentialStore(
-			$services->get( 'RequestImport.CredentialCipher' ),
-			$services->getConnectionProvider()
 		);
 	},
 	'RequestImport.RemoteIdMap' => static function ( MediaWikiServices $services ): RemoteIdMap {
@@ -202,8 +202,8 @@ return [
 	): RemoteRequestSubmitter {
 		return new RemoteRequestSubmitter(
 			$services->getConnectionProvider(),
-			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.PreflightChecker' ),
+			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.RemoteRequestStore' ),
 			new ServiceOptions(
 				RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS,

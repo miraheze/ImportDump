@@ -234,10 +234,10 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 			$config,
 			$heartbeat,
 			$hookRunner,
+			$services->getService( 'RequestImport.RemoteImporter' ),
 			$this->getRequestManager( $id ),
 			$services->getJobQueueGroupFactory(),
-			$services->getWikiImporterFactory(),
-			$services->getService( 'RequestImport.RemoteImporter' )
+			$services->getWikiImporterFactory()
 		);
 
 		$this->assertTrue( $job->run() );

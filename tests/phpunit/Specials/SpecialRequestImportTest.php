@@ -1343,12 +1343,12 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 		$config = $services->getService( 'RequestImport.Config' );
 		$submitter = new RemoteRequestSubmitter(
 			$services->getConnectionProvider(),
-			$services->getService( 'RequestImport.RemoteCredentialStore' ),
 			new PreflightChecker(
 				new RemoteWikiClient( $fetcher ),
 				new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, $config ),
 				$services->getService( 'RequestImport.TargetStateProvider' )
 			),
+			$services->getService( 'RequestImport.RemoteCredentialStore' ),
 			$services->getService( 'RequestImport.RemoteRequestStore' ),
 			new ServiceOptions( RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS, $config )
 		);

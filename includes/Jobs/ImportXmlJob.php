@@ -86,10 +86,10 @@ class ImportXmlJob extends Job {
 		private readonly Config $config,
 		private readonly ImportHeartbeat $heartbeat,
 		private readonly HookRunner $hookRunner,
+		private readonly RemoteImporter $remoteImporter,
 		private readonly RequestManager $requestManager,
 		private readonly JobQueueGroupFactory $jobQueueGroupFactory,
 		private readonly WikiImporterFactory $wikiImporterFactory,
-		private readonly RemoteImporter $remoteImporter,
 	) {
 		parent::__construct( self::JOB_NAME, $params );
 
