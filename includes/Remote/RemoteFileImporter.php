@@ -172,10 +172,11 @@ class RemoteFileImporter {
 
 		$file = $this->repoGroup->getLocalRepo()->newFile( $title );
 		$comment = $version->comment;
+		$pageText = $version->comment;
 		$status = $file->upload(
 			$path,
 			$comment,
-			$comment,
+			$pageText,
 			0,
 			$props,
 			$timestamp,

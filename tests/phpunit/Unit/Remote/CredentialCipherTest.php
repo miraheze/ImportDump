@@ -5,7 +5,9 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Tests\Unit\Remote;
 
 use LogicException;
+use MediaWiki\Config\ServiceOptions;
 use MediaWikiUnitTestCase;
+use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Remote\CredentialCipher;
 use function base64_decode;
 use function base64_encode;
@@ -19,8 +21,15 @@ class CredentialCipherTest extends MediaWikiUnitTestCase {
 
 	private const SECRET = 'a long and random secret for the tests';
 
+	private function newCipher( string $secret ): CredentialCipher {
+		return new CredentialCipher( new ServiceOptions(
+			CredentialCipher::CONSTRUCTOR_OPTIONS,
+			[ ConfigNames::RemoteCredentialSecret => $secret ]
+		) );
+	}
+
 	public function testPasswordIsReadBack(): void {
-		$cipher = new CredentialCipher( self::SECRET );
+		$cipher = $this->newCipher( self::SECRET );
 
 		$stored = $cipher->encrypt( 5, 'Name@Import', 'hunter2' );
 
@@ -29,7 +38,7 @@ class CredentialCipherTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testSamePasswordIsStoredDifferentlyEachTime(): void {
-		$cipher = new CredentialCipher( self::SECRET );
+		$cipher = $this->newCipher( self::SECRET );
 
 		$this->assertNotSame(
 			$cipher->encrypt( 5, 'Name@Import', 'hunter2' ),
@@ -38,7 +47,7 @@ class CredentialCipherTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testPasswordCannotBeMovedToAnotherRequestOrName(): void {
-		$cipher = new CredentialCipher( self::SECRET );
+		$cipher = $this->newCipher( self::SECRET );
 		$stored = $cipher->encrypt( 5, 'Name@Import', 'hunter2' );
 
 		$this->assertNull( $cipher->decrypt( 6, 'Name@Import', $stored ) );
@@ -46,13 +55,13 @@ class CredentialCipherTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testAnotherSecretCannotReadIt(): void {
-		$stored = new CredentialCipher( self::SECRET )->encrypt( 5, 'Name@Import', 'hunter2' );
+		$stored = $this->newCipher( self::SECRET )->encrypt( 5, 'Name@Import', 'hunter2' );
 
-		$this->assertNull( new CredentialCipher( 'another secret' )->decrypt( 5, 'Name@Import', $stored ) );
+		$this->assertNull( $this->newCipher( 'another secret' )->decrypt( 5, 'Name@Import', $stored ) );
 	}
 
 	public function testChangedOrBrokenTextIsNotRead(): void {
-		$cipher = new CredentialCipher( self::SECRET );
+		$cipher = $this->newCipher( self::SECRET );
 		$raw = base64_decode( $cipher->encrypt( 5, 'Name@Import', 'hunter2' ), true );
 		$raw[strlen( $raw ) - 1] ^= "\x01";
 
@@ -63,7 +72,7 @@ class CredentialCipherTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testWithoutASecretNothingIsEncrypted(): void {
-		$cipher = new CredentialCipher( '' );
+		$cipher = $this->newCipher( '' );
 
 		$this->assertFalse( $cipher->isConfigured() );
 		$this->expectException( LogicException::class );

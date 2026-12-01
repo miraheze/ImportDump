@@ -4,6 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Tests\Remote;
 
+use MediaWiki\Config\ServiceOptions;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Status\Status;
 use MediaWiki\WikiMap\WikiMap;
@@ -70,6 +71,13 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 				],
 			] ),
 		] ) );
+	}
+
+	private function newCipher( string $secret ): CredentialCipher {
+		return new CredentialCipher( new ServiceOptions(
+			CredentialCipher::CONSTRUCTOR_OPTIONS,
+			[ ConfigNames::RemoteCredentialSecret => $secret ]
+		) );
 	}
 
 	private function getSubmitter(): RemoteRequestSubmitter {
@@ -172,7 +180,7 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 
 	public function testLoginIsKeptEncryptedForTheRequest(): void {
 		$this->useWiki( self::TARGET_LICENSE );
-		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( 'a long and random secret' ) );
+		$this->setService( 'RequestImport.CredentialCipher', $this->newCipher( 'a long and random secret' ) );
 
 		$status = $this->submitWithLogin( new RemoteCredentials( 'Name@Import', 'hunter2' ) );
 		$this->assertStatusGood( $status );
@@ -196,7 +204,7 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 
 	public function testLoginIsRefusedWithoutASecret(): void {
 		$this->useWiki( self::TARGET_LICENSE );
-		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( '' ) );
+		$this->setService( 'RequestImport.CredentialCipher', $this->newCipher( '' ) );
 
 		$status = $this->submitWithLogin( new RemoteCredentials( 'Name@Import', 'hunter2' ) );
 
@@ -206,7 +214,7 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 
 	public function testLoginThatIsTooLongIsRefused(): void {
 		$this->useWiki( self::TARGET_LICENSE );
-		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( 'a long and random secret' ) );
+		$this->setService( 'RequestImport.CredentialCipher', $this->newCipher( 'a long and random secret' ) );
 
 		$status = $this->submitWithLogin( new RemoteCredentials( 'Name@Import', str_repeat( 'a', 256 ) ) );
 
@@ -216,7 +224,7 @@ class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 
 	public function testLoginIsRemovedWhenTheRequestIsComplete(): void {
 		$this->useWiki( self::TARGET_LICENSE );
-		$this->setService( 'RequestImport.CredentialCipher', new CredentialCipher( 'a long and random secret' ) );
+		$this->setService( 'RequestImport.CredentialCipher', $this->newCipher( 'a long and random secret' ) );
 
 		$requestId = (int)$this->submitWithLogin( new RemoteCredentials( 'Name@Import', 'hunter2' ) )->getValue();
 
