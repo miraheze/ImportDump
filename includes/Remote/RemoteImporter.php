@@ -358,6 +358,7 @@ class RemoteImporter {
 	 * @param RemoteWikiInfo $info
 	 * @param RemoteRequest $remote
 	 * @param string $target
+	 * @param bool $preserveIds Whether the edits keep the IDs that they have on the imported wiki.
 	 * @param ExternalUserNames $userNames
 	 * @param callable(int, int): void $onBatch
 	 * @param int $total

@@ -40,6 +40,15 @@ final readonly class RemoteImportOptions {
 	];
 
 	/**
+	 * @param bool $abuseFilters
+	 * @param bool $clearWiki Whether the wiki to import into is emptied first.
+	 * @param bool $deleted
+	 * @param bool $interlanguage
+	 * @param bool $interwiki
+	 * @param bool $logs
+	 * @param bool $preserveIds
+	 * @param bool $protections
+	 * @param bool $skipComments
 	 * @param list<int> $namespaces The namespaces to import the pages of, or none to import all of them.
 	 * @param list<string> $logTypes The types of logs to import, or none to import all of them.
 	 */
