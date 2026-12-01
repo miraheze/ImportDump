@@ -50,6 +50,7 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
+	 * @param string $body
 	 * @param array<string, mixed> $version Changes to what the wiki says about the only version of the file.
 	 */
 	private function import( string $body, array $version ): RemoteImportResult {

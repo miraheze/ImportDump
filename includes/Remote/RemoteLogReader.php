@@ -22,6 +22,8 @@ class RemoteLogReader {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
+	 * @param string $type
 	 * @param ?string $since Only the lines from this time on, as the wiki writes a time, or null for all of them.
 	 * @return Generator<int, array{entries: list<RemoteLogEntry>, skipped: int}> The lines of each answer, and how
 	 *  many of them could not be read.

@@ -72,6 +72,7 @@ class HttpRemoteFetcher implements RemoteFetcher {
 	}
 
 	/**
+	 * @param string $url
 	 * @param ?array<string, string|int> $fields What to send, or null to only read the address.
 	 * @param ?string $path Where to save the answer, or null to give it back.
 	 * @param int $limit The most bytes of the answer.

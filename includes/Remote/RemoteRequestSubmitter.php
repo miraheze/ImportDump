@@ -34,7 +34,10 @@ class RemoteRequestSubmitter {
 	}
 
 	/**
+	 * @param User $user
 	 * @param string $source The address of the wiki to import.
+	 * @param string $target
+	 * @param string $reason
 	 * @param RemoteImportOptions $requested What the requester asked for, of which only what is
 	 *  allowed is kept.
 	 * @param ?RemoteCredentials $credentials The login to read the wiki with, or null to read it without.

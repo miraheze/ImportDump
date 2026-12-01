@@ -114,6 +114,8 @@ class RemoteRevisionWriter {
 	/**
 	 * Gives what is known about the page of a title, which is looked up the first time that the page is needed.
 	 *
+	 * @param Title $title
+	 * @param RemoteRevision $revision
 	 * @param bool $preserveIds Whether a page that is made takes the ID that it has on the imported wiki.
 	 * @return ?string The key of the page in what is known, or null if the page could not be made.
 	 */
@@ -167,8 +169,11 @@ class RemoteRevisionWriter {
 	}
 
 	/**
+	 * @param Title $title
+	 * @param RemoteRevision $revision
 	 * @param bool $preserveIds Whether the page and the edit get the IDs that they have on the imported
 	 *  wiki. An ID that is already used here is not taken, and the page or the edit gets a new one.
+	 * @param ExternalUserNames $userNames
 	 * @return ?RemoteWritten What was made, or null if the edit cannot be made on this wiki.
 	 */
 	public function write(
@@ -275,8 +280,11 @@ class RemoteRevisionWriter {
 	 * Puts an edit of a page that was deleted on the imported wiki into the archive, where it can be
 	 * restored from. The page does not need to exist, and is not made.
 	 *
+	 * @param Title $title
+	 * @param RemoteRevision $revision
 	 * @param bool $preserveIds Whether the edit, and the page it belonged to, keep the IDs that they had on the
 	 *  imported wiki. An ID of an edit that is already used here is not taken.
+	 * @param ExternalUserNames $userNames
 	 * @return ?RemoteWritten What was made, or null if the edit cannot be made on this wiki. The page ID is 0.
 	 */
 	public function writeDeleted(

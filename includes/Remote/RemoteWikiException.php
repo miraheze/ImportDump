@@ -12,6 +12,8 @@ use RuntimeException;
 final class RemoteWikiException extends RuntimeException {
 
 	/**
+	 * @param PreflightProblemKind $kind
+	 * @param string $message
 	 * @param bool $transient Whether trying again later can work, as for a timeout or a wiki that is busy.
 	 * @param ?int $retryAfter How many seconds the wiki asked to wait before trying again.
 	 */

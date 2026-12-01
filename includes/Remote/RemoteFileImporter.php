@@ -60,7 +60,9 @@ class RemoteFileImporter {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
 	 * @param array<int, array{name: string, canonical: string, content: bool}> $namespaces Those of the wiki.
+	 * @param ExternalUserNames $userNames
 	 * @param ?string $since Only the files with a version from this time on, or null for all of them.
 	 * @param callable(string, int): void $onFile Called after each file has been done, with the time of the newest
 	 *  version that was read so far, as the wiki writes it, and how many files are done. It is the time to commit.

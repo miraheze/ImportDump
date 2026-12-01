@@ -40,6 +40,7 @@ class RemoteWikiClient {
 	/**
 	 * Finds the API of the wiki that an address belongs to, and reads what the wiki says about itself.
 	 *
+	 * @param string $url
 	 * @param ?RemoteCredentials $credentials The login to read the wiki with, or null to read it without.
 	 *  A login is only sent to the wiki that the address is on, whatever that wiki links to.
 	 * @throws RemoteWikiException If there is no wiki that can be read.
@@ -111,6 +112,8 @@ class RemoteWikiClient {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param string $apiUrl
 	 * @param array<string, string|int> $params
 	 * @return array<string, mixed>
 	 * @throws RemoteWikiException

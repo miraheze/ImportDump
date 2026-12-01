@@ -28,6 +28,10 @@ class RemoteExtrasImporter {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
+	 * @param string $target
 	 * @param callable(): void $onBatch Called after each batch has been written, which is the time to commit.
 	 * @throws RemoteWikiException If the wiki cannot be read any more.
 	 */
@@ -64,6 +68,8 @@ class RemoteExtrasImporter {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param RemoteWikiInfo $info
 	 * @param callable(): void $onBatch
 	 * @return array{int, int} How many restrictions were put on pages and titles, and how many had none put on.
 	 */
@@ -102,6 +108,8 @@ class RemoteExtrasImporter {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param RemoteWikiInfo $info
 	 * @param callable(): void $onBatch
 	 * @return array{int, int} How many prefixes were added, and how many were not.
 	 */
@@ -123,6 +131,10 @@ class RemoteExtrasImporter {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
+	 * @param string $target
 	 * @param callable(): void $onBatch
 	 * @return array{int, int} How many filters were added, and how many were not.
 	 */

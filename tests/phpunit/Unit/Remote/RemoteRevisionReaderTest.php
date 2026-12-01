@@ -40,7 +40,11 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		return self::API . '?' . http_build_query( $params );
 	}
 
-	/** @param list<int> $revisionIds */
+	/**
+	 * @param int $pageId
+	 * @param list<int> $revisionIds
+	 * @return array<string, mixed>
+	 */
 	private function newPage( int $pageId, array $revisionIds ): array {
 		$revisions = [];
 		foreach ( $revisionIds as $id ) {
@@ -113,7 +117,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
 
 		try {
-			$this->assertEmpty( iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false ) );
+			$this->assertSame( [], iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false ) );
 			$this->fail( 'The error was ignored' );
 		} catch ( RemoteWikiException $e ) {
 			$this->assertSame( PreflightProblemKind::PermissionDenied, $e->kind );

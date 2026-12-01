@@ -296,7 +296,13 @@ class RemoteImporter {
 	 * Puts the edits of the pages that were deleted in the archive. A page that was deleted lately can have edits
 	 * that are much older, so all of them are read each time, and those that are here already are left out.
 	 *
+	 * @param RemoteFetcher $fetcher
+	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
+	 * @param string $target
+	 * @param ExternalUserNames $userNames
 	 * @param callable(int, int): void $onBatch
+	 * @param int $total
 	 * @param array<string, int> $unsupported What cannot be kept, by name, which this adds to.
 	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
 	 */
@@ -374,6 +380,9 @@ class RemoteImporter {
 	/**
 	 * Remembers how far a part was read, if that is further than before.
 	 *
+	 * @param string $source
+	 * @param string $target
+	 * @param RemoteSyncKind $kind
 	 * @param string $latest The newest time that was read, as the wiki writes it, or empty if there was none.
 	 * @param ?string $before How far the part was read before this import.
 	 */

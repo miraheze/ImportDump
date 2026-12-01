@@ -53,6 +53,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @param list<array<string, mixed>> $pages
+	 * @param int $revisions
 	 * @param array<string, list<array<string, mixed>>> $logs The lines of the logs, by type.
 	 * @return array<string, string>
 	 */
@@ -131,6 +132,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * @param list<array<string, mixed>> $pages
 	 * @param array<string, bool> $options
+	 * @param int $revisions
 	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
 	 */
@@ -141,9 +143,11 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * @param list<array<string, mixed>> $pages
 	 * @param array<string, bool> $options
+	 * @param int $revisions
 	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @param ?callable(): bool $shouldStop
 	 * @param ?callable(RequestStage): void $onStage
+	 * @param bool $pagesDone
 	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
 	 */
 	private function importWith(
@@ -374,7 +378,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
 		$this->assertSame( 777, $title->getArticleID( IDBAccessObject::READ_LATEST ) );
 		$this->assertSame( 901, $title->getLatestRevID( IDBAccessObject::READ_LATEST ) );
-		$this->assertSame( 778, Title::makeTitle( NS_MAIN, 'Remote other page' )->getArticleID( IDBAccessObject::READ_LATEST ) );
+		$other = Title::makeTitle( NS_MAIN, 'Remote other page' );
+		$this->assertSame( 778, $other->getArticleID( IDBAccessObject::READ_LATEST ) );
 	}
 
 	public function testIdsAreNotKeptUnlessAskedFor(): void {

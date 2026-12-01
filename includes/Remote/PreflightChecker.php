@@ -39,6 +39,9 @@ class PreflightChecker {
 	 * Checks whether the wiki at an address can be imported into a wiki, without importing anything.
 	 * The requester needs an account on the target wiki.
 	 *
+	 * @param string $url
+	 * @param string $target
+	 * @param string $userName
 	 * @param ?RemoteCredentials $credentials The login to read the wiki with, or null to read it without.
 	 */
 	public function check(

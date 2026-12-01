@@ -21,8 +21,11 @@ class RemoteLogWriter {
 	}
 
 	/**
+	 * @param Title $title
+	 * @param RemoteLogEntry $entry
 	 * @param bool $preserveIds Whether the line gets the ID that it has on the imported wiki, if this wiki
 	 *  does not use that ID yet.
+	 * @param ExternalUserNames $userNames
 	 * @return int The ID of the line on this wiki.
 	 */
 	public function write(

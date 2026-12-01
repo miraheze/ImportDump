@@ -22,6 +22,7 @@ class RemoteRevisionReader {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
 	 * @param ?string $since Only the edits from this time on, as the wiki writes a time, or null for all of them.
 	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}> The edits of each answer, and how
 	 *  many of them could not be read.
@@ -45,6 +46,8 @@ class RemoteRevisionReader {
 	}
 
 	/**
+	 * @param RemoteFetcher $fetcher
+	 * @param string $apiUrl
 	 * @param string $list The list to read, which is the same for the edits of pages that exist and that do not.
 	 * @param string $prefix What the parameters of that list start with.
 	 * @param ?string $since Only the edits from this time on, or null for all of them.
