@@ -66,4 +66,43 @@ class RemotePlatformTest extends MediaWikiUnitTestCase {
 		$this->assertSame( 0, $platform->delay );
 		$this->assertSame( [], $platform->retryDelays );
 	}
+
+	/** @dataProvider provideFileUrls */
+	public function testFileUrlIsAskedForTheOriginalOnFandomOnly( string $wiki, string $url, string $expected ): void {
+		$this->assertSame( $expected, RemotePlatforms::find( $wiki )->getFileUrl( $url ) );
+	}
+
+	public static function provideFileUrls(): array {
+		return [
+			'fandom without a query' => [
+				'https://terraria.fandom.com/wiki/Main_Page',
+				'https://static.wikia.nocookie.net/terraria/images/a/a1/A.png/revision/latest',
+				'https://static.wikia.nocookie.net/terraria/images/a/a1/A.png/revision/latest?format=original',
+			],
+			'fandom with a query' => [
+				'https://terraria.fandom.com/wiki/Main_Page',
+				'https://static.wikia.nocookie.net/terraria/images/a/a1/A.png/revision/latest?cb=1',
+				'https://static.wikia.nocookie.net/terraria/images/a/a1/A.png/revision/latest?cb=1&format=original',
+			],
+			'fandom webp is left as it is' => [
+				'https://terraria.fandom.com/wiki/Main_Page',
+				'https://static.wikia.nocookie.net/terraria/images/a/a1/A.webp/revision/latest',
+				'https://static.wikia.nocookie.net/terraria/images/a/a1/A.webp/revision/latest',
+			],
+			'another service' => [
+				'https://terraria.wiki.gg/wiki/Terraria_Wiki',
+				'https://terraria.wiki.gg/images/A.png',
+				'https://terraria.wiki.gg/images/A.png',
+			],
+		];
+	}
+
+	public function testOnlyFandomHasLinkedVideos(): void {
+		$fandom = RemotePlatforms::find( 'https://terraria.fandom.com/wiki/Main_Page' );
+
+		$this->assertTrue( $fandom->isLinkedVideo( 'video/youtube', 'VIDEO' ) );
+		$this->assertTrue( $fandom->isLinkedVideo( 'video/youtube', 'video' ) );
+		$this->assertFalse( $fandom->isLinkedVideo( 'video/ogg', 'VIDEO' ) );
+		$this->assertFalse( RemotePlatform::newGeneric()->isLinkedVideo( 'video/youtube', 'VIDEO' ) );
+	}
 }

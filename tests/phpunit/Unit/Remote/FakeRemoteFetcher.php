@@ -16,6 +16,9 @@ class FakeRemoteFetcher implements RemoteFetcher {
 	/** @var list<string> */
 	public array $requested = [];
 
+	/** @var array<string, ?string> What each file was asked to be downloaded as, by address. */
+	public array $accepted = [];
+
 	/** @var list<array{url: string, fields: array<string, string|int>}> */
 	public array $posted = [];
 
@@ -51,7 +54,9 @@ class FakeRemoteFetcher implements RemoteFetcher {
 	}
 
 	/** @inheritDoc */
-	public function download( string $url, string $path, int $maxBytes ): void {
+	public function download( string $url, string $path, int $maxBytes, ?string $accept ): void {
+		$this->accepted[$url] = $accept;
+
 		$body = $this->fetch( $url );
 		if ( strlen( $body ) > $maxBytes ) {
 			throw new RemoteWikiException( PreflightProblemKind::BadResponse, "The answer of $url is too big" );

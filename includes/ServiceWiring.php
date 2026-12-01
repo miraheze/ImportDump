@@ -46,6 +46,7 @@ use Miraheze\RequestImport\Remote\RemoteTitleMapper;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteUserResolver;
 use Miraheze\RequestImport\Remote\RemoteVerifier;
+use Miraheze\RequestImport\Remote\RemoteWikiCleaner;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
@@ -181,12 +182,17 @@ return [
 		$connectionProvider = $services->getConnectionProvider();
 		$fileReader = new RemoteFileReader( $client );
 		$idMap = $services->get( 'RequestImport.RemoteIdMap' );
+		$syncState = new RemoteSyncState( $connectionProvider );
 		$titleMapper = new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() );
 		$userResolver = new RemoteUserResolver( $services->getUserFactory() );
 
 		// Filters can only be added to a wiki that has the extension for them.
 		$abuseFilterWriter = ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' ) ?
-			new RemoteAbuseFilterWriter( AbuseFilterServices::getFilterStore( $services ) ) :
+			new RemoteAbuseFilterWriter(
+				$services->getActorNormalization(),
+				$connectionProvider,
+				AbuseFilterServices::getFilterStore( $services )
+			) :
 			null;
 
 		return new RemoteImporter(
@@ -213,6 +219,7 @@ return [
 				$titleMapper
 			),
 			new RemoteFileImporter(
+				$connectionProvider,
 				$services->getMimeAnalyzer(),
 				$fileReader,
 				$userResolver,
@@ -239,8 +246,9 @@ return [
 				$services->getSlotRoleRegistry(),
 				$services->getWikiPageFactory()
 			),
-			new RemoteSyncState( $connectionProvider ),
+			$syncState,
 			new RemoteTargetPreparer(
+				$services->getConnectionProvider(),
 				$services->get( 'RequestImport.HookRunner' ),
 				$services->getNamespaceInfo()
 			),
@@ -252,6 +260,7 @@ return [
 				$client,
 				$services->getRevisionStore()
 			),
+			$services->get( 'RequestImport.RemoteWikiCleaner' ),
 			$client
 		);
 	},
@@ -267,6 +276,7 @@ return [
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.RemoteRequestStore' ),
 			new RemoteTargetPreparer(
+				$services->getConnectionProvider(),
 				$services->get( 'RequestImport.HookRunner' ),
 				$services->getNamespaceInfo()
 			),
@@ -274,6 +284,14 @@ return [
 				RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )
 			)
+		);
+	},
+	'RequestImport.RemoteWikiCleaner' => static function ( MediaWikiServices $services ): RemoteWikiCleaner {
+		return new RemoteWikiCleaner(
+			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.RemoteIdMap' ),
+			$services->getRepoGroup(),
+			new RemoteSyncState( $services->getConnectionProvider() )
 		);
 	},
 	'RequestImport.RemoteWikiClient' => static function ( MediaWikiServices $services ): RemoteWikiClient {

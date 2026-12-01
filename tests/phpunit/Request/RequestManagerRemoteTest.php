@@ -32,7 +32,7 @@ class RequestManagerRemoteTest extends MediaWikiIntegrationTestCase {
 		$this->isolateFromManageWiki();
 
 		$this->overrideConfigValues( [
-			MainConfigNames::LocalDatabases => [ 'requestimporttest' ],
+			MainConfigNames::LocalDatabases => [ WikiMap::getCurrentWikiId() ],
 			MainConfigNames::VirtualDomainsMapping => [
 				'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
 			],
@@ -40,6 +40,10 @@ class RequestManagerRemoteTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function addRequest( RequestType $type, int $ageInDays ): RequestManager {
+		return $this->addRequestWithStatus( $type, $ageInDays, RequestStatus::Pending );
+	}
+
+	private function addRequestWithStatus( RequestType $type, int $ageInDays, RequestStatus $status ): RequestManager {
 		$dbw = $this->getServiceContainer()->getConnectionProvider()
 			->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
 
@@ -47,9 +51,9 @@ class RequestManagerRemoteTest extends MediaWikiIntegrationTestCase {
 			->insertInto( 'import_requests' )
 			->row( [
 				'request_source' => 'https://example.org/w/api.php',
-				'request_target' => 'requestimporttest',
+				'request_target' => WikiMap::getCurrentWikiId(),
 				'request_reason' => 'test',
-				'request_status' => RequestStatus::Pending->value,
+				'request_status' => $status->value,
 				'request_type' => $type->value,
 				'request_actor' => $this->getTestUser()->getUser()->getActorId(),
 				'request_timestamp' => $dbw->timestamp(
@@ -66,8 +70,8 @@ class RequestManagerRemoteTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testRequestHasNoFileToExpire(): void {
-		$this->overrideConfigValue( ConfigNames::FileExpiryDays, 30 );
-		$manager = $this->addRequest( RequestType::Remote, 400 );
+		$this->overrideConfigValue( ConfigNames::FileExpiryDays, [ 'declined' => 30 ] );
+		$manager = $this->addRequestWithStatus( RequestType::Remote, 400, RequestStatus::Declined );
 
 		$this->assertSame( RequestType::Remote, $manager->getType() );
 		$this->assertTrue( $manager->isPastFileExpiry() );

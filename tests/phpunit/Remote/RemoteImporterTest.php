@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Tests\Remote;
 
 use MediaWiki\Content\TextContent;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
@@ -14,13 +15,14 @@ use Miraheze\RequestImport\Remote\RemoteIdType;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteImportResult;
-use Miraheze\RequestImport\Remote\RemoteLogParams;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Remote\RemoteTimeLimitReached;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
 use Wikimedia\Rdbms\IDBAccessObject;
 use function array_map;
+use function array_merge;
+use function array_values;
 use function http_build_query;
 use function iterator_to_array;
 use function json_encode;
@@ -37,14 +39,18 @@ use const NS_MAIN;
  */
 class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
-	private const API = 'https://example.org/w/api.php';
-	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
+	use TempUserTestTrait;
+
+	private const string API = 'https://example.org/w/api.php';
+	private const string QUERY = self::API . '?action=query&format=json&formatversion=2';
 
 	/** @var list<array<string, mixed>> What the wiki answers for its deleted pages. */
 	private array $deleted = [];
 
 	protected function setUp(): void {
 		parent::setUp();
+
+		$this->disableAutoCreateTempUser();
 
 		$this->overrideConfigValue( MainConfigNames::VirtualDomainsMapping, [
 			'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
@@ -59,19 +65,16 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	 */
 	private function newResponses( array $pages, int $revisions, array $logs ): array {
 		$responses = [];
-		foreach ( RemoteLogParams::TYPES as $type ) {
-			$query = http_build_query( [
-				'list' => 'logevents',
-				'ledir' => 'newer',
-				'lelimit' => 500,
-				'leprop' => 'ids|title|type|user|timestamp|comment|details|tags',
-				'letype' => $type,
-			] );
+		$query = http_build_query( [
+			'list' => 'logevents',
+			'ledir' => 'newer',
+			'lelimit' => 500,
+			'leprop' => 'ids|title|type|user|timestamp|comment|details|tags',
+		] );
 
-			$responses[self::QUERY . '&' . $query] = json_encode( [
-				'query' => [ 'logevents' => $logs[$type] ?? [] ],
-			] );
-		}
+		$responses[self::QUERY . '&' . $query] = json_encode( [
+			'query' => [ 'logevents' => array_merge( ...array_values( $logs ) ) ],
+		] );
 
 		return $responses + [
 			self::QUERY . '&list=alldeletedrevisions' => json_encode( [
@@ -382,6 +385,35 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 778, $other->getArticleID( IDBAccessObject::READ_LATEST ) );
 	}
 
+	public function testIdsAreNotKeptOnAWikiWithContentUnlessItIsEmptiedFirst(): void {
+		$this->editPage( 'Existing page', 'Text' );
+
+		$this->import( $this->newPages(), [ 'preserveids' => true ], 3, [] );
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$this->assertNotSame( 777, $title->getArticleID( IDBAccessObject::READ_LATEST ) );
+	}
+
+	public function testWikiIsEmptiedFirstWhenAskedFor(): void {
+		$this->editPage( 'Existing page', 'Text' );
+
+		$this->import( $this->newPages(), [ 'clearwiki' => true, 'preserveids' => true ], 3, [] );
+
+		$existing = Title::makeTitle( NS_MAIN, 'Existing page' );
+		$this->assertSame( 0, $existing->getArticleID( IDBAccessObject::READ_LATEST ) );
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$this->assertSame( 777, $title->getArticleID( IDBAccessObject::READ_LATEST ) );
+	}
+
+	public function testWikiIsEmptiedOnlyOnceForARequest(): void {
+		$this->import( $this->newPages(), [ 'clearwiki' => true ], 3, [] );
+		$this->editPage( 'Later page', 'Text' );
+
+		$this->import( $this->newPages(), [ 'clearwiki' => true ], 3, [] );
+
+		$later = Title::makeTitle( NS_MAIN, 'Later page' );
+		$this->assertGreaterThan( 0, $later->getArticleID( IDBAccessObject::READ_LATEST ) );
+	}
+
 	public function testIdsAreNotKeptUnlessAskedFor(): void {
 		$this->import( $this->newPages(), [], 3, [] );
 
@@ -460,9 +492,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 				'comment' => 'Deleted it',
 				'params' => [],
 			], [
+				// A wiki leaves out the page when it hides what was done.
 				'logid' => 42,
-				'ns' => 0,
-				'title' => 'Hidden',
 				'type' => 'delete',
 				'action' => 'delete',
 				'actionhidden' => true,
@@ -474,11 +505,11 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	/** @return list<object> */
 	private function getLogRows(): array {
 		return iterator_to_array( $this->getDb()->newSelectQueryBuilder()
-			->select( [ 'log_id', 'log_type', 'log_action', 'log_title', 'log_params' ] )
+			->select( [ 'log_id', 'log_type', 'log_action', 'log_title', 'log_params', 'log_deleted' ] )
 			->from( 'logging' )
 			->where( [
 				'log_type' => [ 'move', 'delete' ],
-				'log_title' => [ 'Remote_import_page', 'Remote_other_page' ],
+				'log_title' => [ 'Remote_import_page', 'Remote_other_page', '' ],
 			] )
 			->orderBy( 'log_timestamp' )
 			->caller( __METHOD__ )
@@ -495,23 +526,25 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	public function testLogsAreImportedWhenAskedFor(): void {
 		[ $result ] = $this->import( $this->newPages(), [ 'logs' => true ], 3, $this->newLogs() );
 
-		$this->assertSame( 2, $result->logsAdded );
-		$this->assertSame( 1, $result->logsSkipped );
+		$this->assertSame( 3, $result->logsAdded );
+		$this->assertSame( 0, $result->logsSkipped );
 
 		$rows = $this->getLogRows();
-		$this->assertCount( 2, $rows );
+		$this->assertCount( 3, $rows );
 		$this->assertSame( 'move', $rows[0]->log_type );
 		$this->assertSame(
-			[ '4::target' => 'Remote moved page', '5::noredir' => '1' ],
+			[ '4::target' => 'Remote moved page', '5::noredir' => 1 ],
 			unserialize( $rows[0]->log_params )
 		);
 		$this->assertSame( 'delete', $rows[1]->log_type );
+		$this->assertSame( '', $rows[2]->log_title );
+		$this->assertSame( 1, (int)$rows[2]->log_deleted );
 	}
 
 	public function testLogsKeepTheirIdsWhenAskedFor(): void {
 		$this->import( $this->newPages(), [ 'logs' => true, 'preserveids' => true ], 3, $this->newLogs() );
 
-		$this->assertSame( [ '40', '41' ], array_map( static fn ( $row ) => $row->log_id, $this->getLogRows() ) );
+		$this->assertSame( [ '40', '41', '42' ], array_map( static fn ( object $row ): string|int => $row->log_id, $this->getLogRows() ) );
 	}
 
 	public function testLogsAreNotAddedTwice(): void {
@@ -519,6 +552,6 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $this->newPages(), [ 'logs' => true ], 3, $this->newLogs() );
 
 		$this->assertSame( 0, $result->logsAdded );
-		$this->assertCount( 2, $this->getLogRows() );
+		$this->assertCount( 3, $this->getLogRows() );
 	}
 }

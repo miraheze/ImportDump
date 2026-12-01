@@ -136,6 +136,16 @@ class RemoteIdMap {
 		return $this->getMany( $source, $target, $type, [ $remoteId ] )[$remoteId] ?? null;
 	}
 
+	/** Forgets everything that was imported into a target wiki, from any wiki. */
+	public function clearTarget( string $target ): void {
+		$this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN )
+			->newDeleteQueryBuilder()
+			->deleteFrom( 'import_remote_map' )
+			->where( [ 'map_target' => $target ] )
+			->caller( __METHOD__ )
+			->execute();
+	}
+
 	/** Forgets everything that was imported from a wiki into a target wiki, for importing it from scratch. */
 	public function clear( string $source, string $target ): void {
 		$this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN )

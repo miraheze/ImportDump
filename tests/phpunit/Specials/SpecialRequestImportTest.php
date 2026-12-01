@@ -1283,6 +1283,8 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 	 * @covers ::getRemoteFields
 	 */
 	public function testRemoteFieldsAreOnlyThereWhenRemoteImportsAreEnabled(): void {
+		$this->overrideConfigValue( ConfigNames::EnableRemoteImports, false );
+
 		$page = TestingAccessWrapper::newFromObject( $this->specialRequestImport );
 		$this->assertArrayNotHasKey( 'RemoteImport', $page->getFormFields() );
 
@@ -1353,6 +1355,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getService( 'RequestImport.RemoteCredentialStore' ),
 			$services->getService( 'RequestImport.RemoteRequestStore' ),
 			new RemoteTargetPreparer(
+				$services->getConnectionProvider(),
 				$services->getService( 'RequestImport.HookRunner' ),
 				$services->getNamespaceInfo()
 			),

@@ -221,7 +221,6 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$params = [];
 		foreach ( $rows as $row ) {
 			'@phan-var stdClass $row';
-			// @phan-suppress-next-line SecurityCheck-PHPSerializeInjection Classes are not allowed
 			$params[$row->log_action] = LogEntryBase::extractParams( $row->log_params );
 		}
 
@@ -788,7 +787,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$realFactory = $this->getServiceContainer()->getActorStoreFactory();
 		$actorStoreFactory = $this->createMock( ActorStoreFactory::class );
 		$actorStoreFactory->method( 'getUserIdentityLookup' )->willReturnCallback(
-			function ( string|false $wikiId ) use ( $realFactory ) {
+			function ( string|false $wikiId ) use ( $realFactory ): UserIdentityLookup {
 				$this->assertNotSame( 'requestimporttest', $wikiId );
 				return $realFactory->getUserIdentityLookup( $wikiId );
 			}

@@ -12,7 +12,6 @@ class HookRunner implements
 	RequestImportCreateNamespacesHook,
 	RequestImportGetTargetStateHook,
 	RequestImportImagesGetFilesHook,
-	RequestImportIsTargetEmptyHook,
 	RequestImportStatusUpdateHook,
 	RequestImportXmlGetFileHook
 {
@@ -60,15 +59,6 @@ class HookRunner implements
 		$this->container->run(
 			'RequestImportImagesGetFiles',
 			[ $directory, $requestManager, $offset, $limit ],
-			[ 'abortable' => false ]
-		);
-	}
-
-	/** @inheritDoc */
-	public function onRequestImportIsTargetEmpty( string $target, ?bool &$empty ): void {
-		$this->container->run(
-			'RequestImportIsTargetEmpty',
-			[ $target, &$empty ],
 			[ 'abortable' => false ]
 		);
 	}

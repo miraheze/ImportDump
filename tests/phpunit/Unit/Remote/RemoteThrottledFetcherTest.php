@@ -118,7 +118,7 @@ class RemoteThrottledFetcherTest extends MediaWikiUnitTestCase {
 		$path = tempnam( sys_get_temp_dir(), 'requestimport-test' );
 		try {
 			$fetcher->fetch( 'https://example.org/a' );
-			$fetcher->download( 'https://example.org/b', $path, 100 );
+			$fetcher->download( 'https://example.org/b', $path, 100, null );
 
 			$this->assertSame( 'file', file_get_contents( $path ) );
 			$this->assertCount( 1, $this->slept );

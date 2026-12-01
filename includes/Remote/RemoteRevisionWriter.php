@@ -143,8 +143,12 @@ class RemoteRevisionWriter {
 		$latestId = 0;
 		$latestTime = null;
 		if ( $created ) {
-			$pageId = $preserveIds ? $page->insertOn( $dbw, $revision->pageId ) : false;
-			if ( !$pageId ) {
+			if ( $preserveIds && $revision->pageId > 0 ) {
+				$pageId = $page->insertOn( $dbw, $revision->pageId );
+				if ( !$pageId ) {
+					throw new RemoteIdCollision( 'page', $revision->pageId );
+				}
+			} else {
 				$pageId = $page->insertOn( $dbw );
 			}
 		} else {
@@ -219,7 +223,11 @@ class RemoteRevisionWriter {
 		$revisionRecord->setParentId( $this->findParentId( $key, $revisionRecord ) );
 		$revisionRecord->setPageId( $pageId );
 
-		if ( $preserveIds && !$this->revisionIdIsUsed( $revision->id ) ) {
+		if ( $preserveIds ) {
+			if ( $this->revisionIdIsUsed( $revision->id ) ) {
+				throw new RemoteIdCollision( 'revision', $revision->id );
+			}
+
 			$revisionRecord->setId( $revision->id );
 		}
 
@@ -333,7 +341,11 @@ class RemoteRevisionWriter {
 		// moved from there to the archive in the way that deleting a page does.
 		$revisionRecord->setPageId( max( $revision->pageId, 1 ) );
 
-		if ( $preserveIds && !$this->revisionIdIsUsed( $revision->id ) ) {
+		if ( $preserveIds ) {
+			if ( $this->revisionIdIsUsed( $revision->id ) ) {
+				throw new RemoteIdCollision( 'revision', $revision->id );
+			}
+
 			$revisionRecord->setId( $revision->id );
 		}
 
@@ -512,6 +524,7 @@ class RemoteRevisionWriter {
 
 		$revisionRecord->setComment( CommentStoreComment::newUnsavedComment( $revision->comment ) );
 		$revisionRecord->setMinorEdit( $revision->minor );
+		$revisionRecord->setVisibility( $revision->deleted );
 		$revisionRecord->setTimestamp( wfTimestamp( TimestampFormat::MW, $revision->timestamp ) );
 		$revisionRecord->setUser( $this->userResolver->resolve( $revision->user, $userNames ) );
 

@@ -6,12 +6,26 @@ namespace Miraheze\RequestImport\Remote;
 
 use MediaWiki\Title\NamespaceInfo;
 use Miraheze\RequestImport\Hooks\HookRunner;
+use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Rdbms\IMaintainableDatabase;
 use function array_values;
 
 /** Gets the wiki that is imported into ready, by asking what it has and having it add what it lacks. */
 class RemoteTargetPreparer {
 
+	/** The tables that hold the IDs that are kept, and the content that comes with them. */
+	private const array CHECKED_TABLES = [
+		'page',
+		'revision',
+		'archive',
+		'logging',
+		'abuse_filter',
+		'image',
+		'filearchive',
+	];
+
 	public function __construct(
+		private readonly IConnectionProvider $connectionProvider,
 		private readonly HookRunner $hookRunner,
 		private readonly NamespaceInfo $namespaceInfo,
 	) {
@@ -50,11 +64,39 @@ class RemoteTargetPreparer {
 		return array_values( $created );
 	}
 
-	/** Whether the wiki has only the content that a new one starts with. It is not empty if that is not known. */
-	public function isEmpty( string $target ): bool {
-		$empty = null;
-		$this->hookRunner->onRequestImportIsTargetEmpty( $target, $empty );
+	/**
+	 * The tables of the wiki that have rows, which would use IDs that an import keeps, or be left behind as what
+	 * does not belong to it.
+	 *
+	 * @return list<string>
+	 */
+	public function findConflicts( string $target ): array {
+		$dbr = $this->connectionProvider->getPrimaryDatabase( $target );
+		'@phan-var IMaintainableDatabase $dbr';
 
-		return $empty === true;
+		$found = [];
+		foreach ( self::CHECKED_TABLES as $table ) {
+			if ( !$dbr->tableExists( $table, __METHOD__ ) ) {
+				continue;
+			}
+
+			$row = $dbr->newSelectQueryBuilder()
+				->select( '1' )
+				->from( $table )
+				->limit( 1 )
+				->caller( __METHOD__ )
+				->fetchField();
+
+			if ( $row !== false ) {
+				$found[] = $table;
+			}
+		}
+
+		return $found;
+	}
+
+	/** Whether the wiki has none of the content that an import adds, so that nothing can use the same ID. */
+	public function isEmpty( string $target ): bool {
+		return $this->findConflicts( $target ) === [];
 	}
 }

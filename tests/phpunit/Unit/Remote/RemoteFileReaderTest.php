@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Tests\Unit\Remote;
 
 use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\Remote\RemoteFileReader;
+use Miraheze\RequestImport\Remote\RemoteFileVersion;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use function array_column;
 use function array_map;
@@ -18,7 +19,7 @@ use function json_encode;
  */
 class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 
-	private const API = 'https://example.org/w/api.php';
+	private const string API = 'https://example.org/w/api.php';
 
 	/** @param array<string, string|int> $params */
 	private function getUrl( array $params ): string {
@@ -84,7 +85,7 @@ class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 			'prop' => 'imageinfo',
 			'titles' => 'File:A.png',
 			'iilimit' => 500,
-			'iiprop' => 'timestamp|user|comment|url|size|sha1',
+			'iiprop' => 'timestamp|user|comment|url|size|sha1|mime|mediatype',
 		];
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( $base + [ 'iicontinue' => '2019', 'continue' => '||' ] ) => json_encode( [
@@ -105,7 +106,7 @@ class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 			->getVersions( $fetcher, self::API, 'File', 'A.png' );
 
 		$this->assertSame( [ 'https://f/old', 'https://f/mid', 'https://f/new' ], array_column( array_map(
-			static fn ( $version ): array => [ 'url' => $version->url ],
+			static fn ( RemoteFileVersion $version ): array => [ 'url' => $version->url ],
 			$result['versions']
 		), 'url' ) );
 		$this->assertSame( 0, $result['skipped'] );

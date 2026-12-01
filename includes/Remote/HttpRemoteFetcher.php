@@ -22,7 +22,7 @@ use function trim;
 
 class HttpRemoteFetcher implements RemoteFetcher {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::RemoteMaxResponseSize,
 		ConfigNames::RemoteTimeout,
 		ConfigNames::RemoteUserAgent,
@@ -49,12 +49,12 @@ class HttpRemoteFetcher implements RemoteFetcher {
 
 	/** @inheritDoc */
 	public function fetch( string $url ): string {
-		return $this->request( $url, null, null, (int)$this->options->get( ConfigNames::RemoteMaxResponseSize ) );
+		return $this->request( $url, null, null, (int)$this->options->get( ConfigNames::RemoteMaxResponseSize ), null );
 	}
 
 	/** @inheritDoc */
-	public function download( string $url, string $path, int $maxBytes ): void {
-		$this->request( $url, null, $path, $maxBytes );
+	public function download( string $url, string $path, int $maxBytes, ?string $accept ): void {
+		$this->request( $url, null, $path, $maxBytes, $accept );
 	}
 
 	/** @inheritDoc */
@@ -63,7 +63,13 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			throw new RemoteWikiException( PreflightProblemKind::LoginInsecure, "$url does not use https" );
 		}
 
-		return $this->request( $url, $fields, null, (int)$this->options->get( ConfigNames::RemoteMaxResponseSize ) );
+		return $this->request(
+			$url,
+			$fields,
+			null,
+			(int)$this->options->get( ConfigNames::RemoteMaxResponseSize ),
+			null
+		);
 	}
 
 	/** @inheritDoc */
@@ -76,12 +82,14 @@ class HttpRemoteFetcher implements RemoteFetcher {
 	 * @param ?array<string, string|int> $fields What to send, or null to only read the address.
 	 * @param ?string $path Where to save the answer, or null to give it back.
 	 * @param int $limit The most bytes of the answer.
+	 * @param ?string $accept What to say that the answer is wanted as, or null to not say.
 	 */
 	private function request(
 		string $url,
 		#[SensitiveParameter] ?array $fields,
 		?string $path,
-		int $limit
+		int $limit,
+		?string $accept
 	): string {
 		for ( $redirects = 0; $redirects <= self::MAX_REDIRECTS; $redirects++ ) {
 			$this->guard->assertSafe( $url );
@@ -95,6 +103,10 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			}
 
 			$request = $this->httpRequestFactory->create( $url, $this->getRequestOptions( $fields ), __METHOD__ );
+			if ( $accept !== null ) {
+				$request->setHeader( 'Accept', $accept );
+			}
+
 			if ( $this->cookieJar !== null ) {
 				$request->setCookieJar( $this->cookieJar );
 			}

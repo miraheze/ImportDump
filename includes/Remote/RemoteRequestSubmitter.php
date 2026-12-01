@@ -12,12 +12,13 @@ use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Request\RequestType;
 use Wikimedia\Rdbms\IConnectionProvider;
+use function implode;
 use function strlen;
 
 /** Makes a request that imports a wiki from its address, after checking that it can be imported. */
 class RemoteRequestSubmitter {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::EnableRemoteImports,
 		ConfigNames::RemoteOptions,
 	];
@@ -69,8 +70,16 @@ class RemoteRequestSubmitter {
 			}
 		}
 
-		if ( $requested->preserveIds && !$this->targetPreparer->isEmpty( $target ) ) {
-			return Status::newFatal( 'requestimport-remote-ids-not-empty' );
+		if ( $requested->clearWiki && !$user->isAllowed( 'requestimport-clearwiki' ) ) {
+			return Status::newFatal( 'requestimport-remote-clear-denied' );
+		}
+
+		// A wiki that is emptied first has nothing that the IDs could clash with.
+		if ( $requested->preserveIds && !$requested->clearWiki ) {
+			$conflicts = $this->targetPreparer->findConflicts( $target );
+			if ( $conflicts ) {
+				return Status::newFatal( 'requestimport-remote-ids-not-empty', implode( ', ', $conflicts ) );
+			}
 		}
 
 		// Every check reads a wiki that is not ours, so it counts against the same limit as the API.

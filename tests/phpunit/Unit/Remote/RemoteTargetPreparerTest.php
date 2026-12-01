@@ -9,6 +9,7 @@ use MediaWiki\Title\NamespaceInfo;
 use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\Hooks\HookRunner;
 use Miraheze\RequestImport\Remote\RemoteTargetPreparer;
+use Wikimedia\Rdbms\IConnectionProvider;
 use function array_keys;
 
 /**
@@ -16,7 +17,7 @@ use function array_keys;
  */
 class RemoteTargetPreparerTest extends MediaWikiUnitTestCase {
 
-	private const NAMESPACES = [
+	private const array NAMESPACES = [
 		0 => [ 'name' => '', 'canonical' => '', 'content' => true ],
 		4 => [ 'name' => 'Project', 'canonical' => 'Project', 'content' => false ],
 		3000 => [ 'name' => 'Guide', 'canonical' => '', 'content' => true ],
@@ -29,7 +30,11 @@ class RemoteTargetPreparerTest extends MediaWikiUnitTestCase {
 			static fn ( int $id ): bool => $id < 100
 		);
 
-		return new RemoteTargetPreparer( new HookRunner( $container ), $namespaceInfo );
+		return new RemoteTargetPreparer(
+			$this->createNoOpMock( IConnectionProvider::class ),
+			new HookRunner( $container ),
+			$namespaceInfo
+		);
 	}
 
 	public function testOnlyNamespacesThisWikiLacksAreMissing(): void {
@@ -60,12 +65,5 @@ class RemoteTargetPreparerTest extends MediaWikiUnitTestCase {
 		// A handler adds to the list that it is given, which a mock cannot, so nothing is made here.
 		$preparer = $this->newPreparer( $container );
 		$this->assertSame( [], $preparer->createNamespaces( 'examplewiki', self::NAMESPACES ) );
-	}
-
-	public function testWikiIsNotEmptyUnlessAHandlerSaysSo(): void {
-		$container = $this->createMock( HookContainer::class );
-		$container->method( 'run' )->willReturn( true );
-
-		$this->assertFalse( $this->newPreparer( $container )->isEmpty( 'examplewiki' ) );
 	}
 }

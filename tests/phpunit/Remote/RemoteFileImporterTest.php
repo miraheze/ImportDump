@@ -16,7 +16,9 @@ use Miraheze\RequestImport\Remote\RemoteImportResult;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
 use function base64_decode;
+use function bin2hex;
 use function json_encode;
+use function random_bytes;
 use function sha1;
 use const NS_FILE;
 
@@ -32,14 +34,18 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 	/** @var list<array{int, int}> How far the import said it was after each file. */
 	private array $progress = [];
 
-	private const API = 'https://example.org/w/api.php';
-	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
-	private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5E'
+	/** The name of the file, which differs per test as the stored files outlast the database of a test. */
+	private string $fileName = '';
+
+	private const string API = 'https://example.org/w/api.php';
+	private const string QUERY = self::API . '?action=query&format=json&formatversion=2';
+	private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5E'
 		. 'rkJggg==';
 
 	protected function setUp(): void {
 		parent::setUp();
 
+		$this->fileName = 'Remote test ' . bin2hex( random_bytes( 6 ) ) . '.png';
 		$this->overrideConfigValues( [
 			MainConfigNames::VirtualDomainsMapping => [
 				'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
@@ -65,7 +71,7 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 
 		$this->setService( 'RequestImport.RemoteFetcher', new FakeRemoteFetcher( [
 			self::QUERY . '&list=allimages' => json_encode( [
-				'query' => [ 'allimages' => [ [ 'name' => 'Remote test.png' ] ] ],
+				'query' => [ 'allimages' => [ [ 'name' => $this->fileName ] ] ],
 			] ),
 			self::QUERY . '&prop=imageinfo' => json_encode( [
 				'query' => [ 'pages' => [ [ 'imageinfo' => [ $version + $info ] ] ] ],
@@ -104,7 +110,7 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 
 	private function getFile(): LocalFile {
 		$file = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()
-			->newFile( Title::makeTitle( NS_FILE, 'Remote test.png' ) );
+			->newFile( Title::makeTitle( NS_FILE, $this->fileName ) );
 
 		$this->assertInstanceOf( LocalFile::class, $file );
 		return $file;
@@ -126,7 +132,9 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testFileThatIsAlreadyHereIsNotUploadedAgain(): void {
-		$this->import( base64_decode( self::PNG ), [] );
+		$first = $this->import( base64_decode( self::PNG ), [] );
+		$this->assertSame( 1, $first->filesAdded );
+
 		$result = $this->import( base64_decode( self::PNG ), [] );
 
 		$this->assertSame( 0, $result->filesAdded );

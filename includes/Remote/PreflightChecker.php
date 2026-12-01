@@ -19,7 +19,7 @@ use function trim;
 
 class PreflightChecker {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::LicenseCompatibility,
 		ConfigNames::RemoteMaxFiles,
 		ConfigNames::RemoteMaxPages,
@@ -152,10 +152,10 @@ class PreflightChecker {
 			return '';
 		}
 
-		$shareAlike = false;
+		$long = '/\bcreative commons attribution(?:[ -]?(share-?alike))?(?![a-z])/';
 		if ( preg_match( '/\bcc[ -]by(-sa)?(?![a-z])/', $name, $matches ) ) {
 			$shareAlike = ( $matches[1] ?? '' ) !== '';
-		} elseif ( preg_match( '/\bcreative commons attribution(?:[ -]?(share-?alike))?(?![a-z])/', $name, $matches ) ) {
+		} elseif ( preg_match( $long, $name, $matches ) ) {
 			$shareAlike = ( $matches[1] ?? '' ) !== '';
 		} else {
 			return '';

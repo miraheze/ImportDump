@@ -11,15 +11,17 @@ use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Remote\CredentialCipher;
 use function base64_decode;
 use function base64_encode;
-use function strlen;
+use function chr;
+use function ord;
 use function strtoupper;
+use function substr;
 
 /**
  * @covers \Miraheze\RequestImport\Remote\CredentialCipher
  */
 class CredentialCipherTest extends MediaWikiUnitTestCase {
 
-	private const SECRET = 'a long and random secret for the tests';
+	private const string SECRET = 'a long and random secret for the tests';
 
 	private function newCipher( string $secret ): CredentialCipher {
 		return new CredentialCipher( new ServiceOptions(
@@ -62,8 +64,8 @@ class CredentialCipherTest extends MediaWikiUnitTestCase {
 
 	public function testChangedOrBrokenTextIsNotRead(): void {
 		$cipher = $this->newCipher( self::SECRET );
-		$raw = base64_decode( $cipher->encrypt( 5, 'Name@Import', 'hunter2' ), true );
-		$raw[strlen( $raw ) - 1] ^= "\x01";
+		$raw = (string)base64_decode( $cipher->encrypt( 5, 'Name@Import', 'hunter2' ), true );
+		$raw = substr( $raw, 0, -1 ) . chr( ord( substr( $raw, -1 ) ) ^ 1 );
 
 		$this->assertNull( $cipher->decrypt( 5, 'Name@Import', base64_encode( $raw ) ) );
 		$this->assertNull( $cipher->decrypt( 5, 'Name@Import', 'not base64 !' ) );

@@ -15,10 +15,12 @@ use MediaWiki\Utils\MWFileProps;
 use Miraheze\RequestImport\ConfigNames;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use Wikimedia\Mime\MimeAnalyzer;
+use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_map;
 use function hash_equals;
 use function in_array;
+use function intval;
 use function max;
 use function pathinfo;
 use function sha1_file;
@@ -45,7 +47,8 @@ class RemoteFileImporter {
 	private readonly MWFileProps $fileProps;
 
 	public function __construct(
-		MimeAnalyzer $mimeAnalyzer,
+		private readonly IConnectionProvider $connectionProvider,
+		private readonly MimeAnalyzer $mimeAnalyzer,
 		private readonly RemoteFileReader $reader,
 		private readonly RemoteUserResolver $userResolver,
 		private readonly RepoGroup $repoGroup,
@@ -63,6 +66,8 @@ class RemoteFileImporter {
 	 * @param string $apiUrl
 	 * @param array<int, array{name: string, canonical: string, content: bool}> $namespaces Those of the wiki.
 	 * @param ExternalUserNames $userNames
+	 * @param bool $dropUploadLogs Whether the log line that uploading a version makes is removed, as the lines of
+	 *  the imported wiki are imported in their place.
 	 * @param ?string $since Only the files with a version from this time on, or null for all of them.
 	 * @param callable(string, int): void $onFile Called after each file has been done, with the time of the newest
 	 *  version that was read so far, as the wiki writes it, and how many files are done. It is the time to commit.
@@ -75,10 +80,12 @@ class RemoteFileImporter {
 		string $apiUrl,
 		array $namespaces,
 		ExternalUserNames $userNames,
+		bool $dropUploadLogs,
 		?string $since,
 		callable $onFile
 	): array {
 		$namespaceName = $namespaces[NS_FILE]['name'] ?? 'File';
+		$platform = RemotePlatforms::find( $apiUrl );
 		$added = 0;
 		$skipped = 0;
 		$latest = '';
@@ -107,7 +114,7 @@ class RemoteFileImporter {
 			$skipped += $read['skipped'];
 			foreach ( $read['versions'] as $version ) {
 				$latest = max( $latest, $version->timestamp );
-				$outcome = $this->importVersion( $fetcher, $title, $version, $userNames );
+				$outcome = $this->importVersion( $fetcher, $platform, $title, $version, $userNames, $dropUploadLogs );
 				if ( $outcome === true ) {
 					$added++;
 				} elseif ( $outcome === false ) {
@@ -124,13 +131,20 @@ class RemoteFileImporter {
 	/** @return ?bool True if it was uploaded, false if it was left out and null if this wiki has it already. */
 	private function importVersion(
 		RemoteFetcher $fetcher,
+		RemotePlatform $platform,
 		Title $title,
 		RemoteFileVersion $version,
-		ExternalUserNames $userNames
+		ExternalUserNames $userNames,
+		bool $dropUploadLogs
 	): ?bool {
 		$timestamp = wfTimestamp( TimestampFormat::MW, $version->timestamp );
 		if ( $this->hasVersion( $title, $timestamp ) ) {
 			return null;
+		}
+
+		// A video on another site is only listed as a file, so there is nothing of it to download.
+		if ( $platform->isLinkedVideo( $version->mime, $version->mediaType ) ) {
+			return false;
 		}
 
 		$extension = strtolower( pathinfo( $version->name, PATHINFO_EXTENSION ) );
@@ -149,7 +163,14 @@ class RemoteFileImporter {
 		}
 
 		try {
-			$fetcher->download( $version->url, $tempFile->getPath(), $maxSize );
+			$mime = $this->mimeAnalyzer->getMimeTypeFromExtensionOrNull( $extension );
+			// Some services give another format than the one asked for, unless the format is named.
+			$fetcher->download(
+				$platform->getFileUrl( $version->url ),
+				$tempFile->getPath(),
+				$maxSize,
+				$mime === null ? null : "$mime,*/*;q=0.8"
+			);
 		} catch ( RemoteWikiException $e ) {
 			if ( $e->kind === PreflightProblemKind::RateLimited ) {
 				throw $e;
@@ -175,6 +196,7 @@ class RemoteFileImporter {
 		$file = $this->repoGroup->getLocalRepo()->newFile( $title );
 		$comment = $version->comment;
 		$pageText = $version->comment;
+		$lastLog = $dropUploadLogs ? $this->getLastLogId() : 0;
 		$status = $file->upload(
 			$path,
 			$comment,
@@ -188,7 +210,54 @@ class RemoteFileImporter {
 			false
 		);
 
+		if ( $dropUploadLogs ) {
+			$this->dropUploadLogs( $title, $lastLog );
+		}
+
 		return $status->isOK();
+	}
+
+	private function getLastLogId(): int {
+		return (int)$this->connectionProvider->getPrimaryDatabase()->newSelectQueryBuilder()
+			->select( 'MAX(log_id)' )
+			->from( 'logging' )
+			->caller( __METHOD__ )
+			->fetchField();
+	}
+
+	/** Removes the lines of the log that uploading made, which are those of the file that came after the last. */
+	private function dropUploadLogs( Title $title, int $after ): void {
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$ids = array_map( intval( ... ), $dbw->newSelectQueryBuilder()
+			->select( 'log_id' )
+			->from( 'logging' )
+			->where( [
+				'log_type' => 'upload',
+				'log_namespace' => $title->getNamespace(),
+				'log_title' => $title->getDBkey(),
+			] )
+			->andWhere( $dbw->expr( 'log_id', '>', $after ) )
+			->caller( __METHOD__ )
+			->fetchFieldValues() );
+
+		if ( !$ids ) {
+			return;
+		}
+
+		$fields = [
+			'recentchanges' => 'rc_logid',
+			'log_search' => 'ls_log_id',
+			'change_tag' => 'ct_log_id',
+			'logging' => 'log_id',
+		];
+
+		foreach ( $fields as $table => $field ) {
+			$dbw->newDeleteQueryBuilder()
+				->deleteFrom( $table )
+				->where( [ $field => $ids ] )
+				->caller( __METHOD__ )
+				->execute();
+		}
 	}
 
 	private function hasVersion( Title $title, string $timestamp ): bool {

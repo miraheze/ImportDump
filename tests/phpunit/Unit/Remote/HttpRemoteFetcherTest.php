@@ -218,7 +218,7 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		$path = tempnam( sys_get_temp_dir(), 'requestimport-test' );
 
 		try {
-			$fetcher->download( 'https://example.org/a.png', $path, 100 );
+			$fetcher->download( 'https://example.org/a.png', $path, 100, null );
 			$this->assertSame( 'file contents', file_get_contents( $path ) );
 		} finally {
 			unlink( $path );
@@ -230,7 +230,7 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		$path = tempnam( sys_get_temp_dir(), 'requestimport-test' );
 
 		try {
-			$fetcher->download( 'https://example.org/a.png', $path, 5 );
+			$fetcher->download( 'https://example.org/a.png', $path, 5, null );
 			$this->fail( 'The download was kept' );
 		} catch ( RemoteWikiException $e ) {
 			$this->assertSame( PreflightProblemKind::BadResponse, $e->kind );
@@ -248,7 +248,7 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		$path = tempnam( sys_get_temp_dir(), 'requestimport-test' );
 
 		try {
-			$fetcher->download( 'https://example.org/a.png', $path, 100 );
+			$fetcher->download( 'https://example.org/a.png', $path, 100, null );
 			$this->fail( 'The redirect was followed' );
 		} catch ( RemoteWikiException ) {
 			$this->assertCount( 1, $this->requests );
