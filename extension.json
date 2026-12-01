@@ -257,7 +257,6 @@
 				"ext.requestimport.importprogress/App.vue"
 			],
 			"dependencies": [
-				"@wikimedia/codex",
 				"mediawiki.api",
 				"mediawiki.jqueryMsg",
 				"mediawiki.language",
@@ -307,7 +306,6 @@
 				"ext.requestimport.preflight/Modes.vue"
 			],
 			"dependencies": [
-				"@wikimedia/codex",
 				"mediawiki.api",
 				"mediawiki.jqueryMsg",
 				"vue"
@@ -378,7 +376,7 @@
 			"description": "Whether the form of Special:RequestImport has a field for an archive of image files. If one is uploaded, a second request is made with it that is linked to the one for the XML file, and the two are handled separately. The files are imported with the importImages.php maintenance script, which skips files that the wiki already has."
 		},
 		"RequestImportEnableRemoteImports": {
-			"value": false,
+			"value": true,
 			"description": "Boolean. Whether a wiki can be imported by giving its address, so that nothing has to be uploaded. The wiki is read through its API. This should stay disabled until the import itself is supported, because a request that is made cannot be started yet."
 		},
 		"RequestImportExtensionRequirements": {
