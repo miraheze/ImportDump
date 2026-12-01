@@ -18,6 +18,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\TimestampFormat;
+use function max;
 use function wfTimestamp;
 use function Wikimedia\base_convert;
 
@@ -104,6 +105,153 @@ class RemoteRevisionWriter {
 		return new RemoteWritten( $pageId, $inserted->getId(), true );
 	}
 
+	/**
+	 * Puts an edit of a page that was deleted on the imported wiki into the archive, where it can be
+	 * restored from. The page does not need to exist, and is not made.
+	 *
+	 * @param bool $preserveIds Whether the edit, and the page it belonged to, keep the IDs that they had on the
+	 *  imported wiki. An ID of an edit that is already used here is not taken.
+	 * @return ?RemoteWritten What was made, or null if the edit cannot be made on this wiki. The page ID is 0.
+	 */
+	public function writeDeleted(
+		Title $title,
+		RemoteRevision $revision,
+		bool $preserveIds,
+		ExternalUserNames $userNames
+	): ?RemoteWritten {
+		$revisionRecord = $this->newRevisionRecord( $title, $revision, $userNames );
+		if ( $revisionRecord === null ) {
+			return null;
+		}
+
+		$existing = $this->findSameArchived( $title, $revision );
+		if ( $existing !== null ) {
+			return new RemoteWritten( 0, $existing, false );
+		}
+
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+
+		$previous = $dbw->newSelectQueryBuilder()
+			->select( 'ar_rev_id' )
+			->from( 'archive' )
+			->where( [
+				'ar_namespace' => $title->getNamespace(),
+				'ar_title' => $title->getDBkey(),
+			] )
+			->andWhere( $dbw->expr( 'ar_timestamp', '<=', $dbw->timestamp( $revisionRecord->getTimestamp() ) ) )
+			->orderBy( [ 'ar_timestamp', 'ar_rev_id' ], SelectQueryBuilder::SORT_DESC )
+			->caller( __METHOD__ )
+			->fetchField();
+
+		$revisionRecord->setParentId( $previous ? (int)$previous : 0 );
+
+		// The edit is put in the revision table first, as that is where its text and slots are made, and is
+		// moved from there to the archive in the way that deleting a page does.
+		$revisionRecord->setPageId( max( $revision->pageId, 1 ) );
+
+		if ( $preserveIds && !$this->revisionIdIsUsed( $revision->id ) ) {
+			$revisionRecord->setId( $revision->id );
+		}
+
+		$inserted = $this->revisionStore->insertRevisionOn( $revisionRecord, $dbw );
+		$this->archive(
+			$title,
+			$inserted->getId(),
+			$preserveIds && $revision->pageId > 0 ? $revision->pageId : null
+		);
+
+		if ( $revision->tags ) {
+			$this->changeTagsStore->addTags( $revision->tags, null, $inserted->getId() );
+		}
+
+		return new RemoteWritten( 0, $inserted->getId(), true );
+	}
+
+	private function archive( Title $title, int $revisionId, ?int $pageId ): void {
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$row = $dbw->newSelectQueryBuilder()
+			->select( [
+				'rev_actor',
+				'rev_comment_id',
+				'rev_deleted',
+				'rev_id',
+				'rev_len',
+				'rev_minor_edit',
+				'rev_parent_id',
+				'rev_timestamp',
+			] )
+			->from( 'revision' )
+			->where( [ 'rev_id' => $revisionId ] )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		if ( !$row ) {
+			return;
+		}
+
+		$dbw->newInsertQueryBuilder()
+			->insertInto( 'archive' )
+			->row( [
+				'ar_namespace' => $title->getNamespace(),
+				'ar_title' => $title->getDBkey(),
+				'ar_actor' => $row->rev_actor,
+				'ar_comment_id' => $row->rev_comment_id,
+				'ar_timestamp' => $row->rev_timestamp,
+				'ar_minor_edit' => $row->rev_minor_edit,
+				'ar_rev_id' => $row->rev_id,
+				'ar_parent_id' => $row->rev_parent_id,
+				'ar_len' => $row->rev_len,
+				'ar_page_id' => $pageId,
+				'ar_deleted' => $row->rev_deleted,
+			] )
+			->caller( __METHOD__ )
+			->execute();
+
+		$dbw->newDeleteQueryBuilder()
+			->deleteFrom( 'revision' )
+			->where( [ 'rev_id' => $revisionId ] )
+			->caller( __METHOD__ )
+			->execute();
+
+		$dbw->newDeleteQueryBuilder()
+			->deleteFrom( 'ip_changes' )
+			->where( [ 'ipc_rev_id' => $revisionId ] )
+			->caller( __METHOD__ )
+			->execute();
+	}
+
+	/** Gives the ID of the archived edit that this wiki already has for the same time and text, if there is one. */
+	private function findSameArchived( Title $title, RemoteRevision $revision ): ?int {
+		if ( $revision->sha1 === '' ) {
+			return null;
+		}
+
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$rows = $this->revisionStore->newArchiveSelectQueryBuilder( $dbw )
+			->joinComment()
+			->where( [
+				'ar_namespace' => $title->getNamespace(),
+				'ar_title' => $title->getDBkey(),
+				'ar_timestamp' => $dbw->timestamp( wfTimestamp( TimestampFormat::MW, $revision->timestamp ) ),
+			] )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		foreach ( $rows as $row ) {
+			$existing = $this->revisionStore->newRevisionFromArchiveRow(
+				$row,
+				IDBAccessObject::READ_LATEST,
+				$title
+			);
+
+			if ( $this->hasSameHash( $existing->getSha1(), $revision->sha1 ) ) {
+				return (int)$row->ar_rev_id;
+			}
+		}
+
+		return null;
+	}
+
 	private function newRevisionRecord(
 		Title $title,
 		RemoteRevision $revision,
@@ -186,12 +334,21 @@ class RemoteRevisionWriter {
 		return $local === $remote || $local === base_convert( $remote, 16, 36, 31 );
 	}
 
+	/** An ID is used by the edits of pages that exist and by those that were deleted. */
 	private function revisionIdIsUsed( int $id ): bool {
-		return (bool)$this->connectionProvider->getPrimaryDatabase()->newSelectQueryBuilder()
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+
+		return (bool)$dbw->newSelectQueryBuilder()
 			->select( 'rev_id' )
 			->from( 'revision' )
 			->where( [ 'rev_id' => $id ] )
 			->caller( __METHOD__ )
-			->fetchField();
+			->fetchField() ||
+			(bool)$dbw->newSelectQueryBuilder()
+				->select( 'ar_rev_id' )
+				->from( 'archive' )
+				->where( [ 'ar_rev_id' => $id ] )
+				->caller( __METHOD__ )
+				->fetchField();
 	}
 }

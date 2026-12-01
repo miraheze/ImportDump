@@ -52,13 +52,13 @@ class RemoteNoticesTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testLogsAndPreservingIdsCanBeStarted(): void {
-		$options = RemoteImportOptions::fromArray( [ 'logs' => true, 'preserveids' => true ] );
+		$options = RemoteImportOptions::fromArray( [ 'deleted' => true, 'logs' => true, 'preserveids' => true ] );
 
 		$this->assertSame( [], $this->getNotices( $this->newRemote( 0, $options ) ) );
 	}
 
 	public function testContentThatCannotBeImportedYetStopsTheRequest(): void {
-		$options = RemoteImportOptions::fromArray( [ 'deleted' => true, 'preserveids' => true ] );
+		$options = RemoteImportOptions::fromArray( [ 'interwiki' => true, 'preserveids' => true ] );
 		$notices = $this->getNotices( $this->newRemote( 0, $options ) );
 
 		$this->assertCount( 1, $notices );

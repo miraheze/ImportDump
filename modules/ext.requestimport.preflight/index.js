@@ -6,9 +6,9 @@ const target = document.querySelector( 'input[name="wptarget"]' );
 
 if ( mountPoint && source && target ) {
 	const Vue = require( 'vue' );
-	const PreflightPanel = require( './PreflightPanel.vue' );
+	const App = require( './App.vue' );
 
-	Vue.createMwApp( PreflightPanel, {
+	Vue.createMwApp( App, {
 		inputs: {
 			password: document.querySelector( 'input[name="wpRemotePassword"]' ),
 			source,

@@ -25,11 +25,11 @@
 
 <script>
 const { defineComponent } = require( 'vue' );
-const { CdxButton, CdxMessage } = require( './codex.js' );
+const { CdxButton, CdxMessage } = require( '../codex.js' );
 
 // @vue/component
 module.exports = exports = defineComponent( {
-	name: 'PreflightPanel',
+	name: 'App',
 	components: { CdxButton, CdxMessage },
 	props: {
 		/** The fields of the form that the check reads: source, target, username and password. */

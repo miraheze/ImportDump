@@ -27,20 +27,42 @@ class RemoteRevisionReader {
 	 * @throws RemoteWikiException
 	 */
 	public function read( RemoteFetcher $fetcher, string $apiUrl ): Generator {
+		return $this->readList( $fetcher, $apiUrl, 'allrevisions', 'arv' );
+	}
+
+	/**
+	 * Reads the edits of the pages that were deleted. Only a login that may see deleted text can read them.
+	 *
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}> The edits of each answer, and how
+	 *  many of them could not be read.
+	 * @throws RemoteWikiException
+	 */
+	public function readDeleted( RemoteFetcher $fetcher, string $apiUrl ): Generator {
+		return $this->readList( $fetcher, $apiUrl, 'alldeletedrevisions', 'adr' );
+	}
+
+	/**
+	 * @param string $list The list to read, which is the same for the edits of pages that exist and that do not.
+	 * @param string $prefix What the parameters of that list start with.
+	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}>
+	 * @throws RemoteWikiException
+	 */
+	private function readList( RemoteFetcher $fetcher, string $apiUrl, string $list, string $prefix ): Generator {
 		$limit = self::BATCH_SIZE;
 		$continue = null;
 
 		while ( true ) {
 			$params = [
-				'list' => 'allrevisions',
-				'arvdir' => 'newer',
-				'arvlimit' => $limit,
-				'arvprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
-				'arvslots' => '*',
+				'list' => $list,
+				"{$prefix}dir" => 'newer',
+				"{$prefix}limit" => $limit,
+				"{$prefix}prop" => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
+				"{$prefix}slots" => '*',
 			];
 
 			if ( $continue !== null ) {
-				$params['arvcontinue'] = $continue;
+				$params["{$prefix}continue"] = $continue;
 			}
 
 			try {
@@ -57,7 +79,7 @@ class RemoteRevisionReader {
 
 			$revisions = [];
 			$skipped = 0;
-			$pages = $response['query']['allrevisions'] ?? [];
+			$pages = $response['query'][$list] ?? [];
 			foreach ( is_array( $pages ) ? $pages : [] as $page ) {
 				if ( !is_array( $page ) || !is_array( $page['revisions'] ?? null ) ) {
 					continue;
@@ -76,7 +98,7 @@ class RemoteRevisionReader {
 
 			yield [ 'revisions' => $revisions, 'skipped' => $skipped ];
 
-			$next = $response['continue']['arvcontinue'] ?? null;
+			$next = $response['continue']["{$prefix}continue"] ?? null;
 			if ( !is_string( $next ) ) {
 				return;
 			}

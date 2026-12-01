@@ -14,7 +14,7 @@ use function max;
 class RemoteImporter {
 
 	/** The options that this can import. The others are asked for on a request, but are not done yet. */
-	public const array SUPPORTED_OPTIONS = [ 'logs', 'preserveids' ];
+	public const array SUPPORTED_OPTIONS = [ 'deleted', 'logs', 'preserveids' ];
 
 	public function __construct(
 		private readonly RemoteCredentialStore $credentialStore,
@@ -107,6 +107,46 @@ class RemoteImporter {
 			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Revision, $revisions );
 		}
 
+		$deletedAdded = 0;
+		$deletedSkipped = 0;
+		if ( $remote->options->deleted ) {
+			foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl ) as $batch ) {
+				$deletedSkipped += $batch['skipped'];
+
+				$known = $this->idMap->getMany(
+					$remote->apiUrl,
+					$target,
+					RemoteIdType::Archive,
+					array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] )
+				);
+
+				$archived = [];
+				foreach ( $batch['revisions'] as $revision ) {
+					if ( isset( $known[$revision->id] ) ) {
+						continue;
+					}
+
+					$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
+					$written = $title instanceof Title ?
+						$this->writer->writeDeleted( $title, $revision, $preserveIds, $userNames ) :
+						null;
+
+					if ( $written === null ) {
+						$deletedSkipped++;
+						continue;
+					}
+
+					$archived[$revision->id] = $written->revisionId;
+					if ( $written->added ) {
+						$deletedAdded++;
+					}
+				}
+
+				$onBatch( $total, $total );
+				$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Archive, $archived );
+			}
+		}
+
 		$filesAdded = 0;
 		$filesSkipped = 0;
 		if ( $info->files > 0 ) {
@@ -160,6 +200,15 @@ class RemoteImporter {
 			}
 		}
 
-		return new RemoteImportResult( $added, $skipped, $filesAdded, $filesSkipped, $logsAdded, $logsSkipped );
+		return new RemoteImportResult(
+			$added,
+			$skipped,
+			$deletedAdded,
+			$deletedSkipped,
+			$filesAdded,
+			$filesSkipped,
+			$logsAdded,
+			$logsSkipped
+		);
 	}
 }
