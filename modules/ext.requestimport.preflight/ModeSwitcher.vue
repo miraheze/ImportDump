@@ -14,7 +14,6 @@ const ModeTabs = require( './ModeTabs.vue' );
 module.exports = exports = defineComponent( {
 	name: 'ModeSwitcher',
 	components: { ModeTabs },
-	emits: [ 'remote-change' ],
 	props: {
 		/** The form that the tabs change what is shown in. */
 		form: {
@@ -32,6 +31,7 @@ module.exports = exports = defineComponent( {
 			default: null
 		}
 	},
+	emits: [ 'remote-change' ],
 	data() {
 		return {
 			selected: this.remote && this.remote.checked ? [ 'remote' ] : [ 'xml' ]
@@ -63,11 +63,11 @@ module.exports = exports = defineComponent( {
 			deep: true,
 			handler( selected ) {
 				this.form.classList.add( 'ext-requestimport-modes-active' );
-				// The following classes are used here:
-				// * ext-requestimport-mode-xml
-				// * ext-requestimport-mode-images
-				// * ext-requestimport-mode-remote
 				this.modes.forEach( ( name ) => {
+					// The following classes are used here:
+					// * ext-requestimport-mode-xml
+					// * ext-requestimport-mode-images
+					// * ext-requestimport-mode-remote
 					this.form.classList.toggle(
 						'ext-requestimport-mode-' + name,
 						selected.includes( name )

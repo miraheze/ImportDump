@@ -63,7 +63,7 @@ module.exports = exports = defineComponent( {
 	name: 'App',
 	components: { CdxButton, CdxProgressBar },
 	props: {
-		/** What the server knew when it made the page: the request, its stages and their progress. */
+		/** What the server knew when it made the page: the request, its stages and progress. */
 		config: {
 			type: Object,
 			required: true
