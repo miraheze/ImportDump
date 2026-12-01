@@ -370,6 +370,7 @@ class RemoteImporter {
 				$fetcher,
 				$info->apiUrl,
 				$userNames,
+				$remote->options->imagesUrl,
 				static function () use ( $onBatch, $shouldStop, $fileTotal ): void {
 					$onBatch( $fileTotal, $fileTotal );
 
@@ -440,6 +441,7 @@ class RemoteImporter {
 	): array {
 		$added = 0;
 		$skipped = 0;
+		$pageIds = $remote->options->pageIds ? array_flip( $remote->options->pageIds ) : null;
 
 		foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl, $remote->options->namespaces ) as $batch ) {
 			$skipped += $batch['skipped'];
@@ -452,6 +454,10 @@ class RemoteImporter {
 			foreach ( $batch['revisions'] as $revision ) {
 				// An edit that was made here before its page was deleted there is already here with its page.
 				if ( isset( $archivedBefore[$revision->id] ) || isset( $live[$revision->id] ) ) {
+					continue;
+				}
+
+				if ( $pageIds !== null && !isset( $pageIds[$revision->pageId] ) ) {
 					continue;
 				}
 

@@ -488,6 +488,7 @@
 				"abusefilters": false,
 				"clearwiki": false,
 				"deleted": false,
+				"imagesurl": false,
 				"interlanguage": false,
 				"interwiki": false,
 				"logs": false,
@@ -498,7 +499,7 @@
 				"protections": false,
 				"skipcomments": false
 			},
-			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'clearwiki' empties the wiki that is imported into first, of its pages, edits, logs, files and what points at them, which also lets IDs be kept on a wiki that has content and needs the right requestimport-clearwiki, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'interlanguage' limits the interwiki links to those to other languages of the wiki, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'logtypes' lets the requester name the types of logs to import, 'namespaces' lets the requester name the namespaces to import the pages of, 'pageids' lets the requester name the IDs of the pages to import, with the files that they are the pages of, 'preserveids' keeps the IDs of pages, revisions, logs and abuse filters, which is only possible on a wiki that has none of that content or is emptied first, 'protections' imports the protections of pages, and 'skipcomments' leaves out the pages that Fandom makes for its comments."
+			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'clearwiki' empties the wiki that is imported into first, of its pages, edits, logs, files and what points at them, which also lets IDs be kept on a wiki that has content and needs the right requestimport-clearwiki, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'imagesurl' lets the requester give the address of the folder of images of the wiki, to take its deleted files from instead of from its page for restoring a file, 'interlanguage' limits the interwiki links to those to other languages of the wiki, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'logtypes' lets the requester name the types of logs to import, 'namespaces' lets the requester name the namespaces to import the pages of, 'pageids' lets the requester name the IDs of the pages to import, with the files that they are the pages of, 'preserveids' keeps the IDs of pages, revisions, logs and abuse filters, which is only possible on a wiki that has none of that content or is emptied first, 'protections' imports the protections of pages, and 'skipcomments' leaves out the pages that Fandom makes for its comments."
 		},
 		"RequestImportRemoteTimeout": {
 			"value": 20,

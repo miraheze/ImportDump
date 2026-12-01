@@ -19,6 +19,7 @@ final readonly class RemoteProtection {
 	 * @param bool $cascade Whether the pages that the page includes are restricted as well.
 	 * @param string $timestamp When the title was restricted, or empty if the imported wiki does not say.
 	 * @param string $reason Why the title was restricted, which only titles have.
+	 * @param int $pageId The ID of the page on the imported wiki, or 0 for a title that has no page.
 	 */
 	public function __construct(
 		public int $namespace,
@@ -28,6 +29,7 @@ final readonly class RemoteProtection {
 		public bool $cascade,
 		public string $timestamp,
 		public string $reason,
+		public int $pageId,
 	) {
 	}
 
@@ -68,7 +70,16 @@ final readonly class RemoteProtection {
 			return null;
 		}
 
-		return new self( (int)( $page['ns'] ?? 0 ), $page['title'], true, $restrictions, $cascade, '', '' );
+		return new self(
+			(int)( $page['ns'] ?? 0 ),
+			$page['title'],
+			true,
+			$restrictions,
+			$cascade,
+			'',
+			'',
+			(int)( $page['pageid'] ?? 0 )
+		);
 	}
 
 	/**
@@ -82,7 +93,16 @@ final readonly class RemoteProtection {
 			return null;
 		}
 
-		return new self( $protection->namespace, $protection->title, false, [ 'create' => $create ], false, '', '' );
+		return new self(
+			$protection->namespace,
+			$protection->title,
+			false,
+			[ 'create' => $create ],
+			false,
+			'',
+			'',
+			0
+		);
 	}
 
 	/**
@@ -101,7 +121,8 @@ final readonly class RemoteProtection {
 			[ 'create' => [ 'level' => $row['level'], 'expiry' => (string)( $row['expiry'] ?? 'infinity' ) ] ],
 			false,
 			(string)( $row['timestamp'] ?? '' ),
-			( $row['commenthidden'] ?? false ) === true ? '' : (string)( $row['comment'] ?? '' )
+			( $row['commenthidden'] ?? false ) === true ? '' : (string)( $row['comment'] ?? '' ),
+			0
 		);
 	}
 }

@@ -105,7 +105,7 @@ class RemoteFileReader {
 			$response = $this->client->query( $fetcher, $apiUrl, array_merge( [
 				'list' => 'filearchive',
 				'falimit' => self::BATCH_SIZE,
-				'faprop' => 'sha1|timestamp|user|size|dimensions|description|mime|mediatype|bitdepth',
+				'faprop' => 'sha1|timestamp|user|size|dimensions|description|mime|mediatype|metadata|bitdepth',
 			], $continue ) );
 
 			$files = [];

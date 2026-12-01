@@ -34,6 +34,8 @@ use const NS_MAIN;
  * @covers \Miraheze\RequestImport\Remote\RemotePageReader
  * @covers \Miraheze\RequestImport\Remote\RemotePageInfo
  * @covers \Miraheze\RequestImport\Remote\RemoteProtectionWriter
+ * @covers \Miraheze\RequestImport\Remote\RemoteImporter
+ * @covers \Miraheze\RequestImport\Remote\RemoteRevisionWriter
  */
 class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 
@@ -445,5 +447,103 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( 0, $again->replay->archived );
 		$this->assertSame( 0, $this->getPageId( self::SECOND ) );
+	}
+
+	public function testOnlyPagesInTheListAreBroughtUpToDate(): void {
+		$this->import( $this->newPages(), [], [], [], [], [], null );
+		$other = $this->getPageId( self::SECOND );
+
+		$result = $this->import(
+			[ $this->newPages()[0] ],
+			[ $this->newLog( 'delete', 'delete', self::SECOND, [] ) ],
+			[ self::SECOND => $this->newInfo( self::SECOND, null, [] ) ],
+			[],
+			[],
+			[ 'pageids' => '777' ],
+			null
+		);
+
+		$this->assertSame( 0, $result->replay->archived );
+		$this->assertSame( $other, $this->getPageId( self::SECOND ) );
+	}
+
+	public function testPageInTheListIsBroughtUpToDate(): void {
+		$this->import( $this->newPages(), [], [], [], [], [], null );
+
+		$result = $this->import(
+			[ $this->newPages()[0] ],
+			[ $this->newLog( 'delete', 'delete', self::SECOND, [] ) ],
+			[ self::SECOND => $this->newInfo( self::SECOND, null, [] ) ],
+			[],
+			[],
+			[ 'pageids' => '778' ],
+			null
+		);
+
+		$this->assertSame( 1, $result->replay->archived );
+		$this->assertSame( 0, $this->getPageId( self::SECOND ) );
+	}
+
+	public function testEditsThatWereImportedIntoAPageAreWritten(): void {
+		$this->import( $this->newPages(), [], [], [], [], [], null );
+		$pageId = $this->getPageId( self::FIRST );
+
+		$older = $this->newRevision( 899, '2019-12-31T00:00:00Z', 'Imported text' );
+		$history = $this->newPage( 777, self::FIRST, [
+			$older,
+			$this->newRevision( 900, '2020-01-01T00:00:00Z', 'First text' ),
+			$this->newRevision( 901, '2020-01-02T00:00:00Z', 'Second text' ),
+		] );
+
+		$this->import(
+			[ $this->newPages()[0] ],
+			[ $this->newLog( 'import', 'interwiki', self::FIRST, [] ) ],
+			[ self::FIRST => $this->newInfo( self::FIRST, 777, [] ) ],
+			[],
+			[ 777 => $history ],
+			[],
+			null
+		);
+
+		$this->assertSame( 3, $this->countRows( 'revision', 'rev_page', $pageId ) );
+		$this->assertSame( 'Second text', $this->getText( $this->getTitle( self::FIRST ) ) );
+	}
+
+	public function testHistoryThatWasMergedIsMovedToItsPage(): void {
+		$this->import( $this->newPages(), [], [], [], [], [], null );
+		$first = $this->getPageId( self::FIRST );
+		$second = $this->getPageId( self::SECOND );
+
+		$redirect = '#REDIRECT [[' . self::SECOND . ']]';
+		$merged = $this->newPage( 778, self::SECOND, [
+			$this->newRevision( 900, '2020-01-01T00:00:00Z', 'First text' ),
+			$this->newRevision( 901, '2020-01-02T00:00:00Z', 'Second text' ),
+			$this->newRevision( 902, '2020-01-03T00:00:00Z', 'Other text' ),
+		] );
+		$left = $this->newPage( 777, self::FIRST, [
+			$this->newRevision( 903, '2020-02-01T00:00:00Z', $redirect ),
+		] );
+
+		$this->import(
+			[ $left ],
+			[ $this->newLog( 'merge', 'merge', self::FIRST, [
+				'dest_ns' => 0,
+				'dest_title' => self::SECOND,
+				'mergepoint' => '2020-01-02T00:00:00Z',
+			] ) ],
+			[
+				self::SECOND => $this->newInfo( self::SECOND, 778, [] ),
+				self::FIRST => $this->newInfo( self::FIRST, 777, [] ),
+			],
+			[],
+			[ 778 => $merged, 777 => $left ],
+			[],
+			null
+		);
+
+		$this->assertSame( 3, $this->countRows( 'revision', 'rev_page', $second ) );
+		$this->assertSame( 1, $this->countRows( 'revision', 'rev_page', $first ) );
+		$this->assertSame( 'Other text', $this->getText( $this->getTitle( self::SECOND ) ) );
+		$this->assertSame( $redirect, $this->getText( $this->getTitle( self::FIRST ) ) );
 	}
 }

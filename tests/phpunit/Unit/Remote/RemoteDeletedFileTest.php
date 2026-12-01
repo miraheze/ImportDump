@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Tests\Unit\Remote;
 
 use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\Remote\RemoteDeletedFile;
+use function serialize;
 
 /**
  * @covers \Miraheze\RequestImport\Remote\RemoteDeletedFile
@@ -71,5 +72,20 @@ class RemoteDeletedFileTest extends MediaWikiUnitTestCase {
 		$this->assertNull( RemoteDeletedFile::newFromApi( [ 'sha1' => '' ] + $this->newEntry() ) );
 		$this->assertNull( RemoteDeletedFile::newFromApi( [ 'size' => 'big' ] + $this->newEntry() ) );
 		$this->assertNull( RemoteDeletedFile::newFromApi( [ 'name' => '' ] + $this->newEntry() ) );
+	}
+
+	public function testMetadataIsKeptAsTheWikiGaveIt(): void {
+		$metadata = [ [ 'name' => 'frames', 'value' => 1 ] ];
+		$file = RemoteDeletedFile::newFromApi( [ 'metadata' => $metadata ] + $this->newEntry() );
+
+		$this->assertNotNull( $file );
+		$this->assertSame( serialize( $metadata ), $file->metadata );
+	}
+
+	public function testMetadataThatTheWikiDoesNotGiveIsEmpty(): void {
+		$file = RemoteDeletedFile::newFromApi( $this->newEntry() );
+
+		$this->assertNotNull( $file );
+		$this->assertSame( '', $file->metadata );
 	}
 }

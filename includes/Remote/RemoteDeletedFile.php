@@ -6,8 +6,10 @@ namespace Miraheze\RequestImport\Remote;
 
 use function explode;
 use function in_array;
+use function is_array;
 use function is_int;
 use function is_string;
+use function serialize;
 use function strtoupper;
 
 /** One version of a file of the wiki that is imported that was deleted, and can be restored there. */
@@ -41,6 +43,7 @@ final readonly class RemoteDeletedFile {
 	 * @param string $minorMime The second part of the type of the file.
 	 * @param string $mediaType What kind of media the file is, or empty if the wiki does not say.
 	 * @param string $sha1 The hexadecimal hash of the file.
+	 * @param string $metadata What the wiki says of the file, as it is kept in the table, or empty if it says none.
 	 * @param int $deleted Which parts of the version the imported wiki hides, as the bits of the visibility of
 	 *  a file, which are 2 for the summary and 4 for the user.
 	 */
@@ -57,6 +60,7 @@ final readonly class RemoteDeletedFile {
 		public string $minorMime,
 		public string $mediaType,
 		public string $sha1,
+		public string $metadata,
 		public int $deleted,
 	) {
 	}
@@ -97,6 +101,7 @@ final readonly class RemoteDeletedFile {
 			isset( $mime[1] ) && $mime[1] !== '' ? $mime[1] : 'unknown',
 			in_array( $mediaType, self::MEDIA_TYPES, true ) ? $mediaType : '',
 			$entry['sha1'],
+			is_array( $entry['metadata'] ?? null ) ? serialize( $entry['metadata'] ) : '',
 			( $commentHidden ? 2 : 0 ) | ( $userHidden ? 4 : 0 )
 		);
 	}

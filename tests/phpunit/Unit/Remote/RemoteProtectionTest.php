@@ -73,4 +73,20 @@ class RemoteProtectionTest extends MediaWikiUnitTestCase {
 		$this->assertNotNull( $protection );
 		$this->assertSame( '', $protection->reason );
 	}
+
+	public function testPageIdIsKept(): void {
+		$page = [
+			'pageid' => 42,
+			'ns' => 0,
+			'title' => 'Main Page',
+			'protection' => [ [ 'type' => 'edit', 'level' => 'sysop', 'expiry' => 'infinity' ] ],
+		];
+
+		$this->assertSame( 42, RemoteProtection::newFromPage( $page )?->pageId );
+		$this->assertSame( 0, RemoteProtection::newFromMissingPage( [
+			'ns' => 0,
+			'title' => 'Not yet',
+			'protection' => [ [ 'type' => 'create', 'level' => 'sysop', 'expiry' => 'infinity' ] ],
+		] )?->pageId );
+	}
 }

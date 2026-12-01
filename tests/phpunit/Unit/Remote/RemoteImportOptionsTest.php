@@ -20,10 +20,12 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 		$options = RemoteImportOptions::none();
 
 		$this->assertSame( [], $options->getEnabled() );
-		$this->assertSame(
-			array_merge( RemoteImportOptions::NAMES, RemoteImportOptions::LIST_NAMES ),
-			array_keys( $options->toArray() )
+		$names = array_merge(
+			RemoteImportOptions::NAMES,
+			RemoteImportOptions::LIST_NAMES,
+			RemoteImportOptions::ADDRESS_NAMES
 		);
+		$this->assertSame( $names, array_keys( $options->toArray() ) );
 	}
 
 	public function testNamesAreInOrder(): void {
@@ -136,5 +138,26 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [], $requested->limitTo( [] )->pageIds );
 		$this->assertSame( [ 1, 2 ], $requested->limitTo( [ 'pageids' => true ] )->pageIds );
 		$this->assertSame( [], $requested->getEnabled() );
+	}
+
+	public function testImagesUrlIsOnlyKeptForAnAddressOfTheWeb(): void {
+		$kept = RemoteImportOptions::fromArray( [ 'imagesurl' => ' https://images.example.org/w/images ' ] );
+		$this->assertSame( 'https://images.example.org/w/images', $kept->imagesUrl );
+
+		$invalid = [ 'ftp://example.org/images', 'https://', 'https://a.org/with space', [ 'https://a.org' ] ];
+		foreach ( $invalid as $value ) {
+			$this->assertSame( '', RemoteImportOptions::fromArray( [ 'imagesurl' => $value ] )->imagesUrl );
+		}
+
+		$this->assertSame( '', RemoteImportOptions::none()->imagesUrl );
+	}
+
+	public function testImagesUrlIsOnlyKeptWhenAllowed(): void {
+		$requested = RemoteImportOptions::fromArray( [ 'imagesurl' => 'https://images.example.org' ] );
+
+		$this->assertSame( '', $requested->limitTo( [] )->imagesUrl );
+		$this->assertSame( 'https://images.example.org', $requested->limitTo( [ 'imagesurl' => true ] )->imagesUrl );
+		$this->assertSame( [], $requested->getEnabled() );
+		$this->assertEquals( $requested, RemoteImportOptions::fromJson( $requested->toJson() ) );
 	}
 }

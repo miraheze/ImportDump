@@ -95,6 +95,7 @@ class RemoteRevisionChecker {
 			$local = $this->findLocal( array_values( $mapped ) );
 
 			$missing = [];
+			$empty = [];
 			foreach ( $wanted as $id => $header ) {
 				$checked++;
 				$localId = $mapped[$id] ?? null;
@@ -105,9 +106,37 @@ class RemoteRevisionChecker {
 				}
 
 				$problem = $this->compare( $id, $header, $row );
-				if ( $problem !== null ) {
-					$problems++;
-					$examples = $this->addExample( $examples, $problem );
+				if ( $problem === null ) {
+					continue;
+				}
+
+				// An edit that is empty here but not there is one that an export left without its text.
+				if (
+					$row['size'] === 0 &&
+					$row['sha1'] !== null &&
+					$header['sha1'] !== '' &&
+					!RemoteHash::matches( $row['sha1'], $header['sha1'] )
+				) {
+					$empty[$id] = $problem;
+					continue;
+				}
+
+				$problems++;
+				$examples = $this->addExample( $examples, $problem );
+			}
+
+			if ( $empty ) {
+				$replaced = $this->fillIn( $fetcher, $info, $userNames, $empty, $mapped );
+				$repaired += count( $replaced );
+				foreach ( $empty as $id => $problem ) {
+					if ( !isset( $replaced[$id] ) ) {
+						$problems++;
+					}
+
+					$examples = $this->addExample(
+						$examples,
+						isset( $replaced[$id] ) ? "Edit $id was empty, and was given the text of the wiki" : $problem
+					);
 				}
 			}
 
@@ -143,7 +172,7 @@ class RemoteRevisionChecker {
 
 	/**
 	 * @param list<int> $ids The IDs of edits on this wiki.
-	 * @return array<int, array{timestamp: string, sha1: ?string}> By ID, for the edits that this wiki has.
+	 * @return array<int, array{timestamp: string, size: int, sha1: ?string}> By ID, for the edits that this wiki has.
 	 */
 	private function findLocal( array $ids ): array {
 		if ( !$ids ) {
@@ -153,7 +182,7 @@ class RemoteRevisionChecker {
 		$roleId = $this->slotRoleStore->acquireId( SlotRecord::MAIN );
 		$dbr = $this->connectionProvider->getPrimaryDatabase();
 		$result = $dbr->newSelectQueryBuilder()
-			->select( [ 'rev_id', 'rev_timestamp', 'content_sha1' ] )
+			->select( [ 'rev_id', 'rev_len', 'rev_timestamp', 'content_sha1' ] )
 			->from( 'revision' )
 			->leftJoin( 'slots', null, [ 'slot_revision_id = rev_id', 'slot_role_id = ' . (int)$roleId ] )
 			->leftJoin( 'content', null, 'content_id = slot_content_id' )
@@ -165,6 +194,7 @@ class RemoteRevisionChecker {
 		foreach ( $result as $row ) {
 			$rows[(int)$row->rev_id] = [
 				'timestamp' => (string)wfTimestamp( TimestampFormat::MW, $row->rev_timestamp ),
+				'size' => (int)$row->rev_len,
 				'sha1' => $row->content_sha1 === null ? null : (string)$row->content_sha1,
 			];
 		}
@@ -175,7 +205,7 @@ class RemoteRevisionChecker {
 	/**
 	 * @param int $id
 	 * @param array{timestamp: string, sha1: string} $header
-	 * @param array{timestamp: string, sha1: ?string} $row
+	 * @param array{timestamp: string, size: int, sha1: ?string} $row
 	 * @return ?string What differs, or null if the edit is the same.
 	 */
 	private function compare( int $id, array $header, array $row ): ?string {
@@ -190,6 +220,50 @@ class RemoteRevisionChecker {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Gives edits that are empty here the text that the imported wiki has for them.
+	 *
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param RemoteWikiInfo $info
+	 * @param ExternalUserNames $userNames
+	 * @param array<int, string> $empty What differs, by the ID that each edit has on the imported wiki.
+	 * @param array<int, int> $mapped The IDs on this wiki, by the ID on the imported wiki.
+	 * @return array<int, int> The ID on this wiki, by the ID on the imported wiki, of the edits that were written.
+	 * @throws RemoteWikiException If the wiki limits the requests.
+	 */
+	private function fillIn(
+		RemoteFetcher $fetcher,
+		RemoteWikiInfo $info,
+		ExternalUserNames $userNames,
+		array $empty,
+		array $mapped
+	): array {
+		try {
+			$read = $this->reader->readByIds( $fetcher, $info->apiUrl, array_keys( $empty ) );
+		} catch ( RemoteWikiException $e ) {
+			if ( $e->kind === PreflightProblemKind::RateLimited ) {
+				throw $e;
+			}
+
+			return [];
+		}
+
+		$replaced = [];
+		foreach ( $read as $revision ) {
+			$localId = $mapped[$revision->id] ?? null;
+			$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
+			if ( $localId === null || !$title instanceof Title ) {
+				continue;
+			}
+
+			if ( $this->writer->replace( $title, $revision, $localId, $userNames ) ) {
+				$replaced[$revision->id] = $localId;
+			}
+		}
+
+		return $replaced;
 	}
 
 	/**

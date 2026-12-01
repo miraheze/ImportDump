@@ -14,6 +14,8 @@ use function json_decode;
 use function json_encode;
 use function preg_match;
 use function preg_split;
+use function strlen;
+use function trim;
 use const JSON_THROW_ON_ERROR;
 use const PREG_SPLIT_NO_EMPTY;
 
@@ -40,6 +42,14 @@ final readonly class RemoteImportOptions {
 		'pageids',
 	];
 
+	/** The names of the options that are an address. */
+	public const array ADDRESS_NAMES = [
+		'imagesurl',
+	];
+
+	/** The longest that an address of an option can be. */
+	public const int MAX_ADDRESS_LENGTH = 255;
+
 	/**
 	 * @param bool $abuseFilters
 	 * @param bool $clearWiki Whether the wiki to import into is emptied first.
@@ -54,6 +64,8 @@ final readonly class RemoteImportOptions {
 	 * @param list<string> $logTypes The types of logs to import, or none to import all of them.
 	 * @param list<int> $pageIds The IDs that pages have on the imported wiki, to import only those pages and the
 	 *  files that they are the pages of, or none to import all of them.
+	 * @param string $imagesUrl The address of the folder of images of the wiki, such as https://example.org/images,
+	 *  to take its deleted files from, or empty to take them from its page for restoring a file.
 	 */
 	public function __construct(
 		public bool $abuseFilters,
@@ -68,12 +80,13 @@ final readonly class RemoteImportOptions {
 		public array $namespaces,
 		public array $logTypes,
 		public array $pageIds,
+		public string $imagesUrl,
 	) {
 	}
 
 	/** No extra content, which is what a request gets when nothing else is allowed. */
 	public static function none(): self {
-		return new self( false, false, false, false, false, false, false, false, false, [], [], [] );
+		return new self( false, false, false, false, false, false, false, false, false, [], [], [], '' );
 	}
 
 	/** @param array<string, mixed> $values Whether each option is on, by name. A name that is left out is off. */
@@ -91,6 +104,7 @@ final readonly class RemoteImportOptions {
 			self::readNamespaces( $values['namespaces'] ?? [] ),
 			self::readLogTypes( $values['logtypes'] ?? [] ),
 			self::readPageIds( $values['pageids'] ?? [] ),
+			self::readAddress( $values['imagesurl'] ?? '' ),
 		);
 	}
 
@@ -115,6 +129,7 @@ final readonly class RemoteImportOptions {
 			'logtypes' => $this->logTypes,
 			'namespaces' => $this->namespaces,
 			'pageids' => $this->pageIds,
+			'imagesurl' => $this->imagesUrl,
 		];
 	}
 
@@ -166,6 +181,15 @@ final readonly class RemoteImportOptions {
 		return array_values( $ids );
 	}
 
+	/** @param mixed $value An address that starts with http or https, as anything else is left out. */
+	private static function readAddress( mixed $value ): string {
+		$address = is_string( $value ) ? trim( $value ) : '';
+		$valid = strlen( $address ) <= self::MAX_ADDRESS_LENGTH &&
+			preg_match( '#^https?://[^\s/?\#]+\S*$#i', $address ) === 1;
+
+		return $valid ? $address : '';
+	}
+
 	public function toJson(): string {
 		return json_encode( $this->toArray(), JSON_THROW_ON_ERROR );
 	}
@@ -186,7 +210,12 @@ final readonly class RemoteImportOptions {
 	public function limitTo( array $allowed ): self {
 		$limited = [];
 		foreach ( $this->toArray() as $name => $value ) {
-			$limited[$name] = (bool)( $allowed[$name] ?? false ) ? $value : ( is_array( $value ) ? [] : false );
+			$off = match ( true ) {
+				is_array( $value ) => [],
+				is_string( $value ) => '',
+				default => false,
+			};
+			$limited[$name] = (bool)( $allowed[$name] ?? false ) ? $value : $off;
 		}
 
 		return self::fromArray( $limited );

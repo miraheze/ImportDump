@@ -85,20 +85,29 @@ class RemoteExtrasImporter {
 		$added = 0;
 		$skipped = 0;
 
-		$batches = [];
-		foreach ( array_keys( $info->namespaces ) as $id ) {
-			$wanted = !$remote->options->namespaces || in_array( $id, $remote->options->namespaces, true );
-			if ( $id >= 0 && $wanted ) {
-				$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
+		if ( $remote->options->pageIds ) {
+			$batches = [ $this->protectionReader->readByPageIds( $fetcher, $info->apiUrl, $remote->options->pageIds ) ];
+		} else {
+			$batches = [];
+			foreach ( array_keys( $info->namespaces ) as $id ) {
+				$wanted = !$remote->options->namespaces || in_array( $id, $remote->options->namespaces, true );
+				if ( $id >= 0 && $wanted ) {
+					$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
+				}
 			}
-		}
 
-		$batches[] = $this->protectionReader->readTitles( $fetcher, $info->apiUrl );
+			$batches[] = $this->protectionReader->readTitles( $fetcher, $info->apiUrl );
+		}
 
 		foreach ( $batches as $generator ) {
 			foreach ( $generator as $batch ) {
 				$skipped += $batch['skipped'];
 				foreach ( $batch['protections'] as $protection ) {
+					$namespaces = $remote->options->namespaces;
+					if ( $namespaces && !in_array( $protection->namespace, $namespaces, true ) ) {
+						continue;
+					}
+
 					$title = $this->titleMapper->map( $protection->namespace, $protection->title, $info->namespaces );
 					$count = $title instanceof Title ? $this->protectionWriter->write( $title, $protection ) : 0;
 					if ( $count === 0 ) {
