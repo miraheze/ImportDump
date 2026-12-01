@@ -182,6 +182,7 @@
 				"JobQueueGroup",
 				"MimeAnalyzer",
 				"NotificationService",
+				"RequestImport.RemoteRequestSubmitter",
 				"RepoGroup",
 				"UploadVerification",
 				"UserFactory"
@@ -290,6 +291,28 @@
 		"ext.requestimport.oouiform.styles": {
 			"styles": "ext.requestimport.oouiform.ooui.less"
 		},
+		"ext.requestimport.preflight": {
+			"packageFiles": [
+				"ext.requestimport.preflight.js"
+			],
+			"dependencies": [
+				"@wikimedia/codex",
+				"mediawiki.api",
+				"mediawiki.jqueryMsg",
+				"vue"
+			],
+			"codexComponents": [
+				"CdxButton",
+				"CdxMessage"
+			],
+			"messages": [
+				"requestimport-preflight-check",
+				"requestimport-preflight-checking",
+				"requestimport-preflight-failed",
+				"requestimport-preflight-ok",
+				"requestimport-preflight-summary"
+			]
+		},
 		"ext.requestimport.progress": {
 			"scripts": "ext.requestimport.progress.js",
 			"dependencies": [
@@ -338,6 +361,10 @@
 		"RequestImportEnableImageImports": {
 			"value": false,
 			"description": "Whether the form of Special:RequestImport has a field for an archive of image files. If one is uploaded, a second request is made with it that is linked to the one for the XML file, and the two are handled separately. The files are imported with the importImages.php maintenance script, which skips files that the wiki already has."
+		},
+		"RequestImportEnableRemoteImports": {
+			"value": false,
+			"description": "Boolean. Whether a wiki can be imported by giving its address, so that nothing has to be uploaded. The wiki is read through its API. This should stay disabled until the import itself is supported, because a request that is made cannot be started yet."
 		},
 		"RequestImportExtensionRequirements": {
 			"value": [],
@@ -429,6 +456,17 @@
 		"RequestImportRemoteMaxRevisions": {
 			"value": 5000000,
 			"description": "Maximum number of edits that a wiki can have to be imported from its address."
+		},
+		"RequestImportRemoteOptions": {
+			"value": {
+				"abusefilters": false,
+				"deleted": false,
+				"interwiki": false,
+				"logs": false,
+				"preserveids": false,
+				"protections": false
+			},
+			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'preserveids' keeps the IDs of pages, revisions and logs, which is only possible on a wiki that has nothing but its default content, and 'protections' imports the protections of pages."
 		},
 		"RequestImportRemoteTimeout": {
 			"value": 20,

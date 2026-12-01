@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Request;
 
 use Closure;
 use Generator;
+use LogicException;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Interwiki\InterwikiLookup;
 use MediaWiki\JobQueue\JobQueueGroupFactory;
@@ -33,6 +34,8 @@ use Miraheze\RequestImport\Notifications\RequestNotification;
 use Miraheze\RequestImport\Progress\ImportOutput;
 use Miraheze\RequestImport\Progress\ImportProgress;
 use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Remote\RemoteRequest;
+use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Requirements\RequirementChecker;
 use Miraheze\RequestImport\Requirements\RequirementProblem;
 use Miraheze\RequestImport\Requirements\TargetState;
@@ -142,6 +145,7 @@ class RequestManager {
 		private readonly InterwikiLookup $interwikiLookup,
 		private readonly JobQueueGroupFactory $jobQueueGroupFactory,
 		private readonly NotificationService $notificationService,
+		private readonly RemoteRequestStore $remoteRequestStore,
 		private readonly RequestStorage $storage,
 		private readonly MessageLocalizer $messageLocalizer,
 		private readonly ServiceOptions $options,
@@ -433,6 +437,10 @@ class RequestManager {
 	}
 
 	public function getCommand(): string {
+		if ( $this->getType() === RequestType::Remote ) {
+			return '';
+		}
+
 		$command = $this->options->get(
 			$this->getType() === RequestType::Images ? ConfigNames::ImagesCommand : ConfigNames::XmlCommand
 		);
@@ -778,6 +786,10 @@ class RequestManager {
 	}
 
 	public function fileExists(): bool {
+		if ( $this->getType() === RequestType::Remote ) {
+			return false;
+		}
+
 		if ( $this->getType() === RequestType::Images ) {
 			// One entry of the listing is enough, so a large import is not listed in full.
 			return $this->getImageFiles()->valid();
@@ -943,6 +955,10 @@ class RequestManager {
 	}
 
 	public function deleteFile(): bool {
+		if ( $this->getType() === RequestType::Remote ) {
+			return true;
+		}
+
 		$backend = $this->storage->getBackend();
 
 		$paths = [ $this->getFilePath(), $this->getArchiveFilePath(), $this->getUnverifiedFilePath() ];
@@ -1021,7 +1037,7 @@ class RequestManager {
 	}
 
 	public function hasFileExpired(): bool {
-		return $this->isPastFileExpiry() && !$this->fileExists();
+		return $this->getType() !== RequestType::Remote && $this->isPastFileExpiry() && !$this->fileExists();
 	}
 
 	public function getFileSize(): int {
@@ -1093,6 +1109,15 @@ class RequestManager {
 		return RequestStage::forType( $this->getType() );
 	}
 
+	/** What is known about the wiki of a request that imports a wiki from its address, or null for any other. */
+	public function getRemoteRequest(): ?RemoteRequest {
+		if ( $this->getType() !== RequestType::Remote ) {
+			return null;
+		}
+
+		return $this->remoteRequestStore->get( $this->ID );
+	}
+
 	public function getType(): RequestType {
 		return RequestType::tryFrom( $this->row->request_type ?? '' ) ?? RequestType::Xml;
 	}
@@ -1138,7 +1163,7 @@ class RequestManager {
 
 	/** @return list<string> */
 	public function getRemainingCommands(): array {
-		if ( $this->getType() === RequestType::Images ) {
+		if ( $this->getType() === RequestType::Images || $this->getType() === RequestType::Remote ) {
 			return [];
 		}
 
@@ -1514,6 +1539,10 @@ class RequestManager {
 	}
 
 	public function executeJob( string $username ): void {
+		if ( $this->getType() === RequestType::Remote ) {
+			throw new LogicException( 'A wiki cannot be imported from its address yet.' );
+		}
+
 		$jobName = $this->getType() === RequestType::Images ? ImportImagesJob::JOB_NAME : ImportXmlJob::JOB_NAME;
 		$this->jobQueueGroupFactory->makeJobQueueGroup( $this->getTarget() )->push(
 			new JobSpecification(

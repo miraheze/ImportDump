@@ -38,6 +38,8 @@ use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Jobs\ProcessUploadJob;
 use Miraheze\RequestImport\Notifications\AttentionNotifier;
 use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Remote\RemoteImportOptions;
+use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Request\RequestType;
@@ -91,6 +93,7 @@ class SpecialRequestImport extends FormSpecialPage {
 		private readonly JobQueueGroup $jobQueueGroup,
 		private readonly MimeAnalyzer $mimeAnalyzer,
 		private readonly NotificationService $notificationService,
+		private readonly RemoteRequestSubmitter $remoteSubmitter,
 		private readonly RepoGroup $repoGroup,
 		private readonly UploadVerification $uploadVerification,
 		private readonly UserFactory $userFactory,
@@ -123,6 +126,10 @@ class SpecialRequestImport extends FormSpecialPage {
 			$this->addChunkedUploadModule();
 		}
 
+		if ( $this->getConfig()->get( ConfigNames::EnableRemoteImports ) ) {
+			$this->getOutput()->addModules( [ 'ext.requestimport.preflight' ] );
+		}
+
 		$form = $this->getForm();
 		if ( $form->show() ) {
 			$this->onSuccess();
@@ -146,6 +153,10 @@ class SpecialRequestImport extends FormSpecialPage {
 				'validation-callback' => [ $this, 'isValidDatabase' ],
 			],
 		];
+
+		if ( $this->getConfig()->get( ConfigNames::EnableRemoteImports ) ) {
+			$formDescriptor += $this->getRemoteFields();
+		}
 
 		// With images that can also be uploaded, say that this field is for the XML.
 		// Messages that can be used here:
@@ -246,6 +257,56 @@ class SpecialRequestImport extends FormSpecialPage {
 		return $formDescriptor;
 	}
 
+	/** @return array<string, array<string, mixed>> The fields for importing a wiki from its address. */
+	private function getRemoteFields(): array {
+		$hideUnlessRemote = [ '!==', 'wpRemoteImport', '1' ];
+		$fields = [
+			'RemoteImport' => [
+				'type' => 'check',
+				'label-message' => 'requestimport-label-remote',
+				'help-message' => 'requestimport-help-remote',
+				'default' => false,
+			],
+		];
+
+		$allowed = $this->getConfig()->get( ConfigNames::RemoteOptions );
+		foreach ( RemoteImportOptions::NAMES as $name ) {
+			if ( !( $allowed[$name] ?? false ) ) {
+				continue;
+			}
+
+			// Messages that can be used here:
+			// * requestimport-help-remote-option-abusefilters
+			// * requestimport-help-remote-option-deleted
+			// * requestimport-help-remote-option-interwiki
+			// * requestimport-help-remote-option-logs
+			// * requestimport-help-remote-option-preserveids
+			// * requestimport-help-remote-option-protections
+			// * requestimport-label-remote-option-abusefilters
+			// * requestimport-label-remote-option-deleted
+			// * requestimport-label-remote-option-interwiki
+			// * requestimport-label-remote-option-logs
+			// * requestimport-label-remote-option-preserveids
+			// * requestimport-label-remote-option-protections
+			$fields["RemoteOption-$name"] = [
+				'type' => 'check',
+				'label-message' => "requestimport-label-remote-option-$name",
+				'help-message' => "requestimport-help-remote-option-$name",
+				'default' => false,
+				'hide-if' => $hideUnlessRemote,
+			];
+		}
+
+		$fields['RemotePreflight'] = [
+			'type' => 'info',
+			'default' => Html::element( 'div', [ 'id' => 'ext-requestimport-preflight' ] ),
+			'raw' => true,
+			'hide-if' => $hideUnlessRemote,
+		];
+
+		return $fields;
+	}
+
 	/**
 	 * @inheritDoc
 	 * @throws PermissionsError
@@ -277,6 +338,10 @@ class SpecialRequestImport extends FormSpecialPage {
 
 		if ( (bool)$duplicate ) {
 			return Status::newFatal( 'requestimport-duplicate-request' );
+		}
+
+		if ( $this->getConfig()->get( ConfigNames::EnableRemoteImports ) && ( $data['RemoteImport'] ?? false ) ) {
+			return $this->submitRemote( $data, $dbw );
 		}
 
 		$timestamp = $dbw->timestamp();
@@ -449,6 +514,29 @@ class SpecialRequestImport extends FormSpecialPage {
 			$this->attentionNotifier->notify( $this->requestManager );
 		}
 
+		$this->logRequest( $dbw, $data, $requestID );
+
+		$imagesID = 0;
+		if ( $images && (int)$requestID > 0 ) {
+			$added = $this->addImagesRequest(
+				$data,
+				$timestamp,
+				(int)$requestID,
+				$images instanceof UploadedParts ? $images : null
+			);
+			$imagesID = $added->isOK() ? $added->getValue() : 0;
+		}
+
+		$this->showSuccess( (int)$requestID, $imagesID, ( $verifyLater ? 1 : 0 ) + ( $imagesID > 0 ? 1 : 0 ) );
+
+		if ( $this->getConfig()->get( ConfigNames::UsersNotifiedOnAllRequests ) ) {
+			$this->sendNotifications( $data['reason'], $requestID, $data['target'], $this->getUser() );
+		}
+
+		return Status::newGood();
+	}
+
+	private function logRequest( IDatabase $dbw, array $data, string $requestID ): void {
 		$requestQueueLink = SpecialPage::getTitleValueFor( 'RequestImportQueue', $requestID );
 
 		$logEntry = new ManualLogEntry( $this->getLogType( $data['target'] ), 'request' );
@@ -466,19 +554,30 @@ class SpecialRequestImport extends FormSpecialPage {
 
 		$logID = $logEntry->insert( $dbw );
 		$logEntry->publish( $logID );
+	}
 
-		$imagesID = 0;
-		if ( $images && (int)$requestID > 0 ) {
-			$added = $this->addImagesRequest(
-				$data,
-				$timestamp,
-				(int)$requestID,
-				$images instanceof UploadedParts ? $images : null
-			);
-			$imagesID = $added->isOK() ? $added->getValue() : 0;
+	/** Makes a request that imports the wiki at the source address, which has nothing uploaded for it. */
+	private function submitRemote( array $data, IDatabase $dbw ): Status {
+		$requested = [];
+		foreach ( RemoteImportOptions::NAMES as $name ) {
+			$requested[$name] = (bool)( $data["RemoteOption-$name"] ?? false );
 		}
 
-		$this->showSuccess( (int)$requestID, $imagesID, ( $verifyLater ? 1 : 0 ) + ( $imagesID > 0 ? 1 : 0 ) );
+		$submitted = $this->remoteSubmitter->submit(
+			$this->getUser(),
+			$data['source'],
+			$data['target'],
+			$data['reason'],
+			RemoteImportOptions::fromArray( $requested )
+		);
+
+		if ( !$submitted->isOK() ) {
+			return $submitted;
+		}
+
+		$requestID = (string)$submitted->getValue();
+		$this->logRequest( $dbw, $data, $requestID );
+		$this->showSuccess( (int)$requestID, 0, 0 );
 
 		if ( $this->getConfig()->get( ConfigNames::UsersNotifiedOnAllRequests ) ) {
 			$this->sendNotifications( $data['reason'], $requestID, $data['target'], $this->getUser() );

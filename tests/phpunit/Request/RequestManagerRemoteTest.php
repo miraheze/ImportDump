@@ -1,0 +1,97 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Tests\Request;
+
+use LogicException;
+use MediaWiki\MainConfigNames;
+use MediaWiki\WikiMap\WikiMap;
+use MediaWikiIntegrationTestCase;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
+
+/**
+ * @group RequestImport
+ * @group Database
+ * @group medium
+ * @covers \Miraheze\RequestImport\Request\RequestManager
+ */
+class RequestManagerRemoteTest extends MediaWikiIntegrationTestCase {
+
+	use IsolatesManageWikiTrait;
+
+	protected function setUp(): void {
+		parent::setUp();
+		$this->isolateFromManageWiki();
+
+		$this->overrideConfigValues( [
+			MainConfigNames::LocalDatabases => [ 'requestimporttest' ],
+			MainConfigNames::VirtualDomainsMapping => [
+				'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
+			],
+		] );
+	}
+
+	private function addRequest( RequestType $type, int $ageInDays ): RequestManager {
+		$dbw = $this->getServiceContainer()->getConnectionProvider()
+			->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
+
+		$dbw->newInsertQueryBuilder()
+			->insertInto( 'import_requests' )
+			->row( [
+				'request_source' => 'https://example.org/w/api.php',
+				'request_target' => 'requestimporttest',
+				'request_reason' => 'test',
+				'request_status' => RequestStatus::Pending->value,
+				'request_type' => $type->value,
+				'request_actor' => $this->getTestUser()->getUser()->getActorId(),
+				'request_timestamp' => $dbw->timestamp(
+					(int)ConvertibleTimestamp::now( TimestampFormat::UNIX ) - $ageInDays * 86400
+				),
+			] )
+			->caller( __METHOD__ )
+			->execute();
+
+		$manager = $this->getServiceContainer()->getService( 'RequestImport.RequestManager' );
+		'@phan-var \Miraheze\RequestImport\Request\RequestManager $manager';
+		$manager->loadFromID( $dbw->insertId() );
+		return $manager;
+	}
+
+	public function testRequestHasNoFileToExpire(): void {
+		$this->overrideConfigValue( ConfigNames::FileExpiryDays, 30 );
+		$manager = $this->addRequest( RequestType::Remote, 400 );
+
+		$this->assertSame( RequestType::Remote, $manager->getType() );
+		$this->assertTrue( $manager->isPastFileExpiry() );
+		$this->assertFalse( $manager->fileExists() );
+		$this->assertFalse( $manager->hasFileExpired() );
+		$this->assertTrue( $manager->deleteFile() );
+		$this->assertSame( 0, $manager->getFileSize() );
+	}
+
+	public function testRequestHasNoCommands(): void {
+		$manager = $this->addRequest( RequestType::Remote, 0 );
+
+		$this->assertSame( '', $manager->getCommand() );
+		$this->assertSame( [], $manager->getRemainingCommands() );
+	}
+
+	public function testRequestWithoutAWikiHasNoRemoteDetails(): void {
+		$this->assertNull( $this->addRequest( RequestType::Remote, 0 )->getRemoteRequest() );
+		$this->assertNull( $this->addRequest( RequestType::Xml, 0 )->getRemoteRequest() );
+	}
+
+	public function testRequestCannotBeStartedYet(): void {
+		$manager = $this->addRequest( RequestType::Remote, 0 );
+
+		$this->expectException( LogicException::class );
+		$manager->executeJob( 'Importer' );
+	}
+}

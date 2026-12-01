@@ -23,6 +23,8 @@ class ConfigNames {
 
 	public const string EnableImageImports = 'RequestImportEnableImageImports';
 
+	public const string EnableRemoteImports = 'RequestImportEnableRemoteImports';
+
 	public const string ExtensionRequirements = 'RequestImportExtensionRequirements';
 
 	public const string ExternalBinaries = 'RequestImportExternalBinaries';
@@ -58,6 +60,8 @@ class ConfigNames {
 	public const string RemoteMaxResponseSize = 'RequestImportRemoteMaxResponseSize';
 
 	public const string RemoteMaxRevisions = 'RequestImportRemoteMaxRevisions';
+
+	public const string RemoteOptions = 'RequestImportRemoteOptions';
 
 	public const string RemoteTimeout = 'RequestImportRemoteTimeout';
 
