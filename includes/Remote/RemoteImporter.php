@@ -235,7 +235,7 @@ class RemoteImporter {
 	 * that are much older, so all of them are read each time, and those that are here already are left out.
 	 *
 	 * @param callable(int, int): void $onBatch
-	 * @param array<string, int> &$unsupported What cannot be kept, by name, which this adds to.
+	 * @param array<string, int> $unsupported What cannot be kept, by name, which this adds to.
 	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
 	 */
 	private function importDeleted(
