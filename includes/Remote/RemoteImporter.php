@@ -57,7 +57,8 @@ class RemoteImporter {
 	 * @param string $target The database name of the wiki to import into, which is this one.
 	 * @param string $userPrefix The prefix of the names of users that are not on this wiki.
 	 * @param callable(int, int): void $onBatch Called after each batch has been written, with how many edits
-	 *  are done and how many there are, and which is the time to commit.
+	 *  are done and how many there are, and which is the time to commit. The total is 0 for a part of the import
+	 *  whose size is not known.
 	 * @param bool $createNamespaces Whether the namespaces that this wiki lacks are asked for.
 	 * @param ?callable(): bool $shouldStop Whether the time of the job is used. It is asked after each batch of
 	 *  edits and after each file, once what was done is saved.
@@ -152,6 +153,7 @@ class RemoteImporter {
 		$skipped = 0;
 		$latest = '';
 		$unsupported = [];
+		$notices = [];
 
 		$pageIds = $remote->options->pageIds ? array_flip( $remote->options->pageIds ) : null;
 
@@ -243,6 +245,10 @@ class RemoteImporter {
 			}
 		}
 
+		if ( $remote->options->deleted && !$pagesDone && $onStage !== null ) {
+			$onStage( RequestStage::DeletedPages );
+		}
+
 		[ $deletedAdded, $deletedSkipped ] = $remote->options->deleted && !$pagesDone ?
 			$this->importDeleted(
 				$fetcher,
@@ -252,14 +258,18 @@ class RemoteImporter {
 				$preserveIds,
 				$userNames,
 				$onBatch,
-				$total,
-				$unsupported
+				$unsupported,
+				$notices
 			) :
 			[ 0, 0 ];
 
 		$logsAdded = 0;
 		$logsSkipped = 0;
 		if ( $remote->options->logs && !$pagesDone ) {
+			if ( $onStage !== null ) {
+				$onStage( RequestStage::Logs );
+			}
+
 			$logsBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Logs );
 			$logsSince = $this->getStart( $logsBefore );
 			$latestLog = '';
@@ -303,13 +313,19 @@ class RemoteImporter {
 				}
 
 				$this->idMap->setMany( $source, $target, RemoteIdType::Log, $logs );
-				$onBatch( $total, $total );
+				$onBatch( $logsAdded + $logsSkipped, 0 );
 			}
 
 			$this->remember( $source, $target, RemoteSyncKind::Logs, $latestLog, $logsBefore );
-			$onBatch( $total, $total );
+			$onBatch( $logsAdded + $logsSkipped, 0 );
 		}
 
+		$hasExtras = $remote->options->protections || $remote->options->interwiki || $remote->options->abuseFilters;
+		if ( $hasExtras && !$pagesDone && $onStage !== null ) {
+			$onStage( RequestStage::Extras );
+		}
+
+		$extrasDone = 0;
 		$extras = $pagesDone ?
 			new RemoteExtrasResult( 0, 0, 0, 0, 0, 0 ) :
 			$this->extrasImporter->import(
@@ -318,9 +334,10 @@ class RemoteImporter {
 				$remote,
 				$target,
 				$preserveIds,
-				static function () use ( $onBatch, $total ): void {
-					$onBatch( $total, $total );
-				}
+				static function () use ( $onBatch, &$extrasDone ): void {
+					$onBatch( ++$extrasDone, 0 );
+				},
+				$notices
 			);
 
 		// The files are last, as they take the longest, and they are done in a stage of their own.
@@ -366,18 +383,29 @@ class RemoteImporter {
 		// The files that were deleted come after the others, as what is wanted of a wiki is the files that it has.
 		$deletedFiles = new RemoteDeletedFilesResult( 0, 0, 0 );
 		if ( $remote->options->deleted ) {
+			if ( $onStage !== null ) {
+				$onStage( RequestStage::DeletedFiles );
+			}
+
+			$deletedFilesDone = 0;
 			$imported = $this->deletedFileImporter->import(
 				$fetcher,
 				$info->apiUrl,
 				$userNames,
-				static function () use ( $onBatch, $shouldStop, $fileTotal ): void {
-					$onBatch( $fileTotal, $fileTotal );
+				$remote->options->imagesUrl,
+				static function () use ( $onBatch, $shouldStop, $fileTotal, &$deletedFilesDone ): void {
+					$onBatch( ++$deletedFilesDone, 0 );
 
 					if ( $shouldStop !== null && $shouldStop() ) {
 						throw new RemoteTimeLimitReached( $fileTotal );
 					}
 				}
 			);
+
+			if ( $imported['denied'] !== '' ) {
+				$notices[] = 'The deleted files were left out, as the wiki does not let them be read: ' .
+					$imported['denied'] . '. A login that may view deleted files can import them.';
+			}
 
 			$deletedFiles = new RemoteDeletedFilesResult(
 				$imported['added'],
@@ -399,6 +427,7 @@ class RemoteImporter {
 			$replay,
 			$extras,
 			$unsupported,
+			$notices,
 			$this->verifier->verify(
 				$fetcher,
 				$info,
@@ -423,8 +452,8 @@ class RemoteImporter {
 	 * @param bool $preserveIds Whether the edits keep the IDs that they have on the imported wiki.
 	 * @param ExternalUserNames $userNames
 	 * @param callable(int, int): void $onBatch
-	 * @param int $total
 	 * @param array<string, int> &$unsupported What cannot be kept, by name, which this adds to.
+	 * @param list<string> &$notices What was left out, which this adds to.
 	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
 	 */
 	private function importDeleted(
@@ -435,53 +464,67 @@ class RemoteImporter {
 		bool $preserveIds,
 		ExternalUserNames $userNames,
 		callable $onBatch,
-		int $total,
-		array &$unsupported
+		array &$unsupported,
+		array &$notices
 	): array {
 		$added = 0;
 		$skipped = 0;
+		$pageIds = $remote->options->pageIds ? array_flip( $remote->options->pageIds ) : null;
 
-		foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl, $remote->options->namespaces ) as $batch ) {
-			$skipped += $batch['skipped'];
+		try {
+			foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl, $remote->options->namespaces ) as $batch ) {
+				$skipped += $batch['skipped'];
 
-			$ids = array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] );
-			$archivedBefore = $this->idMap->getMany( $remote->apiUrl, $target, RemoteIdType::Archive, $ids );
-			$live = $this->idMap->getMany( $remote->apiUrl, $target, RemoteIdType::Revision, $ids );
+				$ids = array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] );
+				$archivedBefore = $this->idMap->getMany( $remote->apiUrl, $target, RemoteIdType::Archive, $ids );
+				$live = $this->idMap->getMany( $remote->apiUrl, $target, RemoteIdType::Revision, $ids );
 
-			$archived = [];
-			foreach ( $batch['revisions'] as $revision ) {
-				// An edit that was made here before its page was deleted there is already here with its page.
-				if ( isset( $archivedBefore[$revision->id] ) || isset( $live[$revision->id] ) ) {
-					continue;
+				$archived = [];
+				foreach ( $batch['revisions'] as $revision ) {
+					// An edit that was made here before its page was deleted there is already here with its page.
+					if ( isset( $archivedBefore[$revision->id] ) || isset( $live[$revision->id] ) ) {
+						continue;
+					}
+
+					if ( $pageIds !== null && !isset( $pageIds[$revision->pageId] ) ) {
+						continue;
+					}
+
+					if ( $this->isSkipped( $remote, $revision ) ) {
+						$skipped++;
+						continue;
+					}
+
+					$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
+					if ( $title instanceof Title ) {
+						$this->countUnsupported( $unsupported, $title, $revision );
+					}
+
+					$written = $title instanceof Title ?
+						$this->writer->writeDeleted( $title, $revision, $preserveIds, $userNames ) :
+						null;
+
+					if ( $written === null ) {
+						$skipped++;
+						continue;
+					}
+
+					$archived[$revision->id] = $written->revisionId;
+					if ( $written->added ) {
+						$added++;
+					}
 				}
 
-				if ( $this->isSkipped( $remote, $revision ) ) {
-					$skipped++;
-					continue;
-				}
-
-				$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
-				if ( $title instanceof Title ) {
-					$this->countUnsupported( $unsupported, $title, $revision );
-				}
-
-				$written = $title instanceof Title ?
-					$this->writer->writeDeleted( $title, $revision, $preserveIds, $userNames ) :
-					null;
-
-				if ( $written === null ) {
-					$skipped++;
-					continue;
-				}
-
-				$archived[$revision->id] = $written->revisionId;
-				if ( $written->added ) {
-					$added++;
-				}
+				$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Archive, $archived );
+				$onBatch( $added + $skipped, 0 );
+			}
+		} catch ( RemoteWikiException $e ) {
+			if ( $e->kind !== PreflightProblemKind::PermissionDenied ) {
+				throw $e;
 			}
 
-			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Archive, $archived );
-			$onBatch( $total, $total );
+			$notices[] = 'The deleted edits were left out, as the wiki does not let them be read: ' .
+				$e->getMessage() . '. A login that may view deleted history and deleted text can import them.';
 		}
 
 		return [ $added, $skipped ];

@@ -28,9 +28,11 @@ use function pathinfo;
 use function preg_match;
 use function preg_match_all;
 use function preg_replace;
+use function rtrim;
 use function sha1_file;
 use function str_pad;
 use function str_starts_with;
+use function strlen;
 use function strtolower;
 use function wfTimestamp;
 use function Wikimedia\base_convert;
@@ -71,37 +73,49 @@ class RemoteDeletedFileImporter {
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @param string $apiUrl
 	 * @param ExternalUserNames $userNames
+	 * @param string $imagesUrl The address of the folder of images of the wiki, which has its deleted files in a
+	 *  folder of its own, or empty to take them from its page for restoring a file.
 	 * @param callable(): void $onFile Called after each file has been done, which is the time to commit.
-	 * @return array{added: int, skipped: int, missing: int} How many versions were put in the table, how many could
-	 *  not be, and how many of those that are in the table have no file, as the wiki did not give it.
+	 * @return array{added: int, skipped: int, missing: int, denied: string} How many versions were put in the table,
+	 *  how many could not be, how many of those that are in the table have no file, as the wiki did not give it, and
+	 *  what the wiki said if it did not let the deleted files be read, which is empty if it did.
 	 * @throws RemoteWikiException If the wiki cannot be read any more, such as when it limits the requests.
 	 */
 	public function import(
 		RemoteFetcher $fetcher,
 		string $apiUrl,
 		ExternalUserNames $userNames,
+		string $imagesUrl,
 		callable $onFile
 	): array {
-		$result = [ 'added' => 0, 'skipped' => 0, 'missing' => 0 ];
+		$result = [ 'added' => 0, 'skipped' => 0, 'missing' => 0, 'denied' => '' ];
 		$group = [];
 
-		foreach ( $this->reader->readDeleted( $fetcher, $apiUrl ) as $batch ) {
-			$result['skipped'] += $batch['skipped'];
+		try {
+			foreach ( $this->reader->readDeleted( $fetcher, $apiUrl ) as $batch ) {
+				$result['skipped'] += $batch['skipped'];
 
-			foreach ( $batch['files'] as $file ) {
-				// The versions of a file come together, and the page that has their files is one for the file.
-				if ( $group && $group[0]->name !== $file->name ) {
-					$this->importFile( $fetcher, $apiUrl, $userNames, $group, $result );
-					$onFile();
-					$group = [];
+				foreach ( $batch['files'] as $file ) {
+					// The versions of a file come together, and the page that has their files is one for the file.
+					if ( $group && $group[0]->name !== $file->name ) {
+						$this->importFile( $fetcher, $apiUrl, $userNames, $imagesUrl, $group, $result );
+						$onFile();
+						$group = [];
+					}
+
+					$group[] = $file;
 				}
-
-				$group[] = $file;
 			}
+		} catch ( RemoteWikiException $e ) {
+			if ( $e->kind !== PreflightProblemKind::PermissionDenied ) {
+				throw $e;
+			}
+
+			$result['denied'] = $e->getMessage();
 		}
 
 		if ( $group ) {
-			$this->importFile( $fetcher, $apiUrl, $userNames, $group, $result );
+			$this->importFile( $fetcher, $apiUrl, $userNames, $imagesUrl, $group, $result );
 			$onFile();
 		}
 
@@ -112,13 +126,15 @@ class RemoteDeletedFileImporter {
 	 * @param RemoteFetcher $fetcher
 	 * @param string $apiUrl
 	 * @param ExternalUserNames $userNames
+	 * @param string $imagesUrl
 	 * @param list<RemoteDeletedFile> $versions The versions of one file.
-	 * @param array{added: int, skipped: int, missing: int} &$result
+	 * @param array{added: int, skipped: int, missing: int, denied: string} &$result
 	 */
 	private function importFile(
 		RemoteFetcher $fetcher,
 		string $apiUrl,
 		ExternalUserNames $userNames,
+		string $imagesUrl,
 		array $versions,
 		array &$result
 	): void {
@@ -145,9 +161,15 @@ class RemoteDeletedFileImporter {
 				continue;
 			}
 
-			// The page is only read for a file that is not here yet, and once for all of its versions.
-			$links ??= $this->readLinks( $fetcher, $apiUrl, $version->name );
-			if ( !$this->saveFile( $fetcher, $links, $version, $key, $path ) ) {
+			if ( $imagesUrl !== '' ) {
+				$url = $this->getImagesAddress( $imagesUrl, $key );
+			} else {
+				// The page is only read for a file that is not here yet, and once for all of its versions.
+				$links ??= $this->readLinks( $fetcher, $apiUrl, $version->name );
+				$url = $this->findLink( $links, $key );
+			}
+
+			if ( !$this->saveFile( $fetcher, $apiUrl, $url, $version, $key, $path ) ) {
 				$result['missing']++;
 			}
 		}
@@ -214,8 +236,7 @@ class RemoteDeletedFileImporter {
 			'fa_size' => $version->size,
 			'fa_width' => $version->width,
 			'fa_height' => $version->height,
-			// What the wiki says of the file is made again from the file when it is restored.
-			'fa_metadata' => '',
+			'fa_metadata' => $version->metadata,
 			'fa_bits' => $version->bitDepth,
 			'fa_media_type' => $version->mediaType === '' ? null : $version->mediaType,
 			'fa_major_mime' => $version->majorMime,
@@ -304,7 +325,8 @@ class RemoteDeletedFileImporter {
 
 	/**
 	 * @param RemoteFetcher $fetcher
-	 * @param list<string> $links
+	 * @param string $apiUrl
+	 * @param ?string $url Where the file is read from, or null if there is no address for it.
 	 * @param RemoteDeletedFile $version
 	 * @param string $key
 	 * @param string $path Where the file is kept on this wiki.
@@ -312,13 +334,13 @@ class RemoteDeletedFileImporter {
 	 */
 	private function saveFile(
 		RemoteFetcher $fetcher,
-		array $links,
+		string $apiUrl,
+		?string $url,
 		RemoteDeletedFile $version,
 		string $key,
 		string $path
 	): bool {
 		$maxSize = (int)$this->options->get( ConfigNames::RemoteMaxFileSize );
-		$url = $this->findLink( $links, $key );
 		if ( $url === null || $version->size > $maxSize ) {
 			return false;
 		}
@@ -339,17 +361,29 @@ class RemoteDeletedFileImporter {
 			return false;
 		}
 
-		// A page that says the file is not there is not the file, which the hash shows.
-		$actual = sha1_file( $tempFile->getPath() );
-		$expected = str_pad( strtolower( $version->sha1 ), 40, '0', STR_PAD_LEFT );
-		if ( $actual === false || !hash_equals( $actual, $expected ) ) {
-			return false;
+		// A page that says the file is not there is not the file, which the hash shows, except where the files are
+		// known not to have the hash that the wiki gives.
+		if ( !RemotePlatforms::find( $apiUrl )->ignoresHash() ) {
+			$actual = sha1_file( $tempFile->getPath() );
+			$expected = str_pad( strtolower( $version->sha1 ), 40, '0', STR_PAD_LEFT );
+			if ( $actual === false || !hash_equals( $actual, $expected ) ) {
+				return false;
+			}
 		}
 
 		$repo = $this->repoGroup->getLocalRepo();
 		$repo->getBackend()->prepare( [ 'dir' => dirname( $path ), 'noAccess' => true, 'noListing' => true ] );
 
 		return $repo->quickImport( $tempFile->getPath(), $path )->isOK();
+	}
+
+	/** The address of a deleted file in the folder of images, where the first three letters of its key are folders. */
+	private function getImagesAddress( string $imagesUrl, string $key ): ?string {
+		if ( strlen( $key ) < 3 ) {
+			return null;
+		}
+
+		return rtrim( $imagesUrl, '/' ) . "/deleted/$key[0]/$key[1]/$key[2]/$key";
 	}
 
 	/** @param list<string> $links */

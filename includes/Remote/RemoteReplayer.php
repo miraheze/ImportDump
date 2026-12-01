@@ -19,13 +19,13 @@ use function str_contains;
 
 /**
  * Brings pages that were imported before up to date with what was done to them on the imported wiki since: that
- * they were moved, deleted, restored or protected. The logs say which titles to look at, and each is then made the
- * same as the wiki has it now, so doing it again changes nothing.
+ * they were moved, deleted, restored, protected, merged or had edits imported into them. The logs say which titles
+ * to look at, and each is then made the same as the wiki has it now, so doing it again changes nothing.
  */
 class RemoteReplayer {
 
 	/** The types of the logs that say a title has to be looked at. */
-	private const array LOG_TYPES = [ 'move', 'delete', 'protect' ];
+	private const array LOG_TYPES = [ 'delete', 'import', 'merge', 'move', 'protect' ];
 
 	/** The actions of the log of deletions after which the edits of a page can have to come back or to go. */
 	private const array DELETE_ACTIONS = [ 'delete', 'delete_redir', 'delete_redir2', 'restore' ];
@@ -129,6 +129,17 @@ class RemoteReplayer {
 				return [ [ (int)$namespace, $title, false ], [ ...$page, false ] ];
 			case 'delete':
 				return in_array( $entry->action, self::DELETE_ACTIONS, true ) ? [ [ ...$page, true ] ] : [];
+			case 'import':
+				return [ [ ...$page, true ] ];
+			case 'merge':
+				$namespace = $entry->params['dest_ns'] ?? null;
+				$title = $entry->params['dest_title'] ?? null;
+				if ( $namespace === null || !is_string( $title ) || $title === '' ) {
+					return [ [ ...$page, true ] ];
+				}
+
+				// The edits are written to the title that they went to, and then taken from the one they left.
+				return [ [ (int)$namespace, $title, true ], [ ...$page, true ] ];
 			case 'protect':
 				return in_array( $entry->action, [ ...self::PROTECT_ACTIONS, 'move_prot' ], true ) ?
 					[ [ ...$page, false ] ] :
@@ -160,11 +171,20 @@ class RemoteReplayer {
 
 		if ( !$page->exists ) {
 			$localId = $this->localPages->findId( $title );
+			$remoteId = $localId === null ? null : $this->getRemoteId( $run, RemoteIdType::Page, $localId );
+			if ( !$this->isWanted( $remote, $remoteId ) ) {
+				return;
+			}
+
 			// A page that was here before the import, and was not imported, is not for the import to delete.
-			if ( $localId !== null && $this->getRemoteId( $run, RemoteIdType::Page, $localId ) !== null ) {
+			if ( $localId !== null && $remoteId !== null ) {
 				$this->archive( $run, $localId, $title );
 			}
 		} else {
+			if ( !$this->isWanted( $remote, $page->pageId ) ) {
+				return;
+			}
+
 			$knownId = $this->idMap->get( $run->remote->apiUrl, $run->target, RemoteIdType::Page, $page->pageId );
 			$current = $knownId === null ? null : $this->localPages->getTitle( $knownId );
 			if ( $knownId !== null && $current !== null && !$current->equals( $title ) ) {
@@ -179,6 +199,12 @@ class RemoteReplayer {
 		if ( $remote->options->protections ) {
 			$run->protections += $this->protectionWriter->replace( $title, $page->protection );
 		}
+	}
+
+	/** Whether a page is one of those that were asked for, which all of them are when none were. */
+	private function isWanted( RemoteRequest $remote, ?int $remoteId ): bool {
+		$wanted = $remote->options->pageIds;
+		return !$wanted || ( $remoteId !== null && in_array( $remoteId, $wanted, true ) );
 	}
 
 	private function getRemoteId( RemoteReplayRun $run, RemoteIdType $type, int $localId ): ?int {
@@ -299,6 +325,53 @@ class RemoteReplayer {
 			}
 
 			$this->write( $run, $batch['revisions'], $live );
+			$this->bringTogether( $run, $batch['revisions'], $live );
+		}
+	}
+
+	/**
+	 * Puts the edits that this wiki has on the page that they are on now, which is another one for edits whose
+	 * history was merged into a page.
+	 *
+	 * @param RemoteReplayRun $run
+	 * @param list<RemoteRevision> $revisions
+	 * @param array<int, int> $live The edits that this wiki had before, by the ID that they have on the imported wiki.
+	 */
+	private function bringTogether( RemoteReplayRun $run, array $revisions, array $live ): void {
+		if ( !$live ) {
+			return;
+		}
+
+		$source = $run->remote->apiUrl;
+		$pageIds = [];
+		foreach ( $revisions as $revision ) {
+			if ( isset( $live[$revision->id] ) ) {
+				$pageIds[$revision->pageId] = $revision->pageId;
+			}
+		}
+
+		$pages = $this->idMap->getMany( $source, $run->target, RemoteIdType::Page, array_values( $pageIds ) );
+		$where = $this->localPages->getRevisionPages( array_values( $live ) );
+
+		$moves = [];
+		$left = [];
+		foreach ( $revisions as $revision ) {
+			$localRevision = $live[$revision->id] ?? null;
+			$destination = $pages[$revision->pageId] ?? null;
+			$current = $localRevision === null ? null : ( $where[$localRevision] ?? null );
+			if ( $localRevision !== null && $destination !== null && $current !== null && $current !== $destination ) {
+				$moves[$destination][] = $localRevision;
+				$left[$current] = $current;
+			}
+		}
+
+		foreach ( $moves as $destination => $ids ) {
+			$this->localPages->moveRevisions( $ids, $destination );
+			$this->localPages->refreshLatest( $destination );
+		}
+
+		foreach ( $left as $pageId ) {
+			$this->localPages->refreshLatest( $pageId );
 		}
 	}
 

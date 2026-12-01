@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Remote;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Title\Title;
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Rdbms\SelectQueryBuilder;
 use function array_chunk;
 use function array_map;
 
@@ -162,6 +163,77 @@ class RemoteLocalPages {
 				->where( [ 'ar_rev_id' => $batch ] )
 				->caller( __METHOD__ )
 				->execute();
+		}
+	}
+
+	/**
+	 * @param list<int> $revisionIds
+	 * @return array<int, int> The ID of the page that each edit is on, by the ID of the edit. Edits that are not
+	 *  here are left out.
+	 */
+	public function getRevisionPages( array $revisionIds ): array {
+		$dbr = $this->connectionProvider->getPrimaryDatabase();
+
+		$pages = [];
+		foreach ( array_chunk( $revisionIds, self::BATCH_SIZE ) as $batch ) {
+			$result = $dbr->newSelectQueryBuilder()
+				->select( [ 'rev_id', 'rev_page' ] )
+				->from( 'revision' )
+				->where( [ 'rev_id' => $batch ] )
+				->caller( __METHOD__ )
+				->fetchResultSet();
+
+			foreach ( $result as $row ) {
+				$pages[(int)$row->rev_id] = (int)$row->rev_page;
+			}
+		}
+
+		return $pages;
+	}
+
+	/**
+	 * Makes edits the edits of another page.
+	 *
+	 * @param list<int> $revisionIds
+	 * @param int $pageId
+	 */
+	public function moveRevisions( array $revisionIds, int $pageId ): void {
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		foreach ( array_chunk( $revisionIds, self::BATCH_SIZE ) as $batch ) {
+			$dbw->newUpdateQueryBuilder()
+				->update( 'revision' )
+				->set( [ 'rev_page' => $pageId ] )
+				->where( [ 'rev_id' => $batch ] )
+				->caller( __METHOD__ )
+				->execute();
+		}
+	}
+
+	/** Points a page at its newest edit, if it has any. */
+	public function refreshLatest( int $pageId ): void {
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$row = $dbw->newSelectQueryBuilder()
+			->select( [ 'rev_id', 'rev_len' ] )
+			->from( 'revision' )
+			->where( [ 'rev_page' => $pageId ] )
+			->orderBy( [ 'rev_timestamp', 'rev_id' ], SelectQueryBuilder::SORT_DESC )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		if ( !$row ) {
+			return;
+		}
+
+		$dbw->newUpdateQueryBuilder()
+			->update( 'page' )
+			->set( [ 'page_latest' => (int)$row->rev_id, 'page_len' => (int)$row->rev_len ] )
+			->where( [ 'page_id' => $pageId ] )
+			->caller( __METHOD__ )
+			->execute();
+
+		$title = $this->getTitle( $pageId );
+		if ( $title !== null ) {
+			$this->linkCache->clearLink( $title );
 		}
 	}
 }

@@ -9,6 +9,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_diff;
 use function array_filter;
+use function array_flip;
 use function array_keys;
 use function array_map;
 use function array_values;
@@ -67,11 +68,13 @@ class RemoteExtrasChecker {
 			$remote->options->namespaces
 		);
 
+		$pageIds = $remote->options->pageIds ? array_flip( $remote->options->pageIds ) : null;
+
 		foreach ( $batches as $headers ) {
 			$wanted = array_filter(
 				$headers,
-				static fn ( array $header ): bool => !$remote->options->skipComments ||
-					!str_contains( $header['title'], '@comment-' )
+				static fn ( array $header ): bool => ( $pageIds === null || isset( $pageIds[$header['pageId']] ) ) &&
+					( !$remote->options->skipComments || !str_contains( $header['title'], '@comment-' ) )
 			);
 
 			$ids = array_map( static fn ( array $header ): int => $header['id'], array_values( $wanted ) );
@@ -173,15 +176,19 @@ class RemoteExtrasChecker {
 		RemoteWikiInfo $info,
 		RemoteRequest $remote
 	): RemoteCheckResult {
-		$batches = [];
-		foreach ( array_keys( $info->namespaces ) as $id ) {
-			$wanted = !$remote->options->namespaces || in_array( $id, $remote->options->namespaces, true );
-			if ( $id >= 0 && $wanted ) {
-				$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
+		if ( $remote->options->pageIds ) {
+			$batches = [ $this->protectionReader->readByPageIds( $fetcher, $info->apiUrl, $remote->options->pageIds ) ];
+		} else {
+			$batches = [];
+			foreach ( array_keys( $info->namespaces ) as $id ) {
+				$wanted = !$remote->options->namespaces || in_array( $id, $remote->options->namespaces, true );
+				if ( $id >= 0 && $wanted ) {
+					$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
+				}
 			}
-		}
 
-		$batches[] = $this->protectionReader->readTitles( $fetcher, $info->apiUrl );
+			$batches[] = $this->protectionReader->readTitles( $fetcher, $info->apiUrl );
+		}
 
 		$checked = 0;
 		$problems = 0;
@@ -191,6 +198,11 @@ class RemoteExtrasChecker {
 			foreach ( $generator as $batch ) {
 				$protections = [];
 				foreach ( $batch['protections'] as $protection ) {
+					$namespaces = $remote->options->namespaces;
+					if ( $namespaces && !in_array( $protection->namespace, $namespaces, true ) ) {
+						continue;
+					}
+
 					$title = $this->titleMapper->map( $protection->namespace, $protection->title, $info->namespaces );
 					if ( $title instanceof Title ) {
 						$protections[] = [ $title, $protection ];

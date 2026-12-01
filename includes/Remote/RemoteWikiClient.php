@@ -171,7 +171,8 @@ class RemoteWikiClient {
 				default => PreflightProblemKind::BadResponse,
 			};
 
-			throw new RemoteWikiException( $kind, "$apiUrl answered with the error {$error['code']}" );
+			$asked = $params['list'] ?? $params['prop'] ?? $params['meta'] ?? $params['generator'] ?? 'a query';
+			throw new RemoteWikiException( $kind, "$apiUrl answered with the error {$error['code']} for $asked" );
 		}
 
 		return $response;

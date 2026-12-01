@@ -361,7 +361,8 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 			[ 'edit' => [ 'level' => 'sysop', 'expiry' => 'infinity' ] ],
 			false,
 			'',
-			''
+			'',
+			0
 		);
 
 		$this->protectionReader->method( 'readPages' )->willReturn(

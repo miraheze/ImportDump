@@ -421,6 +421,25 @@ class SpecialRequestImport extends FormSpecialPage {
 			] + ( $name === 'pageids' ? [ 'rows' => 4 ] : [] );
 		}
 
+		foreach ( RemoteImportOptions::ADDRESS_NAMES as $name ) {
+			if ( !( $allowed[$name] ?? false ) ) {
+				continue;
+			}
+
+			// Messages that can be used here:
+			// * requestimport-help-remote-option-imagesurl
+			// * requestimport-label-remote-option-imagesurl
+			$fields["RemoteOption-$name"] = [
+				'type' => 'url',
+				'label-message' => "requestimport-label-remote-option-$name",
+				'help-message' => "requestimport-help-remote-option-$name",
+				'default' => '',
+				'maxlength' => RemoteImportOptions::MAX_ADDRESS_LENGTH,
+				'cssclass' => 'ext-requestimport-option',
+				'hide-if' => $hideUnlessRemote,
+			];
+		}
+
 		$fields['RemoteLoginTitle'] = $this->getGroupTitle( 'requestimport-label-remote-login-title' );
 
 		$fields['RemoteUsername'] = [
@@ -715,7 +734,7 @@ class SpecialRequestImport extends FormSpecialPage {
 			$requested[$name] = (bool)( $data["RemoteOption-$name"] ?? false );
 		}
 
-		foreach ( RemoteImportOptions::LIST_NAMES as $name ) {
+		foreach ( [ ...RemoteImportOptions::LIST_NAMES, ...RemoteImportOptions::ADDRESS_NAMES ] as $name ) {
 			$requested[$name] = (string)( $data["RemoteOption-$name"] ?? '' );
 		}
 

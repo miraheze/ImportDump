@@ -254,6 +254,60 @@ class RemoteRevisionWriter {
 		return new RemoteWritten( $pageId, $inserted->getId(), true );
 	}
 
+	/**
+	 * Writes an edit again with the text that the imported wiki has, in place of the edit that this wiki has, which
+	 * keeps its ID, page and parent.
+	 *
+	 * @param Title $title
+	 * @param RemoteRevision $revision
+	 * @param int $localId The ID of the edit on this wiki.
+	 * @param ExternalUserNames $userNames
+	 * @return bool Whether the edit was written, which is not so if there is no such edit or it cannot be made here.
+	 */
+	public function replace(
+		Title $title,
+		RemoteRevision $revision,
+		int $localId,
+		ExternalUserNames $userNames
+	): bool {
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		$row = $dbw->newSelectQueryBuilder()
+			->select( [ 'rev_page', 'rev_parent_id' ] )
+			->from( 'revision' )
+			->where( [ 'rev_id' => $localId ] )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		$revisionRecord = $row ? $this->newRevisionRecord( $title, $revision, $userNames ) : null;
+		if ( !$row || $revisionRecord === null ) {
+			return false;
+		}
+
+		$revisionRecord->setId( $localId );
+		$revisionRecord->setPageId( (int)$row->rev_page );
+		$revisionRecord->setParentId( (int)$row->rev_parent_id );
+
+		$fields = [ 'slots' => 'slot_revision_id', 'ip_changes' => 'ipc_rev_id', 'revision' => 'rev_id' ];
+		foreach ( $fields as $table => $field ) {
+			$dbw->newDeleteQueryBuilder()
+				->deleteFrom( $table )
+				->where( [ $field => $localId ] )
+				->caller( __METHOD__ )
+				->execute();
+		}
+
+		$inserted = $this->revisionStore->insertRevisionOn( $revisionRecord, $dbw );
+
+		$dbw->newUpdateQueryBuilder()
+			->update( 'page' )
+			->set( [ 'page_len' => $inserted->getSize() ] )
+			->where( [ 'page_id' => (int)$row->rev_page, 'page_latest' => $localId ] )
+			->caller( __METHOD__ )
+			->execute();
+
+		return true;
+	}
+
 	private function saveIfNotBatching(): void {
 		if ( !$this->batching ) {
 			$this->savePages();

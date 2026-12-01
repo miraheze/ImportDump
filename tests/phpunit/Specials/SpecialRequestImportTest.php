@@ -1330,6 +1330,28 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 	}
 
 	/**
+	 * @covers ::getFormFields
+	 * @covers ::getRemoteFields
+	 */
+	public function testAddressOptionIsAnAddressFieldWhenAllowed(): void {
+		$this->overrideConfigValues( [
+			ConfigNames::EnableRemoteImports => true,
+			ConfigNames::RemoteOptions => [ 'imagesurl' => true ],
+		] );
+
+		$fields = TestingAccessWrapper::newFromObject( $this->specialRequestImport )->getFormFields();
+
+		$this->assertSame( 'url', $fields['RemoteOption-imagesurl']['type'] );
+		$this->assertSame( 255, $fields['RemoteOption-imagesurl']['maxlength'] );
+		$imagesUrl = $fields['RemoteOption-imagesurl'];
+		$this->assertSame( 'requestimport-help-remote-option-imagesurl', $imagesUrl['help-message'] );
+
+		$this->overrideConfigValue( ConfigNames::RemoteOptions, [ 'imagesurl' => false ] );
+		$fields = TestingAccessWrapper::newFromObject( $this->specialRequestImport )->getFormFields();
+		$this->assertArrayNotHasKey( 'RemoteOption-imagesurl', $fields );
+	}
+
+	/**
 	 * @covers ::onSubmit
 	 * @covers ::submitRemote
 	 * @covers ::logRequest

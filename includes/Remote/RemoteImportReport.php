@@ -84,6 +84,14 @@ final class RemoteImportReport {
 			}
 		}
 
+		if ( $result->notices ) {
+			$lines[] = '';
+			$lines[] = 'Left out:';
+			foreach ( $result->notices as $notice ) {
+				$lines[] = "  $notice";
+			}
+		}
+
 		return implode( "\n", array_merge( $lines, self::formatVerification( $result->verification ) ) ) . "\n";
 	}
 

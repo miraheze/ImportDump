@@ -8,8 +8,10 @@ use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\Remote\RemoteProtectionReader;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use function http_build_query;
+use function implode;
 use function iterator_to_array;
 use function json_encode;
+use function range;
 
 /**
  * @covers \Miraheze\RequestImport\Remote\RemoteProtectionReader
@@ -81,5 +83,39 @@ class RemoteProtectionReaderTest extends MediaWikiUnitTestCase {
 
 		$this->assertCount( 1, $batches );
 		$this->assertFalse( $batches[0]['protections'][0]->exists );
+	}
+
+	public function testPagesWithTheseIdsAreRead(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( [ 'prop' => 'info', 'inprop' => 'protection', 'pageids' => '5|6' ] ) => json_encode( [
+				'query' => [ 'pages' => [
+					[ 'pageid' => 5 ] + $this->newPage( 'A' ),
+					[ 'pageid' => 6, 'ns' => 0, 'title' => 'Plain' ],
+				] ],
+			] ),
+		] );
+
+		$reader = new RemoteProtectionReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->readByPageIds( $fetcher, self::API, [ 5, 6 ] ), false );
+
+		$this->assertCount( 1, $batches );
+		$this->assertCount( 1, $batches[0]['protections'] );
+		$this->assertSame( 5, $batches[0]['protections'][0]->pageId );
+		$this->assertSame( 0, $batches[0]['skipped'] );
+	}
+
+	public function testPagesWithTheseIdsAreAskedForInGroups(): void {
+		$ids = range( 1, 51 );
+		$answer = json_encode( [ 'query' => [ 'pages' => [] ] ] );
+		$base = [ 'prop' => 'info', 'inprop' => 'protection' ];
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( $base + [ 'pageids' => implode( '|', range( 1, 50 ) ) ] ) => $answer,
+			$this->getUrl( $base + [ 'pageids' => '51' ] ) => $answer,
+		] );
+
+		$reader = new RemoteProtectionReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->readByPageIds( $fetcher, self::API, $ids ), false );
+
+		$this->assertCount( 2, $batches );
 	}
 }

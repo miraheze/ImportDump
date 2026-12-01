@@ -30,7 +30,9 @@ use function iterator_to_array;
 use function json_encode;
 use function ltrim;
 use function random_bytes;
+use function serialize;
 use function sha1;
+use function str_replace;
 use function strlen;
 use function unserialize;
 use function Wikimedia\base_convert;
@@ -47,6 +49,11 @@ use const NS_MAIN;
  * @covers \Miraheze\RequestImport\Remote\RemoteDeletedFile
  * @covers \Miraheze\RequestImport\Remote\RemoteDeletedFileImporter
  * @covers \Miraheze\RequestImport\Remote\RemoteDeletedFilesResult
+ * @covers \Miraheze\RequestImport\Remote\RemoteExtrasImporter
+ * @covers \Miraheze\RequestImport\Remote\RemoteProtection
+ * @covers \Miraheze\RequestImport\Remote\RemoteProtectionReader
+ * @covers \Miraheze\RequestImport\Remote\RemoteProtectionWriter
+ * @covers \Miraheze\RequestImport\Remote\RemoteImportOptions
  * @covers \Miraheze\RequestImport\Remote\RemoteExtrasChecker
  * @covers \Miraheze\RequestImport\Remote\RemoteFileChecker
  * @covers \Miraheze\RequestImport\Remote\RemoteFileReader
@@ -312,6 +319,28 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [ RequestStage::Files ], $stages );
 	}
 
+	public function testEachPartThatWasAskedForHasItsOwnStage(): void {
+		$stages = [];
+		$onStage = static function ( RequestStage $stage ) use ( &$stages ): void {
+			$stages[] = $stage;
+		};
+
+		$this->useProtectedPage( 'sysop' );
+		$options = [ 'deleted' => true, 'logs' => true, 'protections' => true ];
+		$this->importWith( $this->newPages(), $options, 3, [], null, $onStage, false );
+
+		$this->assertSame(
+			[
+				RequestStage::DeletedPages,
+				RequestStage::Logs,
+				RequestStage::Extras,
+				RequestStage::Files,
+				RequestStage::DeletedFiles,
+			],
+			$stages
+		);
+	}
+
 	public function testPagesAreLeftAloneWhenTheyWereDoneBefore(): void {
 		[ $result ] = $this->importWith( $this->newPages(), [], 3, [], null, null, true );
 
@@ -449,6 +478,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			'bitdepth' => 8,
 			'mime' => 'image/png',
 			'mediatype' => 'BITMAP',
+			'metadata' => [ [ 'name' => 'frames', 'value' => 1 ] ],
 			'sha1' => $sha1,
 		] ];
 
@@ -521,6 +551,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'image', $rows[0]->fa_major_mime );
 		$this->assertSame( 'png', $rows[0]->fa_minor_mime );
 		$this->assertSame( 'BITMAP', $rows[0]->fa_media_type );
+		$this->assertSame( serialize( [ [ 'name' => 'frames', 'value' => 1 ] ] ), $rows[0]->fa_metadata );
 		$this->assertTrue( $this->hasDeletedFile( $key ) );
 		$this->assertFalse( Title::makeTitle( NS_FILE, $name )->exists() );
 	}
@@ -659,6 +690,134 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $this->newPages(), [ 'pageids' => '' ], 3, [] );
 
 		$this->assertSame( 3, $result->added );
+	}
+
+	public function testDeletedFileIsSavedFromTheFolderOfImagesWhenItIsGiven(): void {
+		[ $content, $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+		$this->overrides = [
+			"https://images.example.org/w/images/deleted/$key[0]/$key[1]/$key[2]/$key" => $content,
+		];
+
+		[ $result ] = $this->import(
+			$this->newPages(),
+			[ 'deleted' => true, 'imagesurl' => 'https://images.example.org/w/images/' ],
+			3,
+			[]
+		);
+
+		$this->assertSame( 1, $result->deletedFiles->added );
+		$this->assertSame( 0, $result->deletedFiles->missing );
+		$this->assertCount( 1, $this->getDeletedFileRows( $name ) );
+		$this->assertTrue( $this->hasDeletedFile( $key ) );
+	}
+
+	public function testDeletedFileThatIsNotInTheFolderOfImagesIsToldOf(): void {
+		[ , $name, $key ] = $this->newDeletedFile( 'Content of a deleted file' );
+
+		[ $result ] = $this->import(
+			$this->newPages(),
+			[ 'deleted' => true, 'imagesurl' => 'https://images.example.org/w/images' ],
+			3,
+			[]
+		);
+
+		$this->assertSame( 1, $result->deletedFiles->added );
+		$this->assertSame( 1, $result->deletedFiles->missing );
+		$this->assertCount( 1, $this->getDeletedFileRows( $name ) );
+		$this->assertFalse( $this->hasDeletedFile( $key ) );
+	}
+
+	public function testOnlyDeletedEditsOfThePagesInTheListAreKept(): void {
+		$this->deleted = $this->newDeletedPages();
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true, 'pageids' => '778' ], 3, [] );
+
+		$this->assertSame( 0, $result->deletedAdded );
+		$this->assertSame( [], $this->getArchiveRows() );
+		$this->assertSame( 0, $this->getCheck( $result, 'Deleted edits' )->checked );
+	}
+
+	public function testDeletedEditsOfAPageInTheListAreKept(): void {
+		$this->deleted = $this->newDeletedPages();
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true, 'pageids' => '555|778' ], 3, [] );
+
+		$this->assertSame( 2, $result->deletedAdded );
+		$this->assertCount( 2, $this->getArchiveRows() );
+		$this->assertSame( 2, $this->getCheck( $result, 'Deleted edits' )->checked );
+	}
+
+	public function testOnlyProtectionsOfThePagesInTheListAreImported(): void {
+		$this->overrides = [
+			self::QUERY . '&prop=info&inprop=protection&pageids=778' => json_encode( [ 'query' => [ 'pages' => [ [
+				'pageid' => 778,
+				'ns' => 0,
+				'title' => 'Remote other page',
+				'protection' => [ [ 'type' => 'edit', 'level' => 'sysop', 'expiry' => 'infinity' ] ],
+			] ] ] ] ),
+		];
+
+		[ $result ] = $this->import( $this->newPages(), [ 'protections' => true, 'pageids' => '778' ], 3, [] );
+
+		$this->assertSame( 1, $result->extras->protectionsAdded );
+		$check = $this->getCheck( $result, 'Protections' );
+		$this->assertSame( 1, $check->checked );
+		$this->assertSame( 0, $check->problems );
+		$this->assertSame( [ 'sysop' ], $this->getEditProtection( 'Remote other page' ) );
+		$this->assertSame( [], $this->getEditProtection( 'Remote import page' ) );
+	}
+
+	/** @return list<string> */
+	private function getEditProtection( string $name ): array {
+		return $this->getDb()->newSelectQueryBuilder()
+			->select( 'pr_level' )
+			->from( 'page_restrictions' )
+			->join( 'page', null, 'pr_page = page_id' )
+			->where( [
+				'page_namespace' => NS_MAIN,
+				'page_title' => str_replace( ' ', '_', $name ),
+				'pr_type' => 'edit',
+			] )
+			->caller( __METHOD__ )
+			->fetchFieldValues();
+	}
+
+	public function testEditThatWasLeftEmptyIsGivenTheTextOfTheWiki(): void {
+		$pages = $this->newPages();
+		$pages[0]['revisions'][0]['slots']['main']['content'] = '';
+		$pages[0]['revisions'][0]['sha1'] = sha1( 'First text' );
+		$real = $this->newPages()[0];
+		$real['revisions'][0]['sha1'] = sha1( 'First text' );
+		$this->overrides = [
+			self::QUERY . '&prop=revisions&revids=900&' => json_encode( [ 'query' => [ 'pages' => [ $real ] ] ] ),
+		];
+
+		[ $result ] = $this->import( $pages, [], 3, [] );
+
+		$check = $this->getCheck( $result, 'Edits' );
+		$this->assertSame( 1, $check->repaired );
+		$this->assertSame( 0, $check->problems );
+
+		$map = $this->getServiceContainer()->getService( 'RequestImport.RemoteIdMap' );
+		'@phan-var RemoteIdMap $map';
+		$localId = $map->get( self::API, WikiMap::getCurrentWikiId(), RemoteIdType::Revision, 900 );
+		$this->assertNotNull( $localId );
+
+		$revision = $this->getServiceContainer()->getRevisionLookup()->getRevisionById( $localId );
+		$this->assertNotNull( $revision );
+		$content = $revision->getContent( 'main' );
+		$this->assertInstanceOf( TextContent::class, $content );
+		$this->assertSame( 'First text', $content->getText() );
+	}
+
+	public function testEditThatDiffersButIsNotEmptyIsOnlyToldOf(): void {
+		$pages = $this->newPages();
+		$pages[0]['revisions'][0]['sha1'] = sha1( 'Not the text that is here' );
+
+		[ $result ] = $this->import( $pages, [], 3, [] );
+
+		$check = $this->getCheck( $result, 'Edits' );
+		$this->assertSame( 0, $check->repaired );
+		$this->assertSame( 1, $check->problems );
+		$this->assertSame( [ 'Edit 900 has different text' ], $check->examples );
 	}
 
 	private function getCheck( RemoteImportResult $result, string $name ): RemoteCheckResult {
@@ -947,5 +1106,41 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( 0, $result->logsAdded );
 		$this->assertCount( 3, $this->getLogRows() );
+	}
+
+	private function refuse( string $list ): void {
+		$this->overrides = [
+			self::QUERY . "&list=$list" => json_encode( [
+				'error' => [ 'code' => 'permissiondenied', 'info' => 'You need a right.' ],
+			] ),
+		];
+	}
+
+	public function testDeletedEditsThatTheWikiDoesNotAllowAreLeftOutAndSaid(): void {
+		$this->refuse( 'alldeletedrevisions' );
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 3, $result->added );
+		$this->assertSame( 0, $result->deletedAdded );
+		$this->assertCount( 1, $result->notices );
+		$this->assertStringContainsString( 'deleted edits were left out', $result->notices[0] );
+		$this->assertStringContainsString( 'permissiondenied for alldeletedrevisions', $result->notices[0] );
+	}
+
+	public function testDeletedFilesThatTheWikiDoesNotAllowAreLeftOutAndSaid(): void {
+		$this->refuse( 'filearchive' );
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 3, $result->added );
+		$this->assertSame( 0, $result->deletedFiles->added );
+		$this->assertCount( 1, $result->notices );
+		$this->assertStringContainsString( 'deleted files were left out', $result->notices[0] );
+		$this->assertStringContainsString( 'permissiondenied for filearchive', $result->notices[0] );
+	}
+
+	public function testNothingIsSaidToBeLeftOutWhenNothingWasRefused(): void {
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( [], $result->notices );
 	}
 }

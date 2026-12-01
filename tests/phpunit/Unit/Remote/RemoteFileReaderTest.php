@@ -194,7 +194,7 @@ class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 			$this->getUrl( [
 				'list' => 'filearchive',
 				'falimit' => 500,
-				'faprop' => 'sha1|timestamp|user|size|dimensions|description|mime|mediatype|bitdepth',
+				'faprop' => 'sha1|timestamp|user|size|dimensions|description|mime|mediatype|metadata|bitdepth',
 			] ) => json_encode( [ 'query' => [ 'filearchive' => [
 				[ 'name' => 'Gone.png', 'timestamp' => '2020-01-01T00:00:00Z', 'size' => 5, 'sha1' => 'aa' ],
 				[

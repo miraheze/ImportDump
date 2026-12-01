@@ -34,6 +34,7 @@ class RemoteExtrasImporter {
 	 * @param string $target
 	 * @param bool $preserveIds Whether what is added keeps the ID that it has on the imported wiki.
 	 * @param callable(): void $onBatch Called after each batch has been written, which is the time to commit.
+	 * @param list<string> &$notices What was left out, which this adds to.
 	 * @throws RemoteWikiException If the wiki cannot be read any more.
 	 */
 	public function import(
@@ -42,7 +43,8 @@ class RemoteExtrasImporter {
 		RemoteRequest $remote,
 		string $target,
 		bool $preserveIds,
-		callable $onBatch
+		callable $onBatch,
+		array &$notices
 	): RemoteExtrasResult {
 		$protections = [ 0, 0 ];
 		if ( $remote->options->protections ) {
@@ -56,7 +58,16 @@ class RemoteExtrasImporter {
 
 		$filters = [ 0, 0 ];
 		if ( $remote->options->abuseFilters ) {
-			$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $preserveIds, $onBatch );
+			try {
+				$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $preserveIds, $onBatch );
+			} catch ( RemoteWikiException $e ) {
+				if ( $e->kind !== PreflightProblemKind::PermissionDenied ) {
+					throw $e;
+				}
+
+				$notices[] = 'The abuse filters were left out, as the wiki does not let them be read: ' .
+					$e->getMessage() . '. A login that may view them can import them.';
+			}
 		}
 
 		return new RemoteExtrasResult(
@@ -85,20 +96,29 @@ class RemoteExtrasImporter {
 		$added = 0;
 		$skipped = 0;
 
-		$batches = [];
-		foreach ( array_keys( $info->namespaces ) as $id ) {
-			$wanted = !$remote->options->namespaces || in_array( $id, $remote->options->namespaces, true );
-			if ( $id >= 0 && $wanted ) {
-				$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
+		if ( $remote->options->pageIds ) {
+			$batches = [ $this->protectionReader->readByPageIds( $fetcher, $info->apiUrl, $remote->options->pageIds ) ];
+		} else {
+			$batches = [];
+			foreach ( array_keys( $info->namespaces ) as $id ) {
+				$wanted = !$remote->options->namespaces || in_array( $id, $remote->options->namespaces, true );
+				if ( $id >= 0 && $wanted ) {
+					$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
+				}
 			}
-		}
 
-		$batches[] = $this->protectionReader->readTitles( $fetcher, $info->apiUrl );
+			$batches[] = $this->protectionReader->readTitles( $fetcher, $info->apiUrl );
+		}
 
 		foreach ( $batches as $generator ) {
 			foreach ( $generator as $batch ) {
 				$skipped += $batch['skipped'];
 				foreach ( $batch['protections'] as $protection ) {
+					$namespaces = $remote->options->namespaces;
+					if ( $namespaces && !in_array( $protection->namespace, $namespaces, true ) ) {
+						continue;
+					}
+
 					$title = $this->titleMapper->map( $protection->namespace, $protection->title, $info->namespaces );
 					$count = $title instanceof Title ? $this->protectionWriter->write( $title, $protection ) : 0;
 					if ( $count === 0 ) {
