@@ -16,7 +16,6 @@ use Miraheze\RequestImport\ConfigNames;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use Wikimedia\Mime\MimeAnalyzer;
 use Wikimedia\Rdbms\IConnectionProvider;
-use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_map;
 use function hash_equals;
@@ -263,8 +262,6 @@ class RemoteFileImporter {
 
 	private function hasVersion( Title $title, string $timestamp ): bool {
 		$file = $this->repoGroup->getLocalRepo()->newFile( $title );
-		// The cache can still say that the file is not here from before it was uploaded.
-		$file->load( IDBAccessObject::READ_LATEST );
 		if ( !$file->exists() ) {
 			return false;
 		}
