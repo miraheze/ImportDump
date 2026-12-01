@@ -185,6 +185,10 @@ class RemoteImporter {
 						continue;
 					}
 
+					if ( $pageIds !== null && !isset( $pageIds[$revision->pageId] ) ) {
+						continue;
+					}
+
 					if ( $this->isSkipped( $remote, $revision ) ) {
 						$skipped++;
 						continue;
@@ -338,6 +342,7 @@ class RemoteImporter {
 				// would be a second one for each.
 				$remote->options->logs && ( !$remote->options->logTypes ||
 					in_array( 'upload', $remote->options->logTypes, true ) ),
+				$remote->options->pageIds,
 				$this->getStart( $filesBefore ),
 				function ( string $latestFile, int $count ) use (
 					$onBatch, $shouldStop, $source, $target, $filesBefore, $filesDone, $fileTotal

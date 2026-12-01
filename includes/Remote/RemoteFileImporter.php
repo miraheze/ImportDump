@@ -26,6 +26,7 @@ use function pathinfo;
 use function sha1_file;
 use function str_pad;
 use function strtolower;
+use function time;
 use function wfTimestamp;
 use const NS_FILE;
 use const PATHINFO_EXTENSION;
@@ -173,7 +174,7 @@ class RemoteFileImporter {
 			$mime = $this->mimeAnalyzer->getMimeTypeFromExtensionOrNull( $extension );
 			// Some services give another format than the one asked for, unless the format is named.
 			$fetcher->download(
-				$platform->getFileUrl( $version->url ),
+				$platform->getDownloadUrl( $version->url, time() ),
 				$tempFile->getPath(),
 				$maxSize,
 				$mime === null ? null : "$mime,*/*;q=0.8"
@@ -187,7 +188,7 @@ class RemoteFileImporter {
 		}
 
 		$path = $tempFile->getPath();
-		if ( $version->sha1 !== '' && !$this->hasHash( $path, $version->sha1 ) ) {
+		if ( $version->sha1 !== '' && !$platform->ignoresHash() && !$this->hasHash( $path, $version->sha1 ) ) {
 			return false;
 		}
 

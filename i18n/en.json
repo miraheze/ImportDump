@@ -82,7 +82,7 @@
 	"requestimport-help-reason": "Please describe in detail the reason you are making this import request.",
 	"requestimport-help-remote": "The wiki at the source address is read directly, so nothing has to be uploaded. Enter its main page or the address of its api.php as the source. Anything that is uploaded is ignored.",
 	"requestimport-help-remote-clear-confirm": "Everything on the wiki will be removed. Type the name of the wiki to import into to confirm.",
-	"requestimport-help-remote-login": "Only for a wiki that can only be read when logged in. Create a bot password on that wiki that can read, and give its name and password here. It is kept encrypted, and removed when the request is complete or declined.",
+	"requestimport-help-remote-login": "Only for a wiki that can only be read when logged in. Create a bot password on that wiki that can read, and give its name and password here. A wiki on Fandom has no bot passwords, so give the name and the password of an account on Fandom that can read it. It is kept encrypted, and removed when the request is complete or declined.",
 	"requestimport-help-remote-option-abusefilters": "Also import the abuse filters of the wiki.",
 	"requestimport-help-remote-option-clearwiki": "Remove everything that is on the wiki to import into before importing: its pages, edits, deleted pages, logs, files, protections, links and what was imported before. Users, groups, blocks and settings are kept. This cannot be undone.",
 	"requestimport-help-remote-option-deleted": "Also import deleted pages. They stay deleted on the target wiki, and can be restored from there. This needs a login that may view deleted history and deleted text. Deleted files are not imported, as a wiki does not let them be downloaded.",

@@ -8,6 +8,7 @@ use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\Remote\RemoteDeletedFile;
 use Miraheze\RequestImport\Remote\RemoteFileReader;
 use Miraheze\RequestImport\Remote\RemoteFileVersion;
+use Miraheze\RequestImport\Remote\RemoteFileVersionHeader;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use function array_column;
 use function array_map;
@@ -182,11 +183,9 @@ class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 			false
 		);
 
-		$current = [ 'name' => 'A.png', 'pageId' => 5, 'timestamp' => '2021-01-01T00:00:00Z' ];
-		$old = [ 'name' => 'A.png', 'pageId' => 5, 'timestamp' => '2020-01-01T00:00:00Z' ];
-		$this->assertSame( [ [
-			$current + [ 'sha1' => 'bb', 'size' => 20, 'old' => false ],
-			$old + [ 'sha1' => 'aa', 'size' => 10, 'old' => true ],
+		$this->assertEquals( [ [
+			new RemoteFileVersionHeader( 'A.png', 5, '2021-01-01T00:00:00Z', 'bb', 20, false ),
+			new RemoteFileVersionHeader( 'A.png', 5, '2020-01-01T00:00:00Z', 'aa', 10, true ),
 		] ], $batches );
 	}
 

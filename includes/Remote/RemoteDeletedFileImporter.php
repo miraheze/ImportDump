@@ -84,7 +84,6 @@ class RemoteDeletedFileImporter {
 	): array {
 		$result = [ 'added' => 0, 'skipped' => 0, 'missing' => 0 ];
 		$group = [];
-		$done = 0;
 
 		foreach ( $this->reader->readDeleted( $fetcher, $apiUrl ) as $batch ) {
 			$result['skipped'] += $batch['skipped'];
@@ -210,6 +209,7 @@ class RemoteDeletedFileImporter {
 			'fa_archive_name' => null,
 			'fa_storage_group' => 'deleted',
 			'fa_storage_key' => $key,
+			'fa_sha1' => base_convert( $version->sha1, 16, 36, 31 ),
 			'fa_deleted_timestamp' => null,
 			'fa_size' => $version->size,
 			'fa_width' => $version->width,
@@ -228,10 +228,6 @@ class RemoteDeletedFileImporter {
 			'fa_deleted' => $version->deleted,
 		] + $this->commentStore->insert( $dbw, 'fa_description', $version->comment ) +
 			$this->commentStore->insert( $dbw, 'fa_deleted_reason', '' );
-
-		if ( $dbw->fieldExists( 'filearchive', 'fa_sha1', __METHOD__ ) ) {
-			$row['fa_sha1'] = base_convert( $version->sha1, 16, 36, 31 );
-		}
 
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'filearchive' )

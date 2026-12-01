@@ -12,7 +12,7 @@ final class RemotePlatforms {
 		return [
 			new RemotePlatform(
 				'fandom',
-				[ 'fandom.com', 'wikia.org', 'wikia.com' ],
+				[ 'fandom.com', 'wikia.org', 'wikia.com', 'gamepedia.com', 'wikia.nocookie.net' ],
 				[ '/api.php' ],
 				1000,
 				[ 5, 20, 60 ]

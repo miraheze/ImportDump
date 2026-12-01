@@ -105,4 +105,44 @@ class RemotePlatformTest extends MediaWikiUnitTestCase {
 		$this->assertFalse( $fandom->isLinkedVideo( 'video/ogg', 'VIDEO' ) );
 		$this->assertFalse( RemotePlatform::newGeneric()->isLinkedVideo( 'video/youtube', 'VIDEO' ) );
 	}
+
+	public function testDownloadAddressHasTheTimeAfterTheOtherParameters(): void {
+		$fandom = RemotePlatforms::find( 'https://terraria.fandom.com/wiki/Main_Page' );
+		$other = RemotePlatforms::find( 'https://terraria.wiki.gg/wiki/Terraria_Wiki' );
+
+		$this->assertSame(
+			'https://static.wikia.nocookie.net/a/A.png/revision/latest?cb=1&format=original&purge=5',
+			$fandom->getDownloadUrl( 'https://static.wikia.nocookie.net/a/A.png/revision/latest?cb=1', 5 )
+		);
+		$this->assertSame(
+			'https://static.wikia.nocookie.net/a/A.webp?purge=5',
+			$fandom->getDownloadUrl( 'https://static.wikia.nocookie.net/a/A.webp', 5 )
+		);
+		$this->assertSame(
+			'https://terraria.wiki.gg/images/A.png?purge=5',
+			$other->getDownloadUrl( 'https://terraria.wiki.gg/images/A.png', 5 )
+		);
+	}
+
+	public function testOnlyFandomIsLoggedInToAtItsOwnAddress(): void {
+		$fandom = RemotePlatforms::find( 'https://terraria.fandom.com/wiki/Main_Page' );
+
+		$this->assertSame( RemotePlatform::FANDOM_LOGIN_URL, $fandom->getLoginUrl() );
+		$this->assertNull( RemotePlatforms::find( 'https://terraria.wiki.gg/wiki/Terraria_Wiki' )->getLoginUrl() );
+		$this->assertNull( RemotePlatform::newGeneric()->getLoginUrl() );
+	}
+
+	public function testOnlyFandomIsTrustedWithAHashThatIsNotTheSame(): void {
+		$this->assertTrue( RemotePlatforms::find( 'https://terraria.fandom.com/' )->ignoresHash() );
+		$this->assertFalse( RemotePlatforms::find( 'https://terraria.wiki.gg/' )->ignoresHash() );
+		$this->assertFalse( RemotePlatform::newGeneric()->ignoresHash() );
+	}
+
+	public function testFilesOfFandomAreAskedForFromFandom(): void {
+		$files = RemotePlatforms::find( 'https://static.wikia.nocookie.net/terraria/images/a/A.png' );
+
+		$this->assertSame( 'fandom', $files->name );
+		$this->assertSame( 'https://fandom.com', $files->getReferer() );
+		$this->assertNull( RemotePlatforms::find( 'https://terraria.wiki.gg/images/A.png' )->getReferer() );
+	}
 }

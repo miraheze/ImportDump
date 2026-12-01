@@ -134,8 +134,7 @@ class RemoteFileReader {
 	 * @param string $apiUrl
 	 * @param ?string $since Only the files with a version from this time on, as the wiki writes a time, or null for
 	 *  all of them. The files come oldest first, as for listNames.
-	 * @return Generator<int, list<array{name: string, pageId: int, timestamp: string, sha1: string, size: int
-	 *  old: bool}>> The versions of each answer. A version is old if it is not the current one of its file.
+	 * @return Generator<int, list<RemoteFileVersionHeader>> The versions of each answer.
 	 * @throws RemoteWikiException
 	 */
 	public function readVersionHeaders( RemoteFetcher $fetcher, string $apiUrl, ?string $since ): Generator {
@@ -172,14 +171,14 @@ class RemoteFileReader {
 						continue;
 					}
 
-					$headers[] = [
-						'name' => $name,
-						'pageId' => (int)( $page['pageid'] ?? 0 ),
-						'timestamp' => $info['timestamp'],
-						'sha1' => (string)( $info['sha1'] ?? '' ),
-						'size' => is_int( $info['size'] ?? null ) ? $info['size'] : 0,
-						'old' => isset( $info['archivename'] ),
-					];
+					$headers[] = new RemoteFileVersionHeader(
+						$name,
+						(int)( $page['pageid'] ?? 0 ),
+						$info['timestamp'],
+						(string)( $info['sha1'] ?? '' ),
+						is_int( $info['size'] ?? null ) ? $info['size'] : 0,
+						isset( $info['archivename'] )
+					);
 				}
 			}
 

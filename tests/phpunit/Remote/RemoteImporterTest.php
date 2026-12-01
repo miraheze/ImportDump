@@ -168,7 +168,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @param list<array<string, mixed>> $pages
-	 * @param array<string, bool> $options
+	 * @param array<string, mixed> $options
 	 * @param int $revisions
 	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.

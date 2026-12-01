@@ -211,7 +211,6 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 		] ] ] ] ) ];
 	}
 
-	/** @return ?RemoteCheckResult */
 	private function getCheck( RemoteImportResult $result, string $name ): ?RemoteCheckResult {
 		foreach ( $result->verification->checks as $check ) {
 			if ( $check->name === $name ) {

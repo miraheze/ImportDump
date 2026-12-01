@@ -67,17 +67,17 @@ class RemoteFileChecker {
 		foreach ( $batches as $headers ) {
 			$wanted = [];
 			foreach ( $headers as $header ) {
-				if ( !$header['old'] ) {
-					$latest = max( $latest, $header['timestamp'] );
+				if ( !$header->old ) {
+					$latest = max( $latest, $header->timestamp );
 				}
 
-				if ( $pageIds === null || isset( $pageIds[$header['pageId']] ) ) {
+				if ( $pageIds === null || isset( $pageIds[$header->pageId] ) ) {
 					$wanted[] = $header;
 				}
 			}
 
 			$names = array_values( array_unique( array_map(
-				static fn ( array $header ): string => str_replace( ' ', '_', $header['name'] ),
+				static fn ( RemoteFileVersionHeader $header ): string => str_replace( ' ', '_', $header->name ),
 				$wanted
 			) ) );
 
@@ -86,17 +86,17 @@ class RemoteFileChecker {
 
 			foreach ( $wanted as $header ) {
 				$checked++;
-				$name = str_replace( ' ', '_', $header['name'] );
-				$key = $name . "\n" . wfTimestamp( TimestampFormat::MW, $header['timestamp'] );
-				$row = $header['old'] ? ( $old[$key] ?? null ) : ( $current[$key] ?? null );
-				$kind = $header['old'] ? 'older version' : 'version';
+				$name = str_replace( ' ', '_', $header->name );
+				$key = $name . "\n" . wfTimestamp( TimestampFormat::MW, $header->timestamp );
+				$row = $header->old ? ( $old[$key] ?? null ) : ( $current[$key] ?? null );
+				$kind = $header->old ? 'older version' : 'version';
 
 				$problem = match ( true ) {
-					$row === null => "File {$header['name']} has no $kind from {$header['timestamp']} on this wiki",
-					$row['size'] !== $header['size'] && $header['size'] > 0 =>
-						"File {$header['name']} has a different size in its $kind from {$header['timestamp']}",
-					$header['sha1'] !== '' && !RemoteHash::matches( $row['sha1'], $header['sha1'] ) =>
-						"File {$header['name']} has a different file in its $kind from {$header['timestamp']}",
+					$row === null => "File {$header->name} has no $kind from {$header->timestamp} on this wiki",
+					$row['size'] !== $header->size && $header->size > 0 =>
+						"File {$header->name} has a different size in its $kind from {$header->timestamp}",
+					$header->sha1 !== '' && !RemoteHash::matches( $row['sha1'], $header->sha1 ) =>
+						"File {$header->name} has a different file in its $kind from {$header->timestamp}",
 					default => null,
 				};
 

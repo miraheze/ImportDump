@@ -155,7 +155,7 @@ class RemoteRevisionChecker {
 		$result = $dbr->newSelectQueryBuilder()
 			->select( [ 'rev_id', 'rev_timestamp', 'content_sha1' ] )
 			->from( 'revision' )
-			->leftJoin( 'slots', null, [ 'slot_revision_id = rev_id', 'slot_role_id' => $roleId ] )
+			->leftJoin( 'slots', null, [ 'slot_revision_id = rev_id', 'slot_role_id = ' . (int)$roleId ] )
 			->leftJoin( 'content', null, 'content_id = slot_content_id' )
 			->where( [ 'rev_id' => $ids ] )
 			->caller( __METHOD__ )
