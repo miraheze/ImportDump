@@ -325,6 +325,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			$stages[] = $stage;
 		};
 
+		$this->useProtectedPage( 'sysop' );
 		$options = [ 'deleted' => true, 'logs' => true, 'protections' => true ];
 		$this->importWith( $this->newPages(), $options, 3, [], null, $onStage, false );
 

@@ -254,7 +254,7 @@ class RemoteRevisionChecker {
 		foreach ( $read as $revision ) {
 			$localId = $mapped[$revision->id] ?? null;
 			$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
-			if ( $localId === null || !$title instanceof Title ) {
+			if ( !isset( $empty[$revision->id] ) || $localId === null || !$title instanceof Title ) {
 				continue;
 			}
 
