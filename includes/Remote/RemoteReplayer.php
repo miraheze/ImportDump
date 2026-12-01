@@ -108,7 +108,6 @@ class RemoteReplayer {
 	}
 
 	/**
-	 * @param RemoteLogEntry $entry
 	 * @return list<array{int, string, bool}> The namespace and full title of each page to look at, and whether all
 	 *  of its edits are to be read again, in the order to look at them. The title that a page is moved to comes
 	 *  before the one that it is moved from, so that the page is in place when its old title is looked at.
@@ -300,6 +299,7 @@ class RemoteReplayer {
 	/**
 	 * @param list<RemoteRevision> $revisions
 	 * @param array<int, int> $live The edits that this wiki has, by the ID that they have on the imported wiki.
+	 * @throws Throwable Whatever stopped an edit from being written, once the batch is ended.
 	 */
 	private function write( RemoteReplayRun $run, array $revisions, array $live ): void {
 		$source = $run->remote->apiUrl;

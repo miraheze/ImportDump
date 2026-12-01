@@ -44,6 +44,9 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	private const string FIRST = 'Remote import page';
 	private const string SECOND = 'Remote other page';
 
+	/** @var list<array{int, int}> How far the import said it was after each batch. */
+	private array $progress = [];
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -99,7 +102,7 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	 * @param array<string, mixed> $params
 	 * @return array<string, mixed>
 	 */
-	private function newLog( string $type, string $action, string $title, array $params = [] ): array {
+	private function newLog( string $type, string $action, string $title, array $params ): array {
 		static $id = 100;
 
 		return [
@@ -121,7 +124,7 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	 * @param list<array<string, string>> $protection
 	 * @return array<string, mixed>
 	 */
-	private function newInfo( string $title, ?int $id, array $protection = [] ): array {
+	private function newInfo( string $title, ?int $id, array $protection ): array {
 		return [ 'query' => [ 'pages' => [ $id === null ?
 			[ 'ns' => 0, 'title' => $title, 'missing' => true ] :
 			[ 'pageid' => $id, 'ns' => 0, 'title' => $title, 'protection' => $protection ]
@@ -143,8 +146,8 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 		array $infos,
 		array $ids,
 		array $histories,
-		array $options = [],
-		?callable $shouldStop = null
+		array $options,
+		?callable $shouldStop
 	): RemoteImportResult {
 		$responses = [];
 		foreach ( $infos as $title => $info ) {
@@ -200,7 +203,8 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 			$remote,
 			WikiMap::getCurrentWikiId(),
 			'remote',
-			static function (): void {
+			function ( int $done, int $total ): void {
+				$this->progress[] = [ $done, $total ];
 			},
 			true,
 			$shouldStop,
@@ -234,7 +238,8 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testFirstImportReplaysNothing(): void {
-		$result = $this->import( $this->newPages(), [ $this->newLog( 'delete', 'delete', self::SECOND ) ], [], [], [] );
+		$logs = [ $this->newLog( 'delete', 'delete', self::SECOND, [] ) ];
+		$result = $this->import( $this->newPages(), $logs, [], [], [], [], null );
 
 		$this->assertNull( $result->resumedFrom );
 		$this->assertSame( 0, $result->replay->archived );
@@ -242,7 +247,7 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testPageThatWasMovedIsMovedHere(): void {
-		$this->import( $this->newPages(), [], [], [], [] );
+		$this->import( $this->newPages(), [], [], [], [], [], null );
 		$before = $this->getPageId( self::FIRST );
 
 		$moved = 'Remote moved page';
@@ -256,9 +261,11 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 		$result = $this->import(
 			$pages,
 			[ $this->newLog( 'move', 'move', self::FIRST, [ 'target_ns' => 0, 'target_title' => $moved ] ) ],
-			[ $moved => $this->newInfo( $moved, 777 ), self::FIRST => $this->newInfo( self::FIRST, 779 ) ],
+			[ $moved => $this->newInfo( $moved, 777, [] ), self::FIRST => $this->newInfo( self::FIRST, 779, [] ) ],
 			[],
-			[ 779 => $redirect ]
+			[ 779 => $redirect ],
+			[],
+			null
 		);
 
 		$this->assertSame( 1, $result->replay->moved );
@@ -270,7 +277,7 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testMoveOverAPageThatWasDeletedArchivesThatPage(): void {
-		$this->import( $this->newPages(), [], [], [], [] );
+		$this->import( $this->newPages(), [], [], [], [], [], null );
 		$other = $this->getPageId( self::SECOND );
 		$this->assertGreaterThan( 0, $other );
 
@@ -282,11 +289,13 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 			$pages,
 			[ $this->newLog( 'move', 'move', self::FIRST, [ 'target_ns' => 0, 'target_title' => self::SECOND ] ) ],
 			[
-				self::SECOND => $this->newInfo( self::SECOND, 777 ),
-				self::FIRST => $this->newInfo( self::FIRST, null ),
+				self::SECOND => $this->newInfo( self::SECOND, 777, [] ),
+				self::FIRST => $this->newInfo( self::FIRST, null, [] ),
 			],
-			[ 778 => $this->newInfo( self::SECOND, null ) ],
-			[]
+			[ 778 => $this->newInfo( self::SECOND, null, [] ) ],
+			[],
+			[],
+			null
 		);
 
 		$this->assertSame( 1, $result->replay->moved );
@@ -297,15 +306,17 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testPageThatWasDeletedIsArchivedAndComesBackWhenRestored(): void {
-		$this->import( $this->newPages(), [], [], [], [] );
+		$this->import( $this->newPages(), [], [], [], [], [], null );
 		$pageId = $this->getPageId( self::SECOND );
 
 		$result = $this->import(
 			[ $this->newPages()[0] ],
-			[ $this->newLog( 'delete', 'delete', self::SECOND ) ],
-			[ self::SECOND => $this->newInfo( self::SECOND, null ) ],
+			[ $this->newLog( 'delete', 'delete', self::SECOND, [] ) ],
+			[ self::SECOND => $this->newInfo( self::SECOND, null, [] ) ],
 			[],
-			[]
+			[],
+			[],
+			null
 		);
 
 		$this->assertSame( 1, $result->replay->archived );
@@ -320,10 +331,12 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 
 		$restored = $this->import(
 			$this->newPages(),
-			[ $this->newLog( 'delete', 'restore', self::SECOND ) ],
-			[ self::SECOND => $this->newInfo( self::SECOND, 778 ) ],
+			[ $this->newLog( 'delete', 'restore', self::SECOND, [] ) ],
+			[ self::SECOND => $this->newInfo( self::SECOND, 778, [] ) ],
 			[],
-			[ 778 => $this->newPages()[1] ]
+			[ 778 => $this->newPages()[1] ],
+			[],
+			null
 		);
 
 		$this->assertSame( 1, $restored->replay->restored );
@@ -346,15 +359,17 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testPageThatWasNeverImportedIsNotDeleted(): void {
-		$this->import( $this->newPages(), [], [], [], [] );
+		$this->import( $this->newPages(), [], [], [], [], [], null );
 		$this->editPage( 'Local only page', 'Written here' );
 
 		$result = $this->import(
 			$this->newPages(),
-			[ $this->newLog( 'delete', 'delete', 'Local only page' ) ],
-			[ 'Local only page' => $this->newInfo( 'Local only page', null ) ],
+			[ $this->newLog( 'delete', 'delete', 'Local only page', [] ) ],
+			[ 'Local only page' => $this->newInfo( 'Local only page', null, [] ) ],
 			[],
-			[]
+			[],
+			[],
+			null
 		);
 
 		$this->assertSame( 0, $result->replay->archived );
@@ -363,19 +378,20 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 
 	public function testProtectionIsPutOnAgainAndTakenOff(): void {
 		$options = [ 'protections' => true ];
-		$this->import( $this->newPages(), [], [], [], [], $options );
+		$this->import( $this->newPages(), [], [], [], [], $options, null );
 		$pageId = $this->getPageId( self::SECOND );
 		$this->assertSame( 0, $this->countRows( 'page_restrictions', 'pr_page', $pageId ) );
 
 		$result = $this->import(
 			$this->newPages(),
-			[ $this->newLog( 'protect', 'protect', self::SECOND ) ],
+			[ $this->newLog( 'protect', 'protect', self::SECOND, [] ) ],
 			[ self::SECOND => $this->newInfo( self::SECOND, 778, [
 				[ 'type' => 'edit', 'level' => 'sysop', 'expiry' => 'infinity' ],
 			] ) ],
 			[],
 			[],
-			$options
+			$options,
+			null
 		);
 
 		$this->assertSame( 1, $result->replay->protections );
@@ -383,21 +399,22 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 
 		$this->import(
 			$this->newPages(),
-			[ $this->newLog( 'protect', 'unprotect', self::SECOND ) ],
-			[ self::SECOND => $this->newInfo( self::SECOND, 778 ) ],
+			[ $this->newLog( 'protect', 'unprotect', self::SECOND, [] ) ],
+			[ self::SECOND => $this->newInfo( self::SECOND, 778, [] ) ],
 			[],
 			[],
-			$options
+			$options,
+			null
 		);
 
 		$this->assertSame( 0, $this->countRows( 'page_restrictions', 'pr_page', $pageId ) );
 	}
 
 	public function testReplayThatRunsOutOfTimeCarriesOnFromWhereItStopped(): void {
-		$this->import( $this->newPages(), [], [], [], [] );
+		$this->import( $this->newPages(), [], [], [], [], [], null );
 		$pages = [ $this->newPages()[0] ];
-		$logs = [ $this->newLog( 'delete', 'delete', self::SECOND ) ];
-		$infos = [ self::SECOND => $this->newInfo( self::SECOND, null ) ];
+		$logs = [ $this->newLog( 'delete', 'delete', self::SECOND, [] ) ];
+		$infos = [ self::SECOND => $this->newInfo( self::SECOND, null, [] ) ];
 
 		try {
 			$this->import( $pages, $logs, $infos, [], [], [], static fn (): bool => true );
@@ -411,20 +428,20 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 			$this->assertGreaterThan( 0, $this->getPageId( self::SECOND ) );
 		}
 
-		$result = $this->import( $pages, $logs, $infos, [], [] );
+		$result = $this->import( $pages, $logs, $infos, [], [], [], null );
 
 		$this->assertSame( 1, $result->replay->archived );
 		$this->assertSame( 0, $this->getPageId( self::SECOND ) );
 	}
 
 	public function testReplayingTheSameChangesAgainChangesNothing(): void {
-		$this->import( $this->newPages(), [], [], [], [] );
+		$this->import( $this->newPages(), [], [], [], [], [], null );
 		$pages = [ $this->newPages()[0] ];
-		$logs = [ $this->newLog( 'delete', 'delete', self::SECOND ) ];
-		$infos = [ self::SECOND => $this->newInfo( self::SECOND, null ) ];
+		$logs = [ $this->newLog( 'delete', 'delete', self::SECOND, [] ) ];
+		$infos = [ self::SECOND => $this->newInfo( self::SECOND, null, [] ) ];
 
-		$this->import( $pages, $logs, $infos, [], [] );
-		$again = $this->import( $pages, $logs, $infos, [], [] );
+		$this->import( $pages, $logs, $infos, [], [], [], null );
+		$again = $this->import( $pages, $logs, $infos, [], [], [], null );
 
 		$this->assertSame( 0, $again->replay->archived );
 		$this->assertSame( 0, $this->getPageId( self::SECOND ) );
