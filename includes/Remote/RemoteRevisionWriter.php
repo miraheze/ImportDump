@@ -21,6 +21,7 @@ use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\TimestampFormat;
 use function max;
 use function wfTimestamp;
+use const CONTENT_MODEL_TEXT;
 
 /**
  * Puts an edit of the wiki that is imported into this wiki, as a page and an edit of it.
@@ -489,7 +490,15 @@ class RemoteRevisionWriter {
 				null;
 
 			try {
-				$revisionRecord->setContent( $role, $handler->unserializeContent( $slot['content'], $format ) );
+				$content = $handler->unserializeContent( $slot['content'], $format );
+				if ( !$content->isValid() ) {
+					// Kept as plain text, as an edit that is not valid for its model cannot be saved.
+					$content = $this->contentHandlerFactory
+						->getContentHandler( CONTENT_MODEL_TEXT )
+						->unserializeContent( $slot['content'] );
+				}
+
+				$revisionRecord->setContent( $role, $content );
 			} catch ( Throwable ) {
 				if ( $role === 'main' ) {
 					return null;
