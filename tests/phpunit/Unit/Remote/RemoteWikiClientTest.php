@@ -186,7 +186,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 		$this->fail( 'The error was accepted' );
 	}
 
-	private const TOKENS = 'https://example.org/w/api.php?action=query&format=json&formatversion=2'
+	private const string TOKENS = 'https://example.org/w/api.php?action=query&format=json&formatversion=2'
 		. '&meta=tokens&type=login';
 
 	/** @return array<string, string> */

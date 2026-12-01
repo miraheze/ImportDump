@@ -16,7 +16,7 @@ use function in_array;
  */
 class RemoteTitleMapperTest extends MediaWikiUnitTestCase {
 
-	private const NAMESPACES = [
+	private const array NAMESPACES = [
 		0 => [ 'name' => '', 'canonical' => '', 'content' => true ],
 		12 => [ 'name' => 'Help', 'canonical' => 'Help', 'content' => false ],
 		3000 => [ 'name' => 'Lore', 'canonical' => 'Lore', 'content' => false ],

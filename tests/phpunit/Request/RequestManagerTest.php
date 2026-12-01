@@ -787,7 +787,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$realFactory = $this->getServiceContainer()->getActorStoreFactory();
 		$actorStoreFactory = $this->createMock( ActorStoreFactory::class );
 		$actorStoreFactory->method( 'getUserIdentityLookup' )->willReturnCallback(
-			function ( string|false $wikiId ) use ( $realFactory ) {
+			function ( string|false $wikiId ) use ( $realFactory ): UserIdentityLookup {
 				$this->assertNotSame( 'requestimporttest', $wikiId );
 				return $realFactory->getUserIdentityLookup( $wikiId );
 			}

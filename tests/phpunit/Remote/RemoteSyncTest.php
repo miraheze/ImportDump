@@ -34,8 +34,8 @@ use function str_contains;
  */
 class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 
-	private const API = 'https://example.org/w/api.php';
-	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
+	private const string API = 'https://example.org/w/api.php';
+	private const string QUERY = self::API . '?action=query&format=json&formatversion=2';
 
 	private FakeRemoteFetcher $fetcher;
 

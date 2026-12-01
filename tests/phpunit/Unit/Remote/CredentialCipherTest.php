@@ -21,7 +21,7 @@ use function substr;
  */
 class CredentialCipherTest extends MediaWikiUnitTestCase {
 
-	private const SECRET = 'a long and random secret for the tests';
+	private const string SECRET = 'a long and random secret for the tests';
 
 	private function newCipher( string $secret ): CredentialCipher {
 		return new CredentialCipher( new ServiceOptions(

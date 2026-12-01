@@ -22,7 +22,7 @@ use function trim;
 
 class HttpRemoteFetcher implements RemoteFetcher {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::RemoteMaxResponseSize,
 		ConfigNames::RemoteTimeout,
 		ConfigNames::RemoteUserAgent,

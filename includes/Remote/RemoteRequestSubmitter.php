@@ -18,7 +18,7 @@ use function strlen;
 /** Makes a request that imports a wiki from its address, after checking that it can be imported. */
 class RemoteRequestSubmitter {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::EnableRemoteImports,
 		ConfigNames::RemoteOptions,
 	];

@@ -41,8 +41,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	use TempUserTestTrait;
 
-	private const API = 'https://example.org/w/api.php';
-	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
+	private const string API = 'https://example.org/w/api.php';
+	private const string QUERY = self::API . '?action=query&format=json&formatversion=2';
 
 	/** @var list<array<string, mixed>> What the wiki answers for its deleted pages. */
 	private array $deleted = [];
@@ -544,7 +544,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	public function testLogsKeepTheirIdsWhenAskedFor(): void {
 		$this->import( $this->newPages(), [ 'logs' => true, 'preserveids' => true ], 3, $this->newLogs() );
 
-		$this->assertSame( [ '40', '41', '42' ], array_map( static fn ( $row ) => $row->log_id, $this->getLogRows() ) );
+		$this->assertSame( [ '40', '41', '42' ], array_map( static fn ( object $row ): string|int => $row->log_id, $this->getLogRows() ) );
 	}
 
 	public function testLogsAreNotAddedTwice(): void {

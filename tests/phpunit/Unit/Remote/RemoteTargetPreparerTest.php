@@ -17,7 +17,7 @@ use function array_keys;
  */
 class RemoteTargetPreparerTest extends MediaWikiUnitTestCase {
 
-	private const NAMESPACES = [
+	private const array NAMESPACES = [
 		0 => [ 'name' => '', 'canonical' => '', 'content' => true ],
 		4 => [ 'name' => 'Project', 'canonical' => 'Project', 'content' => false ],
 		3000 => [ 'name' => 'Guide', 'canonical' => '', 'content' => true ],

@@ -20,7 +20,7 @@ use function str_replace;
  */
 class RemoteLogReaderTest extends MediaWikiUnitTestCase {
 
-	private const API = 'https://example.org/w/api.php';
+	private const string API = 'https://example.org/w/api.php';
 
 	private function getUrl( int $limit, ?string $continue ): string {
 		$params = [

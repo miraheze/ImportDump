@@ -28,7 +28,7 @@ use function str_repeat;
  */
 class RemoteRequestSubmitterTest extends MediaWikiIntegrationTestCase {
 
-	private const TARGET_LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/';
+	private const string TARGET_LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/';
 
 	protected function setUp(): void {
 		parent::setUp();

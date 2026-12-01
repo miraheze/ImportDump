@@ -23,7 +23,7 @@ use const NS_MAIN;
  */
 class RemoteWikiCleanerTest extends MediaWikiIntegrationTestCase {
 
-	private const SOURCE = 'https://example.org/w/api.php';
+	private const string SOURCE = 'https://example.org/w/api.php';
 
 	protected function setUp(): void {
 		parent::setUp();

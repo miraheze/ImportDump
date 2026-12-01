@@ -12,7 +12,7 @@ use Miraheze\RequestImport\Remote\RemoteRevision;
  */
 class RemoteRevisionTest extends MediaWikiUnitTestCase {
 
-	private const PAGE = [ 'pageid' => 7, 'ns' => 12, 'title' => 'Help:Page' ];
+	private const array PAGE = [ 'pageid' => 7, 'ns' => 12, 'title' => 'Help:Page' ];
 
 	/** @return array<string, mixed> */
 	private function newApiRevision(): array {

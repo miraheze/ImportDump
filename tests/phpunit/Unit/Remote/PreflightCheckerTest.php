@@ -9,6 +9,7 @@ use MediaWiki\MainConfigNames;
 use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Remote\PreflightChecker;
+use Miraheze\RequestImport\Remote\PreflightProblem;
 use Miraheze\RequestImport\Remote\PreflightProblemKind;
 use Miraheze\RequestImport\Remote\PreflightResult;
 use Miraheze\RequestImport\Remote\RemoteCredentials;
@@ -38,7 +39,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		);
 	}
 
-	private const MAP = [
+	private const array MAP = [
 		'https://creativecommons.org/licenses/by-sa/4.0/' => [
 			'https://creativecommons.org/licenses/by-sa/3.0/',
 			'https://creativecommons.org/publicdomain/',
@@ -48,7 +49,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		],
 	];
 
-	private const TARGET = 'https://creativecommons.org/licenses/by-sa/4.0/';
+	private const string TARGET = 'https://creativecommons.org/licenses/by-sa/4.0/';
 
 	/**
 	 * @param RemoteWikiInfo|RemoteWikiException $answer
@@ -246,7 +247,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 				[ PreflightProblemKind::TooManyRevisions, [ 5001, 5000 ] ],
 				[ PreflightProblemKind::TooManyFiles, [ 101, 100 ] ],
 			],
-			array_map( static fn ( $problem ) => [ $problem->kind, $problem->params ], $result->problems )
+			array_map( static fn ( PreflightProblem $problem ): array => [ $problem->kind, $problem->params ], $result->problems )
 		);
 	}
 

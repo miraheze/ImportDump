@@ -19,7 +19,7 @@ use function trim;
 
 class PreflightChecker {
 
-	public const CONSTRUCTOR_OPTIONS = [
+	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::LicenseCompatibility,
 		ConfigNames::RemoteMaxFiles,
 		ConfigNames::RemoteMaxPages,

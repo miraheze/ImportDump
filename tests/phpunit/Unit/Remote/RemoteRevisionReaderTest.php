@@ -19,7 +19,7 @@ use function json_encode;
  */
 class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
-	private const API = 'https://example.org/w/api.php';
+	private const string API = 'https://example.org/w/api.php';
 
 	private function getUrl( int|string $limit, ?string $continue ): string {
 		$params = [

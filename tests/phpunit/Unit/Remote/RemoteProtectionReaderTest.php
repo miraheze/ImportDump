@@ -17,7 +17,7 @@ use function json_encode;
  */
 class RemoteProtectionReaderTest extends MediaWikiUnitTestCase {
 
-	private const API = 'https://example.org/w/api.php';
+	private const string API = 'https://example.org/w/api.php';
 
 	/** @param array<string, string|int> $params */
 	private function getUrl( array $params ): string {

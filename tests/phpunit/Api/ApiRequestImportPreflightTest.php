@@ -23,7 +23,7 @@ use function json_encode;
  */
 class ApiRequestImportPreflightTest extends ApiTestCase {
 
-	private const TARGET_LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/';
+	private const string TARGET_LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/';
 
 	protected function setUp(): void {
 		parent::setUp();
