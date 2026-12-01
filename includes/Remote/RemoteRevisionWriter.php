@@ -332,19 +332,19 @@ class RemoteRevisionWriter {
 		}
 
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
-		$ids = $dbw->newSelectQueryBuilder()
-			->select( 'rev_id' )
+		$rows = $dbw->newSelectQueryBuilder()
+			->select( [ 'rev_id', 'rev_sha1' ] )
 			->from( 'revision' )
 			->where( [
 				'rev_page' => $pageId,
 				'rev_timestamp' => $dbw->timestamp( wfTimestamp( TimestampFormat::MW, $revision->timestamp ) ),
 			] )
 			->caller( __METHOD__ )
-			->fetchFieldValues();
+			->fetchResultSet();
 
-		foreach ( $this->revisionStore->getRevisionsByIds( $ids ) as $id => $existing ) {
-			if ( $existing && RemoteHash::matches( $existing->getSha1(), $revision->sha1 ) ) {
-				return (int)$id;
+		foreach ( $rows as $row ) {
+			if ( RemoteHash::matches( (string)$row->rev_sha1, $revision->sha1 ) ) {
+				return (int)$row->rev_id;
 			}
 		}
 
