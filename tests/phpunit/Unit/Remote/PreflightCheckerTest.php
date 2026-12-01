@@ -88,7 +88,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 
 	private function check(
 		RemoteWikiInfo|RemoteWikiException $answer,
-		string $targetLicense = self::TARGET
+		string $targetLicense
 	): PreflightResult {
 		return $this->newChecker( $answer, self::MAP, $targetLicense, [] )
 			->check( ' https://example.org ', 'targetwiki', 'Requester' );
@@ -97,7 +97,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	public function testWikiThatFitsIsAccepted(): void {
 		$info = $this->newInfo( 'https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0', 1000, 5000, 100 );
 
-		$result = $this->check( $info );
+		$result = $this->check( $info, self::TARGET );
 
 		$this->assertTrue( $result->isOK() );
 		$this->assertSame( $info, $result->info );
@@ -158,14 +158,14 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testLicenseWithOnlyANameIsRefused(): void {
-		$result = $this->check( $this->newInfo( '', 'CC BY-SA 4.0', 1, 1, 1 ) );
+		$result = $this->check( $this->newInfo( '', 'CC BY-SA 4.0', 1, 1, 1 ), self::TARGET );
 
 		$this->assertSame( PreflightProblemKind::LicenseNotAllowed, $result->problems[0]->kind );
 		$this->assertSame( [ 'CC BY-SA 4.0', self::TARGET ], $result->problems[0]->params );
 	}
 
 	public function testMissingLicenseIsRefused(): void {
-		$result = $this->check( $this->newInfo( '', '', 1, 1, 1 ) );
+		$result = $this->check( $this->newInfo( '', '', 1, 1, 1 ), self::TARGET );
 
 		$this->assertCount( 1, $result->problems );
 		$this->assertSame( PreflightProblemKind::LicenseMissing, $result->problems[0]->kind );
@@ -209,7 +209,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	public function testWikiThatIsTooBigHasAProblemForEachLimit(): void {
 		$info = $this->newInfo( self::TARGET, 'CC BY-SA', 1001, 5001, 101 );
 
-		$result = $this->check( $info );
+		$result = $this->check( $info, self::TARGET );
 
 		$this->assertFalse( $result->isOK() );
 		$this->assertSame( $info, $result->info );
@@ -226,7 +226,7 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	public function testWikiThatCannotBeReadHasOneProblemAndNoInfo(): void {
 		$answer = new RemoteWikiException( PreflightProblemKind::PrivateWiki, 'Login needed' );
 
-		$result = $this->check( $answer );
+		$result = $this->check( $answer, self::TARGET );
 
 		$this->assertFalse( $result->isOK() );
 		$this->assertNull( $result->info );

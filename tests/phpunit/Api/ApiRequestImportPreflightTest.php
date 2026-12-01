@@ -37,6 +37,10 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 
 		$this->setTemporaryHook(
 			'RequestImportGetTargetState',
+			/**
+			 * @param string $target @phan-unused-param
+			 * @param string[] $groups @phan-unused-param
+			 */
 			static function (
 				string $target,
 				array $groups,
@@ -65,9 +69,9 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 	}
 
 	/** @return array<string, mixed> */
-	private function preflight( string $url, ?string $target = null ): array {
+	private function preflight( string $url, string $target ): array {
 		[ $result ] = $this->doApiRequestWithToken(
-			[ 'action' => 'requestimportpreflight', 'url' => $url, 'target' => $target ?? WikiMap::getCurrentWikiId() ],
+			[ 'action' => 'requestimportpreflight', 'url' => $url, 'target' => $target ],
 			null,
 			$this->getTestUser()->getAuthority()
 		);
@@ -80,7 +84,7 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 			'https://example.org/w/api.php?' => $this->siteInfo( 'https://creativecommons.org/licenses/by-sa/3.0/' ),
 		] );
 
-		$result = $this->preflight( 'https://example.org/w/api.php' );
+		$result = $this->preflight( 'https://example.org/w/api.php', WikiMap::getCurrentWikiId() );
 
 		$this->assertTrue( $result['ok'] );
 		$this->assertSame( [], $result['problems'] );
@@ -102,7 +106,7 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 	public function testWikiWithAProblemIsReportedWithAMessage(): void {
 		$this->useFetcher( [ 'https://example.org/w/api.php?' => $this->siteInfo( 'https://example.com/terms' ) ] );
 
-		$result = $this->preflight( 'https://example.org/w/api.php' );
+		$result = $this->preflight( 'https://example.org/w/api.php', WikiMap::getCurrentWikiId() );
 
 		$this->assertFalse( $result['ok'] );
 		$this->assertSame( PreflightProblemKind::LicenseNotAllowed->value, $result['problems'][0]['kind'] );
@@ -114,7 +118,7 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 	public function testWikiThatCannotBeReadHasNoInfo(): void {
 		$this->useFetcher( [] );
 
-		$result = $this->preflight( 'https://example.org/w/api.php' );
+		$result = $this->preflight( 'https://example.org/w/api.php', WikiMap::getCurrentWikiId() );
 
 		$this->assertFalse( $result['ok'] );
 		$this->assertSame( PreflightProblemKind::Unreachable->value, $result['problems'][0]['kind'] );
@@ -133,6 +137,7 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 
 	public function testRightToRequestImportsIsNeeded(): void {
 		$this->useFetcher( [] );
+		$this->setGroupPermissions( 'user', 'request-import', false );
 
 		$this->expectException( ApiUsageException::class );
 		$this->doApiRequestWithToken(
@@ -142,7 +147,7 @@ class ApiRequestImportPreflightTest extends ApiTestCase {
 				'target' => WikiMap::getCurrentWikiId(),
 			],
 			null,
-			$this->mockRegisteredAuthorityWithoutPermissions( [ 'request-import' ] )
+			$this->getTestUser()->getAuthority()
 		);
 	}
 }

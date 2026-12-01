@@ -34,7 +34,7 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 				$this->requests[] = [ $url, $options ];
 				[ $code, $body, $location ] = array_shift( $answers );
 
-				$callback = null;
+				$callback = static fn ( mixed $resource, string $data ): int => 0;
 				$request = $this->createMock( MWHttpRequest::class );
 				$request->method( 'setCallback' )->willReturnCallback(
 					static function ( callable $given ) use ( &$callback ): void {

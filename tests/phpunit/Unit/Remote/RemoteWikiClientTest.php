@@ -15,7 +15,7 @@ use function json_encode;
  */
 class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 
-	private function siteInfo( string $generator = 'MediaWiki 1.43.0' ): string {
+	private function siteInfo( string $generator ): string {
 		return json_encode( [
 			'batchcomplete' => true,
 			'query' => [
@@ -37,7 +37,9 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testApiAddressIsReadDirectly(): void {
-		$fetcher = new FakeRemoteFetcher( [ 'https://example.org/w/api.php?' => $this->siteInfo() ] );
+		$fetcher = new FakeRemoteFetcher( [
+			'https://example.org/w/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
+		] );
 
 		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/w/api.php?action=help' );
 
@@ -54,7 +56,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 	public function testApiThatThePageAdvertisesIsUsed( string $link ): void {
 		$fetcher = new FakeRemoteFetcher( [
 			'https://example.org/wiki/Main_Page' => "<html><head><title>x</title>$link</head></html>",
-			'https://example.org/custom/api.php?' => $this->siteInfo(),
+			'https://example.org/custom/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
 		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/wiki/Main_Page' );
@@ -77,7 +79,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 	public function testCommonPathIsTriedWhenThePageAdvertisesNothing(): void {
 		$fetcher = new FakeRemoteFetcher( [
 			'https://example.org/wiki/Main_Page' => '<html><head></head></html>',
-			'https://example.org/w/api.php?' => $this->siteInfo(),
+			'https://example.org/w/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
 		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/wiki/Main_Page' );
@@ -88,7 +90,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 	public function testCandidatesAfterTheFirstAreTriedWhenOneIsNotAnApi(): void {
 		$fetcher = new FakeRemoteFetcher( [
 			'https://example.org/w/api.php?' => '<html>not an api</html>',
-			'https://example.org/api.php?' => $this->siteInfo(),
+			'https://example.org/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
 		$info = ( new RemoteWikiClient( $fetcher ) )->connect( 'https://example.org/' );
@@ -99,7 +101,7 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 	public function testPrivateWikiStopsTheSearch(): void {
 		$fetcher = new FakeRemoteFetcher( [
 			'https://example.org/w/api.php?' => json_encode( [ 'error' => [ 'code' => 'readapidenied' ] ] ),
-			'https://example.org/api.php?' => $this->siteInfo(),
+			'https://example.org/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
 		] );
 
 		$this->assertFails( PreflightProblemKind::PrivateWiki, $fetcher, 'https://example.org/' );
