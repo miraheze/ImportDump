@@ -54,7 +54,11 @@ class RemoteVerifierTest extends MediaWikiUnitTestCase {
 		$this->client = $this->createMock( RemoteWikiClient::class );
 
 		$this->idMap->method( 'count' )->willReturnCallback(
-			static fn ( mixed ...$arguments ): int => match ( $arguments[2] ) {
+			/**
+			 * @param string $source @phan-unused-param
+			 * @param string $target @phan-unused-param
+			 */
+			static fn ( string $source, string $target, RemoteIdType $type ): int => match ( $type ) {
 				RemoteIdType::Revision => 5,
 				RemoteIdType::Archive => 2,
 				RemoteIdType::Page => 3,

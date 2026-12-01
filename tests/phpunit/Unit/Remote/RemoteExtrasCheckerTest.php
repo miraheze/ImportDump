@@ -146,7 +146,11 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 	 */
 	private function knowEdits( array $archived, array $kept ): void {
 		$this->idMap->method( 'getMany' )->willReturnCallback(
-			static fn ( mixed ...$arguments ): array => match ( $arguments[2] ) {
+			/**
+			 * @param string $source @phan-unused-param
+			 * @param string $target @phan-unused-param
+			 */
+			static fn ( string $source, string $target, RemoteIdType $type ): array => match ( $type ) {
 				RemoteIdType::Archive => $archived,
 				RemoteIdType::Revision => $kept,
 				default => [],
@@ -206,15 +210,20 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 			], 'skipped' => 0 ] ] ) );
 
 		$this->titleMapper->method( 'map' )->willReturnCallback(
-			fn ( mixed ...$arguments ): ?Title => $arguments[1] === 'Cannot be made' ?
+			/** @param int $namespace @phan-unused-param */
+			fn ( int $namespace, string $title ): ?Title => $title === 'Cannot be made' ?
 				null :
 				$this->createMock( Title::class )
 		);
 
 		// The line of a user has no page, and the line of a page that cannot be made is not looked for.
 		$this->idMap->method( 'getMany' )->willReturnCallback(
-			static fn ( mixed ...$arguments ): array =>
-				$arguments[2] === RemoteIdType::Log ? [ 1 => 10, 4 => 40 ] : []
+			/**
+			 * @param string $source @phan-unused-param
+			 * @param string $target @phan-unused-param
+			 */
+			static fn ( string $source, string $target, RemoteIdType $type ): array =>
+				$type === RemoteIdType::Log ? [ 1 => 10, 4 => 40 ] : []
 		);
 
 		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal
@@ -439,8 +448,12 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 			$this->yieldAll( [ [ 'filters' => [ $this->newFilter( 1 ), $this->newFilter( 2 ) ], 'skipped' => 0 ] ] )
 		);
 		$this->idMap->method( 'getMany' )->willReturnCallback(
-			static fn ( mixed ...$arguments ): array =>
-				$arguments[2] === RemoteIdType::AbuseFilter ? [ 1 => 5 ] : []
+			/**
+			 * @param string $source @phan-unused-param
+			 * @param string $target @phan-unused-param
+			 */
+			static fn ( string $source, string $target, RemoteIdType $type ): array =>
+				$type === RemoteIdType::AbuseFilter ? [ 1 => 5 ] : []
 		);
 
 		$check = $this->newChecker( true )->checkAbuseFilters(
