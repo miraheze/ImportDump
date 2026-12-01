@@ -20,7 +20,6 @@ use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\TimestampFormat;
 use function max;
 use function wfTimestamp;
-use function Wikimedia\base_convert;
 
 /** Puts an edit of the wiki that is imported into this wiki, as a page and an edit of it. */
 class RemoteRevisionWriter {
@@ -244,12 +243,35 @@ class RemoteRevisionWriter {
 				$title
 			);
 
-			if ( $this->hasSameHash( $existing->getSha1(), $revision->sha1 ) ) {
+			if ( RemoteHash::matches( $existing->getSha1(), $revision->sha1 ) ) {
 				return (int)$row->ar_rev_id;
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Names what of an edit this wiki cannot keep, because the content model or the slot is not defined here.
+	 * The edit can still be made without a slot, but not without the content model of its main slot.
+	 *
+	 * @return list<string> Each as "model:name" or "slot:name".
+	 */
+	public function findUnsupported( Title $title, RemoteRevision $revision ): array {
+		$unsupported = [];
+		foreach ( $revision->slots as $role => $slot ) {
+			if ( !$this->slotRoleRegistry->isDefinedRole( $role ) ) {
+				$unsupported[] = "slot:$role";
+				continue;
+			}
+
+			$model = $slot['model'] !== '' ? $slot['model'] : $title->getContentModel();
+			if ( !$this->contentHandlerFactory->isDefinedModel( $model ) ) {
+				$unsupported[] = "model:$model";
+			}
+		}
+
+		return $unsupported;
 	}
 
 	private function newRevisionRecord(
@@ -321,17 +343,12 @@ class RemoteRevisionWriter {
 			->fetchFieldValues();
 
 		foreach ( $this->revisionStore->getRevisionsByIds( $ids ) as $id => $existing ) {
-			if ( $existing && $this->hasSameHash( $existing->getSha1(), $revision->sha1 ) ) {
+			if ( $existing && RemoteHash::matches( $existing->getSha1(), $revision->sha1 ) ) {
 				return (int)$id;
 			}
 		}
 
 		return null;
-	}
-
-	/** The hash is hexadecimal on the imported wiki, and base 36 here. */
-	private function hasSameHash( string $local, string $remote ): bool {
-		return $local === $remote || $local === base_convert( $remote, 16, 36, 31 );
 	}
 
 	/** An ID is used by the edits of pages that exist and by those that were deleted. */

@@ -163,8 +163,9 @@ class RemoteWikiClient {
 			return [ explode( '?', $url, 2 )[0] ];
 		}
 
-		$candidates = [];
-		$advertised = $this->findAdvertisedApi( $url );
+		// A service that hosts many wikis has its APIs in known places, which saves reading the page.
+		$candidates = RemotePlatforms::find( $url )->getApiCandidates( $url );
+		$advertised = $candidates === [] ? $this->findAdvertisedApi( $url ) : null;
 		if ( $advertised !== null ) {
 			$candidates[] = $advertised;
 		}

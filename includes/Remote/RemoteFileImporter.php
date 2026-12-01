@@ -19,6 +19,7 @@ use Wikimedia\Timestamp\TimestampFormat;
 use function array_map;
 use function hash_equals;
 use function in_array;
+use function max;
 use function pathinfo;
 use function sha1_file;
 use function str_pad;
@@ -60,8 +61,10 @@ class RemoteFileImporter {
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @param array<int, array{name: string, canonical: string, content: bool}> $namespaces Those of the wiki.
+	 * @param ?string $since Only the files with a version from this time on, or null for all of them.
 	 * @param callable(): void $onFile Called after each file has been done, which is the time to commit.
-	 * @return array{added: int, skipped: int} How many versions were uploaded, and how many were left out.
+	 * @return array{added: int, skipped: int, latest: string} How many versions were uploaded, how many were
+	 *  left out, and the time of the newest version that was read, as the wiki writes it, or empty if none was.
 	 * @throws RemoteWikiException If the wiki cannot be read any more, such as when it limits the requests.
 	 */
 	public function import(
@@ -69,13 +72,15 @@ class RemoteFileImporter {
 		string $apiUrl,
 		array $namespaces,
 		ExternalUserNames $userNames,
+		?string $since,
 		callable $onFile
 	): array {
 		$namespaceName = $namespaces[NS_FILE]['name'] ?? 'File';
 		$added = 0;
 		$skipped = 0;
+		$latest = '';
 
-		foreach ( $this->reader->listNames( $fetcher, $apiUrl ) as $name ) {
+		foreach ( $this->reader->listNames( $fetcher, $apiUrl, $since ) as $name ) {
 			$title = $this->titleFactory->makeTitleSafe( NS_FILE, $name );
 			if ( $title === null ) {
 				$skipped++;
@@ -95,6 +100,7 @@ class RemoteFileImporter {
 
 			$skipped += $read['skipped'];
 			foreach ( $read['versions'] as $version ) {
+				$latest = max( $latest, $version->timestamp );
 				$outcome = $this->importVersion( $fetcher, $title, $version, $userNames );
 				if ( $outcome === true ) {
 					$added++;
@@ -106,7 +112,7 @@ class RemoteFileImporter {
 			$onFile();
 		}
 
-		return [ 'added' => $added, 'skipped' => $skipped ];
+		return [ 'added' => $added, 'skipped' => $skipped, 'latest' => $latest ];
 	}
 
 	/** @return ?bool True if it was uploaded, false if it was left out and null if this wiki has it already. */

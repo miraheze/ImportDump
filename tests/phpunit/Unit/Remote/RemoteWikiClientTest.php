@@ -53,6 +53,18 @@ class RemoteWikiClientTest extends MediaWikiUnitTestCase {
 		$this->assertStringNotContainsString( 'action=help', $fetcher->requested[0] );
 	}
 
+	public function testApiOfAServiceThatHostsWikisIsTriedWithoutReadingThePage(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			'https://terraria.fandom.com/api.php?' => $this->siteInfo( 'MediaWiki 1.43.0' ),
+		] );
+
+		$info = new RemoteWikiClient( $fetcher )->connect( 'https://terraria.fandom.com/wiki/Main_Page', null );
+
+		$this->assertSame( 'https://terraria.fandom.com/api.php', $info->apiUrl );
+		$this->assertCount( 1, $fetcher->requested );
+		$this->assertStringStartsWith( 'https://terraria.fandom.com/api.php?', $fetcher->requested[0] );
+	}
+
 	/** @dataProvider provideAdvertisedLinks */
 	public function testApiThatThePageAdvertisesIsUsed( string $link ): void {
 		$fetcher = new FakeRemoteFetcher( [

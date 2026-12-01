@@ -23,17 +23,20 @@ class RemoteFileReader {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param ?string $since Only the files with a version from this time on, as the wiki writes a time, or null
+	 *  for all of them. A new version of a file makes the file newer, which is how those are found.
 	 * @return Generator<int, string> The name of each file, without its namespace.
 	 * @throws RemoteWikiException
 	 */
-	public function listNames( RemoteFetcher $fetcher, string $apiUrl ): Generator {
+	public function listNames( RemoteFetcher $fetcher, string $apiUrl, ?string $since ): Generator {
+		$order = $since === null ? [] : [ 'aisort' => 'timestamp', 'aidir' => 'ascending', 'aistart' => $since ];
 		$continue = [];
 
 		do {
 			$response = $this->client->query(
 				$fetcher,
 				$apiUrl,
-				[ 'list' => 'allimages', 'ailimit' => self::BATCH_SIZE ] + $continue
+				[ 'list' => 'allimages', 'ailimit' => self::BATCH_SIZE ] + $order + $continue
 			);
 
 			$images = $response['query']['allimages'] ?? [];

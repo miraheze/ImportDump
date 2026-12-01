@@ -7,7 +7,9 @@ namespace Miraheze\RequestImport;
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\Extension\AbuseFilter\AbuseFilterServices;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Registration\ExtensionRegistry;
 use Miraheze\RequestImport\Hooks\HookRunner;
 use Miraheze\RequestImport\Notifications\AttentionNotifier;
 use Miraheze\RequestImport\Progress\ImportHeartbeat;
@@ -18,21 +20,30 @@ use Miraheze\RequestImport\Remote\CredentialCipher;
 use Miraheze\RequestImport\Remote\DnsHostResolver;
 use Miraheze\RequestImport\Remote\HttpRemoteFetcher;
 use Miraheze\RequestImport\Remote\PreflightChecker;
+use Miraheze\RequestImport\Remote\RemoteAbuseFilterReader;
+use Miraheze\RequestImport\Remote\RemoteAbuseFilterWriter;
 use Miraheze\RequestImport\Remote\RemoteCredentialStore;
+use Miraheze\RequestImport\Remote\RemoteExtrasImporter;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
 use Miraheze\RequestImport\Remote\RemoteFileImporter;
 use Miraheze\RequestImport\Remote\RemoteFileReader;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteImporter;
+use Miraheze\RequestImport\Remote\RemoteInterwikiReader;
+use Miraheze\RequestImport\Remote\RemoteInterwikiWriter;
 use Miraheze\RequestImport\Remote\RemoteLogReader;
 use Miraheze\RequestImport\Remote\RemoteLogWriter;
+use Miraheze\RequestImport\Remote\RemoteProtectionReader;
+use Miraheze\RequestImport\Remote\RemoteProtectionWriter;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Remote\RemoteRevisionReader;
 use Miraheze\RequestImport\Remote\RemoteRevisionWriter;
+use Miraheze\RequestImport\Remote\RemoteSyncState;
 use Miraheze\RequestImport\Remote\RemoteTitleMapper;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteUserResolver;
+use Miraheze\RequestImport\Remote\RemoteVerifier;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
@@ -45,6 +56,7 @@ use Miraheze\RequestImport\Upload\ExternalBinaries;
 use Miraheze\RequestImport\Upload\ImageProcessor;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use function is_dir;
+use function usleep;
 use function wfMkdirParents;
 
 // PHPUnit does not understand coverage for this file.
@@ -157,13 +169,44 @@ return [
 		return new RemoteIdMap( $services->getConnectionProvider() );
 	},
 	'RequestImport.RemoteImporter' => static function ( MediaWikiServices $services ): RemoteImporter {
+		$client = $services->get( 'RequestImport.RemoteWikiClient' );
+		$connectionProvider = $services->getConnectionProvider();
+		$fileReader = new RemoteFileReader( $client );
+		$idMap = $services->get( 'RequestImport.RemoteIdMap' );
+		$titleMapper = new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() );
 		$userResolver = new RemoteUserResolver( $services->getUserFactory() );
 
+		// Filters can only be added to a wiki that has the extension for them.
+		$abuseFilterWriter = ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' ) ?
+			new RemoteAbuseFilterWriter( AbuseFilterServices::getFilterStore( $services ) ) :
+			null;
+
 		return new RemoteImporter(
+			static function ( int $milliseconds ): void {
+				usleep( $milliseconds * 1000 );
+			},
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
+			new RemoteExtrasImporter(
+				new RemoteAbuseFilterReader( $client ),
+				$abuseFilterWriter,
+				$idMap,
+				new RemoteInterwikiReader( $client ),
+				new RemoteInterwikiWriter( $connectionProvider, $services->getInterwikiLookup() ),
+				new RemoteProtectionReader( $client ),
+				new RemoteProtectionWriter(
+					$services->getCommentStore(),
+					$connectionProvider,
+					$services->getRestrictionStore(),
+					new ServiceOptions(
+						RemoteProtectionWriter::CONSTRUCTOR_OPTIONS,
+						$services->getMainConfig()
+					)
+				),
+				$titleMapper
+			),
 			new RemoteFileImporter(
 				$services->getMimeAnalyzer(),
-				new RemoteFileReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
+				$fileReader,
 				$userResolver,
 				$services->getRepoGroup(),
 				new ServiceOptions(
@@ -175,21 +218,29 @@ return [
 				$services->getTitleFactory(),
 				$services->getUploadVerification()
 			),
-			$services->get( 'RequestImport.RemoteIdMap' ),
-			new RemoteLogReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
-			new RemoteLogWriter( $services->getConnectionProvider(), $userResolver ),
-			new RemoteRevisionReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
+			$idMap,
+			new RemoteLogReader( $client ),
+			new RemoteLogWriter( $connectionProvider, $userResolver ),
+			new RemoteRevisionReader( $client ),
 			new RemoteRevisionWriter(
 				$services->getChangeTagsStore(),
-				$services->getConnectionProvider(),
+				$connectionProvider,
 				$services->getContentHandlerFactory(),
 				$userResolver,
 				$services->getRevisionStore(),
 				$services->getSlotRoleRegistry(),
 				$services->getWikiPageFactory()
 			),
-			new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() ),
-			$services->get( 'RequestImport.RemoteWikiClient' )
+			new RemoteSyncState( $connectionProvider ),
+			$titleMapper,
+			new RemoteVerifier(
+				$connectionProvider,
+				$fileReader,
+				$idMap,
+				$client,
+				$services->getRevisionStore()
+			),
+			$client
 		);
 	},
 	'RequestImport.RemoteRequestStore' => static function ( MediaWikiServices $services ): RemoteRequestStore {

@@ -343,6 +343,38 @@
 		"pk": [ "map_source", "map_target", "map_type", "map_remote_id" ]
 	},
 	{
+		"name": "import_remote_sync",
+		"comment": "How far each part of an imported wiki was read into a target wiki",
+		"columns": [
+			{
+				"name": "sync_source",
+				"comment": "The address of the API of the imported wiki",
+				"type": "string",
+				"options": { "notnull": true, "length": 255 }
+			},
+			{
+				"name": "sync_target",
+				"comment": "The database name of the target wiki",
+				"type": "string",
+				"options": { "notnull": true, "length": 64 }
+			},
+			{
+				"name": "sync_kind",
+				"comment": "Which part it is, such as revisions or logs",
+				"type": "string",
+				"options": { "notnull": true, "length": 16 }
+			},
+			{
+				"name": "sync_timestamp",
+				"comment": "The time of the newest thing of that part that was read",
+				"type": "mwtimestamp",
+				"options": { "notnull": true }
+			}
+		],
+		"indexes": [],
+		"pk": [ "sync_source", "sync_target", "sync_kind" ]
+	},
+	{
 		"name": "import_request_credentials",
 		"comment": "The login that a request of type remote reads the wiki with, which is removed when the request is over",
 		"columns": [

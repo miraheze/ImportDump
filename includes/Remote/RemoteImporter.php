@@ -4,27 +4,39 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Remote;
 
+use Closure;
 use MediaWiki\Title\Title;
 use MediaWiki\User\ExternalUserNames;
+use Wikimedia\Timestamp\TimestampFormat;
 use function array_map;
 use function count;
 use function max;
+use function min;
+use function wfTimestamp;
 
-/** Reads the pages and their history of a wiki from its address, and makes them on this wiki. */
+/**
+ * Reads the pages and their history of a wiki from its address, and makes them on this wiki. A wiki that was
+ * imported before is brought up to date, as only what is newer than the last import is read again.
+ */
 class RemoteImporter {
 
-	/** The options that this can import. The others are asked for on a request, but are not done yet. */
-	public const array SUPPORTED_OPTIONS = [ 'deleted', 'logs', 'preserveids' ];
+	/** How many seconds before the time that was reached the next import starts, as edits do not arrive in order. */
+	private const int SYNC_OVERLAP = 86400;
 
+	/** @param Closure(int): void $sleep Waits for as many milliseconds as it is given. */
 	public function __construct(
+		private readonly Closure $sleep,
 		private readonly RemoteCredentialStore $credentialStore,
+		private readonly RemoteExtrasImporter $extrasImporter,
 		private readonly RemoteFileImporter $fileImporter,
 		private readonly RemoteIdMap $idMap,
 		private readonly RemoteLogReader $logReader,
 		private readonly RemoteLogWriter $logWriter,
 		private readonly RemoteRevisionReader $reader,
 		private readonly RemoteRevisionWriter $writer,
+		private readonly RemoteSyncState $syncState,
 		private readonly RemoteTitleMapper $titleMapper,
+		private readonly RemoteVerifier $verifier,
 		private readonly RemoteWikiClient $client,
 	) {
 	}
@@ -54,20 +66,33 @@ class RemoteImporter {
 		}
 
 		$info = $this->client->connect( $remote->apiUrl, $credentials );
-		$fetcher = $this->client->openReader( $info->apiUrl, $credentials );
+		$fetcher = new RemoteThrottledFetcher(
+			$this->client->openReader( $info->apiUrl, $credentials ),
+			RemotePlatforms::find( $info->apiUrl ),
+			$this->sleep
+		);
+
 		$userNames = new ExternalUserNames( $userPrefix, true );
 		$preserveIds = $remote->options->preserveIds;
+		$source = $remote->apiUrl;
 
-		$total = max( $info->revisions, 1 );
+		$resumedFrom = $this->syncState->get( $source, $target, RemoteSyncKind::Revisions );
+		$since = $this->getStart( $resumedFrom );
+
+		// A wiki that was imported before only has what is new left to read, so the edits that are here are left out.
+		$known = $since === null ? 0 : $this->idMap->count( $source, $target, RemoteIdType::Revision );
+		$total = max( $info->revisions - $known, 1 );
 		$done = 0;
 		$added = 0;
 		$skipped = 0;
+		$latest = '';
+		$unsupported = [];
 
-		foreach ( $this->reader->read( $fetcher, $info->apiUrl ) as $batch ) {
+		foreach ( $this->reader->read( $fetcher, $info->apiUrl, $since ) as $batch ) {
 			$skipped += $batch['skipped'];
 
-			$known = $this->idMap->getMany(
-				$remote->apiUrl,
+			$imported = $this->idMap->getMany(
+				$source,
 				$target,
 				RemoteIdType::Revision,
 				array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] )
@@ -76,11 +101,16 @@ class RemoteImporter {
 			$pages = [];
 			$revisions = [];
 			foreach ( $batch['revisions'] as $revision ) {
-				if ( isset( $known[$revision->id] ) ) {
+				$latest = max( $latest, $revision->timestamp );
+				if ( isset( $imported[$revision->id] ) ) {
 					continue;
 				}
 
 				$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
+				if ( $title instanceof Title ) {
+					$this->countUnsupported( $unsupported, $title, $revision );
+				}
+
 				$written = $title instanceof Title ?
 					$this->writer->write( $title, $revision, $preserveIds, $userNames ) :
 					null;
@@ -103,58 +133,25 @@ class RemoteImporter {
 			// is found again by its time and text.
 			$onBatch( min( $done, $total ), $total );
 
-			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Page, $pages );
-			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Revision, $revisions );
+			$this->idMap->setMany( $source, $target, RemoteIdType::Page, $pages );
+			$this->idMap->setMany( $source, $target, RemoteIdType::Revision, $revisions );
+			$this->remember( $source, $target, RemoteSyncKind::Revisions, $latest, $resumedFrom );
 		}
 
-		$deletedAdded = 0;
-		$deletedSkipped = 0;
-		if ( $remote->options->deleted ) {
-			foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl ) as $batch ) {
-				$deletedSkipped += $batch['skipped'];
-
-				$known = $this->idMap->getMany(
-					$remote->apiUrl,
-					$target,
-					RemoteIdType::Archive,
-					array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] )
-				);
-
-				$archived = [];
-				foreach ( $batch['revisions'] as $revision ) {
-					if ( isset( $known[$revision->id] ) ) {
-						continue;
-					}
-
-					$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
-					$written = $title instanceof Title ?
-						$this->writer->writeDeleted( $title, $revision, $preserveIds, $userNames ) :
-						null;
-
-					if ( $written === null ) {
-						$deletedSkipped++;
-						continue;
-					}
-
-					$archived[$revision->id] = $written->revisionId;
-					if ( $written->added ) {
-						$deletedAdded++;
-					}
-				}
-
-				$onBatch( $total, $total );
-				$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Archive, $archived );
-			}
-		}
+		[ $deletedAdded, $deletedSkipped ] = $remote->options->deleted ?
+			$this->importDeleted( $fetcher, $info, $remote, $target, $userNames, $onBatch, $total, $unsupported ) :
+			[ 0, 0 ];
 
 		$filesAdded = 0;
 		$filesSkipped = 0;
 		if ( $info->files > 0 ) {
+			$filesBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Files );
 			$files = $this->fileImporter->import(
 				$fetcher,
 				$info->apiUrl,
 				$info->namespaces,
 				$userNames,
+				$this->getStart( $filesBefore ),
 				static function () use ( $onBatch, $total ): void {
 					$onBatch( $total, $total );
 				}
@@ -162,17 +159,21 @@ class RemoteImporter {
 
 			$filesAdded = $files['added'];
 			$filesSkipped = $files['skipped'];
+			$this->remember( $source, $target, RemoteSyncKind::Files, $files['latest'], $filesBefore );
 		}
 
 		$logsAdded = 0;
 		$logsSkipped = 0;
 		if ( $remote->options->logs ) {
+			$logsBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Logs );
+			$logsSince = $this->getStart( $logsBefore );
+			$latestLog = '';
 			foreach ( RemoteLogParams::TYPES as $type ) {
-				foreach ( $this->logReader->read( $fetcher, $info->apiUrl, $type ) as $batch ) {
+				foreach ( $this->logReader->read( $fetcher, $info->apiUrl, $type, $logsSince ) as $batch ) {
 					$logsSkipped += $batch['skipped'];
 
-					$known = $this->idMap->getMany(
-						$remote->apiUrl,
+					$importedLogs = $this->idMap->getMany(
+						$source,
 						$target,
 						RemoteIdType::Log,
 						array_map( static fn ( RemoteLogEntry $entry ): int => $entry->id, $batch['entries'] )
@@ -180,7 +181,8 @@ class RemoteImporter {
 
 					$logs = [];
 					foreach ( $batch['entries'] as $entry ) {
-						if ( isset( $known[$entry->id] ) ) {
+						$latestLog = max( $latestLog, $entry->timestamp );
+						if ( isset( $importedLogs[$entry->id] ) ) {
 							continue;
 						}
 
@@ -195,10 +197,22 @@ class RemoteImporter {
 					}
 
 					$onBatch( $total, $total );
-					$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Log, $logs );
+					$this->idMap->setMany( $source, $target, RemoteIdType::Log, $logs );
 				}
 			}
+
+			$this->remember( $source, $target, RemoteSyncKind::Logs, $latestLog, $logsBefore );
 		}
+
+		$extras = $this->extrasImporter->import(
+			$fetcher,
+			$info,
+			$remote,
+			$target,
+			static function () use ( $onBatch, $total ): void {
+				$onBatch( $total, $total );
+			}
+		);
 
 		return new RemoteImportResult(
 			$added,
@@ -208,7 +222,111 @@ class RemoteImporter {
 			$filesAdded,
 			$filesSkipped,
 			$logsAdded,
-			$logsSkipped
+			$logsSkipped,
+			$extras,
+			$unsupported,
+			$this->verifier->verify( $fetcher, $info, $source, $target ),
+			$resumedFrom
 		);
+	}
+
+	/**
+	 * Puts the edits of the pages that were deleted in the archive. A page that was deleted lately can have edits
+	 * that are much older, so all of them are read each time, and those that are here already are left out.
+	 *
+	 * @param callable(int, int): void $onBatch
+	 * @param array<string, int> $unsupported What cannot be kept, by name, which this adds to.
+	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
+	 */
+	private function importDeleted(
+		RemoteFetcher $fetcher,
+		RemoteWikiInfo $info,
+		RemoteRequest $remote,
+		string $target,
+		ExternalUserNames $userNames,
+		callable $onBatch,
+		int $total,
+		array &$unsupported
+	): array {
+		$added = 0;
+		$skipped = 0;
+
+		foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl ) as $batch ) {
+			$skipped += $batch['skipped'];
+
+			$ids = array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] );
+			$archivedBefore = $this->idMap->getMany( $remote->apiUrl, $target, RemoteIdType::Archive, $ids );
+			$live = $this->idMap->getMany( $remote->apiUrl, $target, RemoteIdType::Revision, $ids );
+
+			$archived = [];
+			foreach ( $batch['revisions'] as $revision ) {
+				// An edit that was made here before its page was deleted there is already here with its page.
+				if ( isset( $archivedBefore[$revision->id] ) || isset( $live[$revision->id] ) ) {
+					continue;
+				}
+
+				$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
+				if ( $title instanceof Title ) {
+					$this->countUnsupported( $unsupported, $title, $revision );
+				}
+
+				$written = $title instanceof Title ?
+					$this->writer->writeDeleted( $title, $revision, $remote->options->preserveIds, $userNames ) :
+					null;
+
+				if ( $written === null ) {
+					$skipped++;
+					continue;
+				}
+
+				$archived[$revision->id] = $written->revisionId;
+				if ( $written->added ) {
+					$added++;
+				}
+			}
+
+			$onBatch( $total, $total );
+			$this->idMap->setMany( $remote->apiUrl, $target, RemoteIdType::Archive, $archived );
+		}
+
+		return [ $added, $skipped ];
+	}
+
+	/** @param array<string, int> &$unsupported */
+	private function countUnsupported( array &$unsupported, Title $title, RemoteRevision $revision ): void {
+		foreach ( $this->writer->findUnsupported( $title, $revision ) as $name ) {
+			$unsupported[$name] = ( $unsupported[$name] ?? 0 ) + 1;
+		}
+	}
+
+	/** The time to start reading from, as the wiki writes a time, a little before the time that was reached. */
+	private function getStart( ?string $reached ): ?string {
+		if ( $reached === null ) {
+			return null;
+		}
+
+		$start = max( 0, (int)wfTimestamp( TimestampFormat::UNIX, $reached ) - self::SYNC_OVERLAP );
+		return (string)wfTimestamp( TimestampFormat::ISO_8601, $start );
+	}
+
+	/**
+	 * Remembers how far a part was read, if that is further than before.
+	 *
+	 * @param string $latest The newest time that was read, as the wiki writes it, or empty if there was none.
+	 * @param ?string $before How far the part was read before this import.
+	 */
+	private function remember(
+		string $source,
+		string $target,
+		RemoteSyncKind $kind,
+		string $latest,
+		?string $before
+	): void {
+		if ( $latest === '' ) {
+			return;
+		}
+
+		$reached = (string)wfTimestamp( TimestampFormat::MW, $latest );
+		$this->syncState->set( $source, $target, $kind, max( $reached, $before ?? '' ) );
 	}
 }

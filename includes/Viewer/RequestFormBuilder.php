@@ -192,6 +192,7 @@ class RequestFormBuilder {
 		}
 
 		$isImages = $this->requestManager->getType() === RequestType::Images;
+		$isRemote = $this->requestManager->getType() === RequestType::Remote;
 
 		if ( $authority->isAllowed( 'handle-import-requests' ) ) {
 			$validRequest = $noticeResult->valid;
@@ -390,7 +391,7 @@ class RequestFormBuilder {
 			}
 		}
 
-		if ( $isImages && $authority->isAllowed( 'handle-import-requests' ) ) {
+		if ( ( $isImages || $isRemote ) && $authority->isAllowed( 'handle-import-requests' ) ) {
 			$formDescriptor += $this->getOutputDescriptor();
 		}
 

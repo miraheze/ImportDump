@@ -49,7 +49,26 @@ class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 
 		$this->assertSame(
 			[ 'A.png', 'B.png', 'C.png' ],
-			iterator_to_array( $reader->listNames( $fetcher, self::API ), false )
+			iterator_to_array( $reader->listNames( $fetcher, self::API, null ), false )
+		);
+	}
+
+	public function testOnlyFilesFromTheGivenTimeAreAskedFor(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( [
+				'list' => 'allimages',
+				'ailimit' => 500,
+				'aisort' => 'timestamp',
+				'aidir' => 'ascending',
+				'aistart' => '2020-01-01T00:00:00Z',
+			] ) => json_encode( [ 'query' => [ 'allimages' => [ [ 'name' => 'New.png' ] ] ] ] ),
+		] );
+
+		$reader = new RemoteFileReader( new RemoteWikiClient( $fetcher ) );
+
+		$this->assertSame(
+			[ 'New.png' ],
+			iterator_to_array( $reader->listNames( $fetcher, self::API, '2020-01-01T00:00:00Z' ), false )
 		);
 	}
 
