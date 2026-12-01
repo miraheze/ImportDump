@@ -8,6 +8,7 @@ use Closure;
 use MediaWiki\Title\Title;
 use MediaWiki\User\ExternalUserNames;
 use Miraheze\RequestImport\Request\RequestStage;
+use Throwable;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_diff;
 use function array_keys;
@@ -163,10 +164,20 @@ class RemoteImporter {
 						$added++;
 					}
 				}
-			} finally {
-				// The pages are pointed at their newest edit once, here, and not for every edit.
-				$this->writer->finishBatch();
+			} catch ( Throwable $e ) {
+				// The pages still get what was written to them, but if that cannot be done either, as when the
+				// transaction failed, it must not hide the error that made the batch stop.
+				try {
+					$this->writer->finishBatch();
+				} catch ( Throwable ) {
+					$this->writer->abortBatch();
+				}
+
+				throw $e;
 			}
+
+			// The pages are pointed at their newest edit once, here, and not for every edit.
+			$this->writer->finishBatch();
 
 			$done += count( $batch['revisions'] ) + $batch['skipped'];
 

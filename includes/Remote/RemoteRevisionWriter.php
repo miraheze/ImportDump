@@ -66,7 +66,16 @@ class RemoteRevisionWriter {
 
 	/** Points the pages of the batch at their newest edit, and ends the batch. */
 	public function finishBatch(): void {
-		$this->savePages();
+		try {
+			$this->savePages();
+		} finally {
+			$this->abortBatch();
+		}
+	}
+
+	/** Ends the batch without pointing the pages at their newest edit. */
+	public function abortBatch(): void {
+		$this->pages = [];
 		$this->batching = false;
 		$this->usedIds = null;
 	}
