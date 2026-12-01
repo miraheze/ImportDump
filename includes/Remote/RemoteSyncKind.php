@@ -11,5 +11,6 @@ enum RemoteSyncKind: string {
 	case Cleared = 'cleared';
 	case Files = 'files';
 	case Logs = 'logs';
+	case Replay = 'replay';
 	case Revisions = 'revisions';
 }

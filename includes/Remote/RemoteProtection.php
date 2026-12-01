@@ -72,6 +72,20 @@ final readonly class RemoteProtection {
 	}
 
 	/**
+	 * @param array<string, mixed> $page A page of an answer with prop=info and inprop=protection, that is missing.
+	 * @return ?self Null if the title cannot be created by everyone.
+	 */
+	public static function newFromMissingPage( array $page ): ?self {
+		$protection = self::newFromPage( $page );
+		$create = $protection?->restrictions['create'] ?? null;
+		if ( $protection === null || $create === null ) {
+			return null;
+		}
+
+		return new self( $protection->namespace, $protection->title, false, [ 'create' => $create ], false, '', '' );
+	}
+
+	/**
 	 * @param array<string, mixed> $row A row of an answer of list=protectedtitles.
 	 * @return ?self Null if the row cannot be read.
 	 */

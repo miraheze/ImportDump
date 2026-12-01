@@ -50,6 +50,76 @@ class RemoteRevisionReader {
 	}
 
 	/**
+	 * Reads every edit of one page, oldest first. It is for a page that was restored, or that this wiki does not
+	 * have, as what comes before the time that an import reached is not read again by the lists.
+	 *
+	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
+	 * @param int $pageId The ID of the page on the imported wiki.
+	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}> The edits of each answer, and how
+	 *  many of them could not be read.
+	 * @throws RemoteWikiException
+	 */
+	public function readPage( RemoteFetcher $fetcher, string $apiUrl, int $pageId ): Generator {
+		$limit = 'max';
+		$continue = null;
+
+		while ( true ) {
+			$params = [
+				'prop' => 'revisions',
+				'pageids' => $pageId,
+				'rvdir' => 'newer',
+				'rvlimit' => $limit,
+				'rvprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
+				'rvslots' => '*',
+			];
+
+			if ( $continue !== null ) {
+				$params['rvcontinue'] = $continue;
+			}
+
+			try {
+				$response = $this->client->query( $fetcher, $apiUrl, $params );
+			} catch ( RemoteWikiException $e ) {
+				if ( $e->kind === PreflightProblemKind::BadResponse && $limit !== 1 ) {
+					$limit = $limit === 'max' ? self::BATCH_SIZE : intdiv( $limit, 2 );
+					continue;
+				}
+
+				throw $e;
+			}
+
+			$revisions = [];
+			$skipped = 0;
+			$pages = $response['query']['pages'] ?? [];
+			foreach ( is_array( $pages ) ? $pages : [] as $page ) {
+				if ( !is_array( $page ) || !is_array( $page['revisions'] ?? null ) ) {
+					continue;
+				}
+
+				foreach ( $page['revisions'] as $data ) {
+					$revision = is_array( $data ) ? RemoteRevision::newFromApi( $page, $data ) : null;
+					if ( $revision === null ) {
+						$skipped++;
+						continue;
+					}
+
+					$revisions[] = $revision;
+				}
+			}
+
+			yield [ 'revisions' => $revisions, 'skipped' => $skipped ];
+
+			$next = $response['continue']['rvcontinue'] ?? null;
+			if ( !is_string( $next ) ) {
+				return;
+			}
+
+			$continue = $next;
+		}
+	}
+
+	/**
 	 * @param RemoteFetcher $fetcher
 	 * @param string $apiUrl
 	 * @param string $list The list to read, which is the same for the edits of pages that exist and that do not.

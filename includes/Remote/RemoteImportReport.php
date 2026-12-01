@@ -25,6 +25,14 @@ final class RemoteImportReport {
 			$lines[] = "This import brought an earlier one up to date. That one had reached $time UTC.";
 		}
 
+		if ( $result->resumedFrom !== null ) {
+			$replay = $result->replay;
+			$lines[] = 'Later changes: ' . number_format( $replay->moved ) . ' pages moved, ' .
+				number_format( $replay->archived ) . ' pages deleted, ' .
+				number_format( $replay->restored ) . ' edits restored, ' .
+				number_format( $replay->protections ) . ' protections put on again';
+		}
+
 		$lines[] = '';
 		$lines[] = self::row( 'Edits', $result->added, $result->skipped, 'added' );
 

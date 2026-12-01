@@ -39,8 +39,8 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 
 	private const string API = 'https://example.org/w/api.php';
 	private const string QUERY = self::API . '?action=query&format=json&formatversion=2';
-	private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5E'
-		. 'rkJggg==';
+	private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGA'
+		. 'hKmMIQAAAABJRU5ErkJggg==';
 
 	protected function setUp(): void {
 		parent::setUp();

@@ -76,6 +76,22 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			'query' => [ 'logevents' => array_merge( ...array_values( $logs ) ) ],
 		] );
 
+		// A rerun looks at the pages that the logs are about, to see what became of them.
+		$known = [ 'Remote moved page' => null, 'Remote import page' => 777, 'Remote other page' => 778 ];
+		foreach ( $known as $title => $id ) {
+			$query = http_build_query( [ 'titles' => $title, 'prop' => 'info', 'inprop' => 'protection' ] );
+			$responses[self::QUERY . '&' . $query] = json_encode( [ 'query' => [ 'pages' => [ $id === null ?
+				[ 'ns' => 0, 'title' => $title, 'missing' => true ] :
+				[ 'pageid' => $id, 'ns' => 0, 'title' => $title ]
+			] ] ] );
+		}
+
+		foreach ( $pages as $page ) {
+			$responses[self::QUERY . "&prop=revisions&pageids={$page['pageid']}&"] = json_encode( [
+				'query' => [ 'pages' => [ $page ] ],
+			] );
+		}
+
 		return $responses + [
 			self::QUERY . '&list=alldeletedrevisions' => json_encode( [
 				'query' => [ 'alldeletedrevisions' => $this->deleted ],
@@ -544,7 +560,10 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	public function testLogsKeepTheirIdsWhenAskedFor(): void {
 		$this->import( $this->newPages(), [ 'logs' => true, 'preserveids' => true ], 3, $this->newLogs() );
 
-		$this->assertSame( [ '40', '41', '42' ], array_map( static fn ( object $row ): string|int => $row->log_id, $this->getLogRows() ) );
+		$this->assertSame(
+			[ '40', '41', '42' ],
+			array_map( static fn ( object $row ): string|int => $row->log_id, $this->getLogRows() )
+		);
 	}
 
 	public function testLogsAreNotAddedTwice(): void {

@@ -9,6 +9,7 @@ use Miraheze\RequestImport\Remote\RemoteExtrasResult;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteImportReport;
 use Miraheze\RequestImport\Remote\RemoteImportResult;
+use Miraheze\RequestImport\Remote\RemoteReplayResult;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Remote\RemoteVerification;
 use function strpos;
@@ -32,6 +33,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 			0,
 			20,
 			2,
+			new RemoteReplayResult( 3, 2, 14, 5 ),
 			new RemoteExtrasResult( 2, 1, 3, 4, 6, 7 ),
 			[ 'model:Scribunto' => 12, 'slot:thing' => 40 ],
 			$verification,
@@ -51,6 +53,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		);
 
 		$this->assertStringContainsString( 'This import read the wiki from the start.', $report );
+		$this->assertStringNotContainsString( 'Later changes', $report );
 		$this->assertStringContainsString( 'Edits: 1,200 added, 3 skipped', $report );
 		$this->assertStringContainsString( 'Deleted edits: 5 archived, 1 skipped', $report );
 		$this->assertStringContainsString( 'File versions: 4 uploaded, 0 skipped', $report );
@@ -82,6 +85,10 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		);
 
 		$this->assertStringContainsString( 'That one had reached 2020-01-02 03:04:05 UTC.', $report );
+		$this->assertStringContainsString(
+			'Later changes: 3 pages moved, 2 pages deleted, 14 edits restored, 5 protections put on again',
+			$report
+		);
 	}
 
 	public function testWhatCannotBeKeptIsListedMostFirst(): void {

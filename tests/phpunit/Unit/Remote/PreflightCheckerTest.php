@@ -247,7 +247,10 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 				[ PreflightProblemKind::TooManyRevisions, [ 5001, 5000 ] ],
 				[ PreflightProblemKind::TooManyFiles, [ 101, 100 ] ],
 			],
-			array_map( static fn ( PreflightProblem $problem ): array => [ $problem->kind, $problem->params ], $result->problems )
+			array_map(
+				static fn ( PreflightProblem $problem ): array => [ $problem->kind, $problem->params ],
+				$result->problems
+			)
 		);
 	}
 

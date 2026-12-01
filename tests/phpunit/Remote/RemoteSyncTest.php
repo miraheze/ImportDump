@@ -77,6 +77,7 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 
 		$this->fetcher = new FakeRemoteFetcher( [
 			self::QUERY . '&list=allimages' => json_encode( [ 'query' => [ 'allimages' => [] ] ] ),
+			self::QUERY . '&list=logevents' => json_encode( [ 'query' => [ 'logevents' => [] ] ] ),
 			self::QUERY . '&list=allrevisions' => json_encode( [ 'query' => [ 'allrevisions' => [ [
 				'pageid' => 600,
 				'ns' => 0,
