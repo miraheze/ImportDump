@@ -40,7 +40,7 @@ class RemotePageReader {
 	 * @param RemoteFetcher $fetcher
 	 * @param string $apiUrl
 	 * @param array<string, string|int> $which
-	 * @return ?RemotePageInfo
+	 * @return ?RemotePageInfo Null if the wiki does not say.
 	 * @throws RemoteWikiException
 	 */
 	private function find( RemoteFetcher $fetcher, string $apiUrl, array $which ): ?RemotePageInfo {
