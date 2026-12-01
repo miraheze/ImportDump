@@ -24,12 +24,17 @@ class RemoteFileReader {
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @param ?string $since Only the files with a version from this time on, as the wiki writes a time, or null
-	 *  for all of them. A new version of a file makes the file newer, which is how those are found.
+	 *  for all of them. A new version of a file makes the file newer, which is how those are found. The files
+	 *  come oldest first.
 	 * @return Generator<int, string> The name of each file, without its namespace.
 	 * @throws RemoteWikiException
 	 */
 	public function listNames( RemoteFetcher $fetcher, string $apiUrl, ?string $since ): Generator {
-		$order = $since === null ? [] : [ 'aisort' => 'timestamp', 'aidir' => 'ascending', 'aistart' => $since ];
+		// The files come oldest first, so that an import that stops can carry on from the time it reached.
+		$order = [ 'aisort' => 'timestamp', 'aidir' => 'ascending' ];
+		if ( $since !== null ) {
+			$order['aistart'] = $since;
+		}
 		$continue = [];
 
 		do {

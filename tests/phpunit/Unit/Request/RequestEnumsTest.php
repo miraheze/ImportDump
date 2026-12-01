@@ -48,14 +48,14 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 	public function testStagesRunInOrder(): void {
 		$this->assertSame(
 			[
-				'download', 'namespaces', 'import', 'sitestats', 'textindex',
+				'download', 'namespaces', 'import', 'files', 'sitestats', 'textindex',
 				'recentchanges', 'refreshlinks', 'counts', 'images',
 			],
 			array_column( RequestStage::cases(), 'value' )
 		);
 
 		$this->assertSame( 0, RequestStage::Download->getPosition() );
-		$this->assertSame( 7, RequestStage::Counts->getPosition() );
+		$this->assertSame( 8, RequestStage::Counts->getPosition() );
 	}
 
 	/** @dataProvider provideHasImported */
@@ -67,6 +67,7 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		yield 'download' => [ RequestStage::Download, false ];
 		yield 'namespaces' => [ RequestStage::Namespaces, false ];
 		yield 'import' => [ RequestStage::Import, false ];
+		yield 'files' => [ RequestStage::Files, false ];
 		yield 'sitestats' => [ RequestStage::SiteStats, true ];
 		yield 'counts' => [ RequestStage::Counts, true ];
 		yield 'images' => [ RequestStage::Images, false ];
@@ -81,10 +82,13 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertNotContains( RequestStage::Images, $xml );
 
 		$this->assertNotContains( RequestStage::Namespaces, $xml );
+		$this->assertNotContains( RequestStage::Files, $xml );
 
 		$remote = RequestStage::forType( RequestType::Remote );
-		$this->assertCount( 8, $remote );
+		$this->assertCount( 9, $remote );
 		$this->assertSame( [ RequestStage::Download, RequestStage::Namespaces ], array_slice( $remote, 0, 2 ) );
+		$this->assertContains( RequestStage::Files, $remote );
+		$this->assertSame( RequestStage::SiteStats, $remote[4] );
 	}
 
 	public function testTypesKeepTheirStoredValues(): void {

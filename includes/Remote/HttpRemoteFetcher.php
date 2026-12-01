@@ -8,6 +8,7 @@ use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Http\HttpRequestFactory;
 use Miraheze\RequestImport\ConfigNames;
 use SensitiveParameter;
+use function ctype_digit;
 use function fclose;
 use function fopen;
 use function fwrite;
@@ -16,6 +17,7 @@ use function is_string;
 use function str_starts_with;
 use function strlen;
 use function strtolower;
+use function trim;
 
 class HttpRemoteFetcher implements RemoteFetcher {
 
@@ -28,6 +30,9 @@ class HttpRemoteFetcher implements RemoteFetcher {
 	private const int MAX_REDIRECTS = 3;
 
 	private const array REDIRECT_STATUSES = [ 301, 302, 303, 307, 308 ];
+
+	/** The statuses of a wiki that has no answer for now. 0 is no answer at all, such as a timeout. */
+	private const array TRANSIENT_STATUSES = [ 0, 408, 500, 502, 503, 504 ];
 
 	public function __construct(
 		private readonly HttpRequestFactory $httpRequestFactory,
@@ -128,7 +133,12 @@ class HttpRemoteFetcher implements RemoteFetcher {
 
 			$code = $request->getStatus();
 			if ( $code === 429 ) {
-				throw new RemoteWikiException( PreflightProblemKind::RateLimited, "$url answered with 429" );
+				throw new RemoteWikiException(
+					PreflightProblemKind::RateLimited,
+					"$url answered with 429",
+					transient: true,
+					retryAfter: $this->getRetryAfter( $request->getResponseHeader( 'retry-after' ) )
+				);
 			}
 
 			if ( in_array( $code, self::REDIRECT_STATUSES, true ) ) {
@@ -147,13 +157,24 @@ class HttpRemoteFetcher implements RemoteFetcher {
 			}
 
 			if ( !$status->isOK() || $code < 200 || $code >= 300 ) {
-				throw new RemoteWikiException( PreflightProblemKind::Unreachable, "$url answered with $code" );
+				$retryAfter = $this->getRetryAfter( $request->getResponseHeader( 'retry-after' ) );
+				throw new RemoteWikiException(
+					PreflightProblemKind::Unreachable,
+					"$url answered with $code",
+					transient: in_array( $code, self::TRANSIENT_STATUSES, true ),
+					retryAfter: $code === 503 ? $retryAfter : null
+				);
 			}
 
 			return $body;
 		}
 
 		throw new RemoteWikiException( PreflightProblemKind::BadResponse, 'Too many redirects' );
+	}
+
+	/** @return ?int The seconds that a wiki asked to wait, if it gave them as a number. */
+	private function getRetryAfter( mixed $header ): ?int {
+		return is_string( $header ) && ctype_digit( trim( $header ) ) ? (int)trim( $header ) : null;
 	}
 
 	/**

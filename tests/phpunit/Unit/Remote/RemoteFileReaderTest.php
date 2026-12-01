@@ -36,10 +36,17 @@ class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 			$this->getUrl( [
 				'list' => 'allimages',
 				'ailimit' => 500,
+				'aisort' => 'timestamp',
+				'aidir' => 'ascending',
 				'aicontinue' => 'B.png',
 				'continue' => '-||',
 			] ) => json_encode( [ 'query' => [ 'allimages' => [ [ 'name' => 'C.png' ] ] ] ] ),
-			$this->getUrl( [ 'list' => 'allimages', 'ailimit' => 500 ] ) => json_encode( [
+			$this->getUrl( [
+				'list' => 'allimages',
+				'ailimit' => 500,
+				'aisort' => 'timestamp',
+				'aidir' => 'ascending',
+			] ) => json_encode( [
 				'continue' => [ 'aicontinue' => 'B.png', 'continue' => '-||' ],
 				'query' => [ 'allimages' => [ [ 'name' => 'A.png' ], [ 'name' => 'B.png' ] ] ],
 			] ),

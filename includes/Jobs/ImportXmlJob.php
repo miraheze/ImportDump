@@ -259,7 +259,10 @@ class ImportXmlJob extends Job {
 				$this->requestManager->setImportPercent( intdiv( $done * 100, $total ), $done, $total );
 			},
 			// Namespaces are only added once, in case the wiki does not take them up.
-			!( $this->params['namespacesCreated'] ?? false )
+			!( $this->params['namespacesCreated'] ?? false ),
+			onStage: function ( RequestStage $stage ): void {
+				$this->enterStage( $stage );
+			}
 		);
 
 		$this->storeReport( RemoteImportReport::format( $remote, $result ) );

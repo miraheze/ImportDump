@@ -14,6 +14,7 @@ use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteLogParams;
 use Miraheze\RequestImport\Remote\RemoteRequest;
+use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
 use function array_map;
 use function http_build_query;
@@ -129,7 +130,13 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	 * @param array<string, list<array<string, mixed>>> $logs
 	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
 	 */
-	private function import( array $pages, array $options, int $revisions, array $logs ): array {
+	private function import(
+		array $pages,
+		array $options,
+		int $revisions,
+		array $logs,
+		?callable $onStage = null
+	): array {
 		$this->setService(
 			'RequestImport.RemoteFetcher',
 			new FakeRemoteFetcher( $this->newResponses( $pages, $revisions, $logs ) )
@@ -158,7 +165,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			'remote',
 			static function ( int $done, int $total ) use ( &$calls ): void {
 				$calls[] = [ $done, $total ];
-			}
+			},
+			onStage: $onStage
 		);
 
 		return [ $result, $calls ];
@@ -200,6 +208,17 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'Second text', $this->getText( $title ) );
 		$this->assertSame( [ '192.0.2.1', 'remote>RemoteWriter' ], $this->getRevisionUsers( $title ) );
 		$this->assertSame( 'Other text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote other page' ) ) );
+	}
+
+	public function testFilesAreDoneInTheirOwnStage(): void {
+		$stages = [];
+		$onStage = static function ( RequestStage $stage ) use ( &$stages ): void {
+			$stages[] = $stage;
+		};
+
+		$this->import( $this->newPages(), [], 3, [], $onStage );
+
+		$this->assertSame( [ RequestStage::Files ], $stages );
 	}
 
 	/** @return list<array<string, mixed>> */

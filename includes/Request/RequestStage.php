@@ -8,6 +8,7 @@ use function array_column;
 use function array_filter;
 use function array_search;
 use function array_values;
+use function in_array;
 
 /** The stages of an import, in the order that the job runs them. */
 enum RequestStage: string {
@@ -15,6 +16,7 @@ enum RequestStage: string {
 	case Download = 'download';
 	case Namespaces = 'namespaces';
 	case Import = 'import';
+	case Files = 'files';
 	case SiteStats = 'sitestats';
 	case TextIndex = 'textindex';
 	case RecentChanges = 'recentchanges';
@@ -35,7 +37,7 @@ enum RequestStage: string {
 		return array_values( array_filter(
 			self::cases(),
 			static fn ( self $stage ): bool => $stage !== self::Images &&
-				( $stage !== self::Namespaces || $type === RequestType::Remote )
+				( !in_array( $stage, [ self::Namespaces, self::Files ], true ) || $type === RequestType::Remote )
 		) );
 	}
 
@@ -49,6 +51,7 @@ enum RequestStage: string {
 		return $this !== self::Download &&
 			$this !== self::Namespaces &&
 			$this !== self::Import &&
+			$this !== self::Files &&
 			$this !== self::Images;
 	}
 

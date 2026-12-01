@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Remote;
 
 use Closure;
 use MediaWiki\Title\Title;
+use Miraheze\RequestImport\Request\RequestStage;
 use MediaWiki\User\ExternalUserNames;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_map;
@@ -50,6 +51,7 @@ class RemoteImporter {
 	 * @param callable(int, int): void $onBatch Called after each batch has been written, with how many edits
 	 *  are done and how many there are, and which is the time to commit.
 	 * @param bool $createNamespaces Whether the namespaces that this wiki lacks are asked for.
+	 * @param ?callable(RequestStage): void $onStage Called when a part of the import starts that has a stage.
 	 * @throws RemoteNamespacesCreated If namespaces were added, as the import then has to start again.
 	 * @throws RemoteWikiException If the wiki cannot be read.
 	 */
@@ -59,7 +61,8 @@ class RemoteImporter {
 		string $target,
 		string $userPrefix,
 		callable $onBatch,
-		bool $createNamespaces = true
+		bool $createNamespaces = true,
+		?callable $onStage = null
 	): RemoteImportResult {
 		$credentials = $this->credentialStore->get( $requestId );
 		if ( $credentials === null && $this->credentialStore->getUsername( $requestId ) !== null ) {
@@ -155,26 +158,6 @@ class RemoteImporter {
 			$this->importDeleted( $fetcher, $info, $remote, $target, $userNames, $onBatch, $total, $unsupported ) :
 			[ 0, 0 ];
 
-		$filesAdded = 0;
-		$filesSkipped = 0;
-		if ( $info->files > 0 ) {
-			$filesBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Files );
-			$files = $this->fileImporter->import(
-				$fetcher,
-				$info->apiUrl,
-				$info->namespaces,
-				$userNames,
-				$this->getStart( $filesBefore ),
-				static function () use ( $onBatch, $total ): void {
-					$onBatch( $total, $total );
-				}
-			);
-
-			$filesAdded = $files['added'];
-			$filesSkipped = $files['skipped'];
-			$this->remember( $source, $target, RemoteSyncKind::Files, $files['latest'], $filesBefore );
-		}
-
 		$logsAdded = 0;
 		$logsSkipped = 0;
 		if ( $remote->options->logs ) {
@@ -226,6 +209,36 @@ class RemoteImporter {
 				$onBatch( $total, $total );
 			}
 		);
+
+		// The files are last, as they take the longest, and they are done in a stage of their own.
+		if ( $onStage !== null ) {
+			$onStage( RequestStage::Files );
+		}
+
+		$filesAdded = 0;
+		$filesSkipped = 0;
+		if ( $info->files > 0 ) {
+			$filesBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Files );
+			$fileTotal = max( $info->files, 1 );
+			$files = $this->fileImporter->import(
+				$fetcher,
+				$info->apiUrl,
+				$info->namespaces,
+				$userNames,
+				$this->getStart( $filesBefore ),
+				function ( string $latestFile, int $count ) use (
+					$onBatch, $source, $target, $filesBefore, $fileTotal
+				): void {
+					// How far the files got is saved as they go, so that a failed import only reads the rest.
+					$this->remember( $source, $target, RemoteSyncKind::Files, $latestFile, $filesBefore );
+					$onBatch( min( $count, $fileTotal ), $fileTotal );
+				}
+			);
+
+			$filesAdded = $files['added'];
+			$filesSkipped = $files['skipped'];
+			$this->remember( $source, $target, RemoteSyncKind::Files, $files['latest'], $filesBefore );
+		}
 
 		return new RemoteImportResult(
 			$added,

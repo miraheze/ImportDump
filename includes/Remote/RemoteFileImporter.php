@@ -62,7 +62,8 @@ class RemoteFileImporter {
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @param array<int, array{name: string, canonical: string, content: bool}> $namespaces Those of the wiki.
 	 * @param ?string $since Only the files with a version from this time on, or null for all of them.
-	 * @param callable(): void $onFile Called after each file has been done, which is the time to commit.
+	 * @param callable(string, int): void $onFile Called after each file has been done, with the time of the newest
+	 *  version that was read so far, as the wiki writes it, and how many files are done. It is the time to commit.
 	 * @return array{added: int, skipped: int, latest: string} How many versions were uploaded, how many were
 	 *  left out, and the time of the newest version that was read, as the wiki writes it, or empty if none was.
 	 * @throws RemoteWikiException If the wiki cannot be read any more, such as when it limits the requests.
@@ -79,11 +80,13 @@ class RemoteFileImporter {
 		$added = 0;
 		$skipped = 0;
 		$latest = '';
+		$done = 0;
 
 		foreach ( $this->reader->listNames( $fetcher, $apiUrl, $since ) as $name ) {
 			$title = $this->titleFactory->makeTitleSafe( NS_FILE, $name );
 			if ( $title === null ) {
 				$skipped++;
+				$onFile( $latest, ++$done );
 				continue;
 			}
 
@@ -95,6 +98,7 @@ class RemoteFileImporter {
 				}
 
 				$skipped++;
+				$onFile( $latest, ++$done );
 				continue;
 			}
 
@@ -109,7 +113,7 @@ class RemoteFileImporter {
 				}
 			}
 
-			$onFile();
+			$onFile( $latest, ++$done );
 		}
 
 		return [ 'added' => $added, 'skipped' => $skipped, 'latest' => $latest ];

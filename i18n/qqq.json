@@ -284,6 +284,7 @@
 	"requestimport-section-output": "'Script output' section label. It shows what the script that imports the files printed, and is only shown to handlers.",
 	"requestimport-stage-counts": "Stage name for updating edit counts and the article count after an import.",
 	"requestimport-stage-download": "Stage name for fetching the XML file before it is imported.",
+	"requestimport-stage-files": "Name of a stage of an import, shown in the steps of a request. It imports the files of the imported wiki, which can take a long time.",
 	"requestimport-stage-images": "Name of the stage of a request for images while its files are being imported.",
 	"requestimport-stage-import": "Stage name for importing the pages from the XML file.",
 	"requestimport-stage-namespaces": "Name of a stage of an import, shown in the steps of a request. It adds the namespaces of the imported wiki to the wiki that is imported into.",

@@ -166,6 +166,30 @@ class HttpRemoteFetcherTest extends MediaWikiUnitTestCase {
 		$this->assertFails( PreflightProblemKind::RateLimited, $fetcher, 'https://example.org/' );
 	}
 
+	/** @dataProvider provideTransientStatuses */
+	public function testStatusesThatCanPassAreMarkedToTryAgain( int $code, bool $transient ): void {
+		$fetcher = $this->newFetcher( [ [ $code, '', null ] ], 1000, '' );
+
+		try {
+			$fetcher->fetch( 'https://example.org/' );
+			$this->fail( 'The address was read' );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( $transient, $e->transient );
+		}
+	}
+
+	public static function provideTransientStatuses(): array {
+		return [
+			'no answer' => [ 0, true ],
+			'bad gateway' => [ 502, true ],
+			'unavailable' => [ 503, true ],
+			'timeout' => [ 504, true ],
+			'too many requests' => [ 429, true ],
+			'forbidden' => [ 403, false ],
+			'not found' => [ 404, false ],
+		];
+	}
+
 	/** @dataProvider provideFailingStatuses */
 	public function testErrorStatusesAreUnreachable( int $code ): void {
 		$fetcher = $this->newFetcher( [ [ $code, 'error page', null ] ], 1000, '' );

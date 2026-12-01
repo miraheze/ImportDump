@@ -28,7 +28,6 @@ use Miraheze\RequestImport\Notices\SkippedImageNotices;
 use Miraheze\RequestImport\Notices\TargetNotices;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
-use Miraheze\RequestImport\Request\RequestType;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
 use OOUI\HtmlSnippet;
 use OOUI\MessageWidget;
@@ -84,13 +83,11 @@ class RequestViewer {
 		return $this->formBuilder->build( $noticeResult, $this->renderNotices( $noticeResult->notices ) );
 	}
 
-	/** Whether a request that is over still shows its steps, which a wiki imported from its address does. */
+	/** Whether a request that is over still shows its steps, which every type of request does. */
 	private function showsFinishedPanel( RequestStatus $status ): bool {
-		return $this->requestManager->getType() === RequestType::Remote && (
-			$status === RequestStatus::Complete ||
+		return $status === RequestStatus::Complete ||
 			$status === RequestStatus::Partial ||
-			$status === RequestStatus::Failed
-		);
+			$status === RequestStatus::Failed;
 	}
 
 	/** Shows how far the check of the uploaded file has come. The script keeps the bar up to date. */
@@ -165,10 +162,7 @@ class RequestViewer {
 		}
 
 		$outputUrl = null;
-		if (
-			$remote !== null &&
-			$this->context->getAuthority()->isAllowed( 'handle-import-requests' )
-		) {
+		if ( $this->context->getAuthority()->isAllowed( 'handle-import-requests' ) ) {
 			$outputUrl = '#mw-section-output';
 		}
 

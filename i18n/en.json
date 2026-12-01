@@ -280,6 +280,7 @@
 	"requestimport-section-output": "Script output",
 	"requestimport-stage-counts": "Updating edit and article counts",
 	"requestimport-stage-download": "Downloading the file",
+	"requestimport-stage-files": "Importing files",
 	"requestimport-stage-images": "Importing images",
 	"requestimport-stage-import": "Importing pages",
 	"requestimport-stage-namespaces": "Creating namespaces",

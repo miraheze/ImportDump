@@ -8,12 +8,20 @@ use Closure;
 use SensitiveParameter;
 use function ceil;
 use function hrtime;
+use function max;
+use function min;
 
 /**
  * Reads a wiki at the pace that its service allows: it waits between requests, and when the wiki says to slow
- * down it waits and tries again, a few times, before giving up.
+ * down, is busy or does not answer in time, it waits longer each time and tries again, before giving up.
  */
 class RemoteThrottledFetcher implements RemoteFetcher {
+
+	/** How many seconds to wait before each try again, for a wiki on no service that is known. */
+	private const array DEFAULT_DELAYS = [ 2, 10, 30 ];
+
+	/** The most seconds to wait because a wiki asked for it, so that it cannot hold an import for long. */
+	private const int MAX_RETRY_AFTER = 60;
 
 	/** The time that the last request ended, in milliseconds, or null before the first one. */
 	private ?float $lastRequest = null;
@@ -69,11 +77,13 @@ class RemoteThrottledFetcher implements RemoteFetcher {
 				return $result;
 			} catch ( RemoteWikiException $e ) {
 				$this->lastRequest = hrtime( true ) / 1e6;
-				$wait = $this->platform->retryDelays[$attempt] ?? null;
-				if ( $e->kind !== PreflightProblemKind::RateLimited || $wait === null ) {
+				$delays = $this->platform->retryDelays ?: self::DEFAULT_DELAYS;
+				$wait = $delays[$attempt] ?? null;
+				if ( !( $e->transient || $e->kind === PreflightProblemKind::RateLimited ) || $wait === null ) {
 					throw $e;
 				}
 
+				$wait = max( $wait, min( $e->retryAfter ?? 0, self::MAX_RETRY_AFTER ) );
 				( $this->sleep )( $wait * 1000 );
 				$attempt++;
 			}

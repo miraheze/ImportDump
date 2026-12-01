@@ -138,4 +138,41 @@ class RemoteThrottledFetcherTest extends MediaWikiUnitTestCase {
 		$this->assertSame( 1, $inner->sessions );
 		$this->assertCount( 1, $this->slept );
 	}
+
+	public function testTimeoutIsTriedAgainWithLongerWaits(): void {
+		$timeout = new RemoteWikiException( PreflightProblemKind::Unreachable, 'timed out', transient: true );
+		$inner = new class( [ 'https://example.org/' => $timeout ] ) extends FakeRemoteFetcher {
+
+			private int $calls = 0;
+
+			/** @inheritDoc */
+			public function fetch( string $url ): string {
+				if ( ++$this->calls < 3 ) {
+					parent::fetch( $url );
+				}
+
+				return 'finally';
+			}
+		};
+
+		$fetcher = $this->newFetcher( $inner, RemotePlatform::newGeneric() );
+
+		$this->assertSame( 'finally', $fetcher->fetch( 'https://example.org/a' ) );
+		$this->assertSame( [ 2000, 10000 ], $this->slept );
+	}
+
+	public function testWaitAskedForByTheWikiIsKeptButLimited(): void {
+		$busy = new RemoteWikiException( PreflightProblemKind::Unreachable, 'busy', transient: true, retryAfter: 600 );
+		$fetcher = $this->newFetcher(
+			new FakeRemoteFetcher( [ 'https://example.org/' => $busy ] ),
+			new RemotePlatform( 'test', [], [], 0, [ 5 ] )
+		);
+
+		try {
+			$fetcher->fetch( 'https://example.org/a' );
+			$this->fail( 'The wiki was read' );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( [ 60000 ], $this->slept );
+		}
+	}
 }
