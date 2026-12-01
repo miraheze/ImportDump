@@ -1,0 +1,141 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Tests\Unit\Remote;
+
+use MediaWikiUnitTestCase;
+use Miraheze\RequestImport\Remote\PreflightProblemKind;
+use Miraheze\RequestImport\Remote\RemoteRevision;
+use Miraheze\RequestImport\Remote\RemoteRevisionReader;
+use Miraheze\RequestImport\Remote\RemoteWikiClient;
+use Miraheze\RequestImport\Remote\RemoteWikiException;
+use function http_build_query;
+use function iterator_to_array;
+use function json_encode;
+
+/**
+ * @covers \Miraheze\RequestImport\Remote\RemoteRevisionReader
+ */
+class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
+
+	private const API = 'https://example.org/w/api.php';
+
+	private function getUrl( int $limit, ?string $continue ): string {
+		$params = [
+			'action' => 'query',
+			'format' => 'json',
+			'formatversion' => 2,
+			'list' => 'allrevisions',
+			'arvdir' => 'newer',
+			'arvlimit' => $limit,
+			'arvprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
+			'arvslots' => '*',
+		];
+
+		if ( $continue !== null ) {
+			$params['arvcontinue'] = $continue;
+		}
+
+		return self::API . '?' . http_build_query( $params );
+	}
+
+	/** @return array<string, mixed> */
+	private function newPage( int $pageId, int ...$revisionIds ): array {
+		$revisions = [];
+		foreach ( $revisionIds as $id ) {
+			$revisions[] = [
+				'revid' => $id,
+				'timestamp' => '2020-01-01T00:00:00Z',
+				'user' => 'Writer',
+				'slots' => [ 'main' => [ 'contentmodel' => 'wikitext', 'content' => "Text $id" ] ],
+			];
+		}
+
+		return [ 'pageid' => $pageId, 'ns' => 0, 'title' => "Page $pageId", 'revisions' => $revisions ];
+	}
+
+	/** @return list<array{revisions: list<RemoteRevision>, skipped: int}> */
+	private function read( FakeRemoteFetcher $fetcher ): array {
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+		return iterator_to_array( $reader->read( $fetcher, self::API ), false );
+	}
+
+	public function testAnswersAreReadUntilNothingContinues(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 50, 'next|1' ) => json_encode( [
+				'query' => [ 'allrevisions' => [ $this->newPage( 3, 30 ) ] ],
+			] ),
+			$this->getUrl( 50, null ) => json_encode( [
+				'continue' => [ 'arvcontinue' => 'next|1' ],
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10, 11 ), $this->newPage( 2, 20 ) ] ],
+			] ),
+		] );
+
+		$batches = $this->read( $fetcher );
+
+		$this->assertCount( 2, $batches );
+		$this->assertCount( 3, $batches[0]['revisions'] );
+		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
+		$this->assertSame( 30, $batches[1]['revisions'][0]->id );
+	}
+
+	public function testEditsThatCannotBeReadAreCounted(): void {
+		$hidden = $this->newPage( 1, 10 );
+		$hidden['revisions'][0]['texthidden'] = true;
+
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 50, null ) => json_encode( [
+				'query' => [ 'allrevisions' => [ $hidden, $this->newPage( 2, 20 ) ] ],
+			] ),
+		] );
+
+		$batches = $this->read( $fetcher );
+
+		$this->assertSame( 1, $batches[0]['skipped'] );
+		$this->assertCount( 1, $batches[0]['revisions'] );
+	}
+
+	public function testSmallerAnswersAreAskedForWhenABigOneFails(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 50, null ) => new RemoteWikiException( PreflightProblemKind::BadResponse, 'too big' ),
+			$this->getUrl( 25, null ) => json_encode( [
+				'query' => [ 'allrevisions' => [ $this->newPage( 1, 10 ) ] ],
+			] ),
+		] );
+
+		$batches = $this->read( $fetcher );
+
+		$this->assertCount( 1, $batches );
+		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
+	}
+
+	public function testFailureOfASingleEditIsReported(): void {
+		$responses = [];
+		foreach ( [ 50, 25, 12, 6, 3, 1 ] as $limit ) {
+			$responses[$this->getUrl( $limit, null )] = new RemoteWikiException(
+				PreflightProblemKind::BadResponse,
+				'broken'
+			);
+		}
+
+		$this->expectException( RemoteWikiException::class );
+		$this->read( new FakeRemoteFetcher( $responses ) );
+	}
+
+	public function testOtherFailuresAreNotRetried(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getUrl( 50, null ) => new RemoteWikiException( PreflightProblemKind::RateLimited, 'slow down' ),
+		] );
+
+		try {
+			$this->read( $fetcher );
+		} catch ( RemoteWikiException $e ) {
+			$this->assertSame( PreflightProblemKind::RateLimited, $e->kind );
+			$this->assertCount( 1, $fetcher->requested );
+			return;
+		}
+
+		$this->fail( 'The failure was hidden' );
+	}
+}

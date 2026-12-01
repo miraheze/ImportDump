@@ -76,7 +76,8 @@
 				"RequestImport.HookRunner",
 				"RequestImport.RequestManager",
 				"JobQueueGroupFactory",
-				"WikiImporterFactory"
+				"WikiImporterFactory",
+				"RequestImport.RemoteImporter"
 			],
 			"needsPage": false
 		},

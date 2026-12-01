@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Jobs;
 
 use InitEditCount;
+use LogicException;
 use MediaWiki\Config\Config;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Deferred\SiteStatsUpdate;
@@ -26,7 +27,9 @@ use Miraheze\RequestImport\Progress\ImportHeartbeat;
 use Miraheze\RequestImport\Progress\RefreshLinksWithProgress;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use Miraheze\RequestImport\Upload\PageCounter;
 use RebuildRecentchanges;
 use RebuildTextIndex;
@@ -86,6 +89,7 @@ class ImportXmlJob extends Job {
 		private readonly RequestManager $requestManager,
 		private readonly JobQueueGroupFactory $jobQueueGroupFactory,
 		private readonly WikiImporterFactory $wikiImporterFactory,
+		private readonly RemoteImporter $remoteImporter,
 	) {
 		parent::__construct( self::JOB_NAME, $params );
 
@@ -109,6 +113,8 @@ class ImportXmlJob extends Job {
 		$directory = $this->getTempDirectory();
 		$filePath = $directory . '/' . $this->requestManager->getFileName();
 
+		$isRemote = $this->requestManager->getType() === RequestType::Remote;
+
 		$this->running = true;
 		$this->registerShutdownHandler();
 		$this->beat( force: true );
@@ -117,18 +123,25 @@ class ImportXmlJob extends Job {
 			$importStreamSource = null;
 			if ( !$this->startStage->hasImported() ) {
 				$this->enterStage( RequestStage::Download );
-				$this->hookRunner->onRequestImportXmlGetFile( $filePath, $this->requestManager );
 
-				// @phan-suppress-next-line SecurityCheck-PathTraversal False positive
-				$importStreamSource = $this->getImportSource( $filePath );
-				if ( !$importStreamSource ) {
-					return true;
+				// A wiki that is imported from its address has no file, as its pages are read when they are added.
+				if ( !$isRemote ) {
+					$this->hookRunner->onRequestImportXmlGetFile( $filePath, $this->requestManager );
+
+					// @phan-suppress-next-line SecurityCheck-PathTraversal False positive
+					$importStreamSource = $this->getImportSource( $filePath );
+					if ( !$importStreamSource ) {
+						return true;
+					}
 				}
 			}
 
 			$this->queueNotification( RequestStatus::InProgress, '' );
 
-			if ( $importStreamSource ) {
+			if ( $isRemote && !$this->startStage->hasImported() ) {
+				$this->enterStage( RequestStage::Import );
+				$this->importRemotePages();
+			} elseif ( $importStreamSource ) {
 				$this->enterStage( RequestStage::Import );
 				// @phan-suppress-next-line SecurityCheck-PathTraversal False positive
 				$this->importPages( $importStreamSource, $filePath );
@@ -210,6 +223,35 @@ class ImportXmlJob extends Job {
 		if ( $total ) {
 			$this->requestManager->setImportPercent( 100, done: $total, total: $total );
 		}
+
+		$this->beat( force: true );
+	}
+
+	private function importRemotePages(): void {
+		$remote = $this->requestManager->getRemoteRequest();
+		if ( $remote === null ) {
+			throw new LogicException( 'The request has no wiki to import.' );
+		}
+
+		$lastUpdate = 0;
+		$this->remoteImporter->import(
+			$this->requestID,
+			$remote,
+			$this->requestManager->getTarget(),
+			$this->requestManager->getInterwikiPrefix(),
+			function ( int $done, int $total ) use ( &$lastUpdate ): void {
+				$this->connectionProvider->commitAndWaitForReplication( __METHOD__, $this->ticket );
+				$this->beat( force: false );
+
+				$now = time();
+				if ( $now === $lastUpdate && $done < $total ) {
+					return;
+				}
+
+				$lastUpdate = $now;
+				$this->requestManager->setImportPercent( intdiv( $done * 100, $total ), $done, $total );
+			}
+		);
 
 		$this->beat( force: true );
 	}

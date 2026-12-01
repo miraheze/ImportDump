@@ -1,0 +1,237 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Tests\Remote;
+
+use MediaWiki\MainConfigNames;
+use MediaWiki\Title\Title;
+use MediaWiki\WikiMap\WikiMap;
+use MediaWikiIntegrationTestCase;
+use Miraheze\RequestImport\Remote\RemoteIdMap;
+use Miraheze\RequestImport\Remote\RemoteIdType;
+use Miraheze\RequestImport\Remote\RemoteImporter;
+use Miraheze\RequestImport\Remote\RemoteImportResult;
+use Miraheze\RequestImport\Remote\RemoteImportOptions;
+use Miraheze\RequestImport\Remote\RemoteRequest;
+use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
+use function json_encode;
+use const NS_MAIN;
+
+/**
+ * @group RequestImport
+ * @group Database
+ * @group medium
+ * @covers \Miraheze\RequestImport\Remote\RemoteImporter
+ * @covers \Miraheze\RequestImport\Remote\RemoteRevisionWriter
+ */
+class RemoteImporterTest extends MediaWikiIntegrationTestCase {
+
+	private const API = 'https://example.org/w/api.php';
+	private const QUERY = self::API . '?action=query&format=json&formatversion=2';
+
+	protected function setUp(): void {
+		parent::setUp();
+
+		$this->overrideConfigValue( MainConfigNames::VirtualDomainsMapping, [
+			'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
+		] );
+	}
+
+	/**
+	 * @param list<array<string, mixed>> $pages
+	 * @return array<string, string>
+	 */
+	private function newResponses( array $pages, int $revisions ): array {
+		return [
+			self::QUERY . '&list=allrevisions' => json_encode( [ 'query' => [ 'allrevisions' => $pages ] ] ),
+			self::QUERY . '&meta=siteinfo' => json_encode( [
+				'query' => [
+					'general' => [ 'sitename' => 'Example', 'generator' => 'MediaWiki 1.43.0', 'lang' => 'en' ],
+					'namespaces' => [ '0' => [ 'name' => '', 'canonical' => '', 'content' => true ] ],
+					'statistics' => [ 'pages' => 2, 'edits' => $revisions, 'images' => 0 ],
+				],
+			] ),
+		];
+	}
+
+	/** @return array<string, mixed> */
+	private function newRevision(
+		int $id,
+		string $timestamp,
+		string $user,
+		string $text,
+		string $model = 'wikitext'
+	): array {
+		return [
+			'revid' => $id,
+			'timestamp' => $timestamp,
+			'user' => $user,
+			'comment' => "Edit $id",
+			'sha1' => '',
+			'slots' => [ 'main' => [ 'contentmodel' => $model, 'contentformat' => 'text/x-wiki', 'content' => $text ] ],
+		];
+	}
+
+	/** @return list<array<string, mixed>> */
+	private function newPages(): array {
+		return [
+			[
+				'pageid' => 777,
+				'ns' => 0,
+				'title' => 'Remote import page',
+				'revisions' => [
+					$this->newRevision( 900, '2020-01-01T00:00:00Z', '192.0.2.1', 'First text' ),
+					$this->newRevision( 901, '2020-01-02T00:00:00Z', 'RemoteWriter', 'Second text' ),
+				],
+			],
+			[
+				'pageid' => 778,
+				'ns' => 0,
+				'title' => 'Remote other page',
+				'revisions' => [
+					$this->newRevision( 902, '2020-01-03T00:00:00Z', 'RemoteWriter', 'Other text' ),
+				],
+			],
+		];
+	}
+
+	/**
+	 * @param list<array<string, mixed>> $pages
+	 * @return array{0: RemoteImportResult, 1: list<array{int, int}>} What was done, and how far each batch got.
+	 */
+	private function import( array $pages, bool $preserveIds, int $revisions ): array {
+		$this->setService(
+			'RequestImport.RemoteFetcher',
+			new FakeRemoteFetcher( $this->newResponses( $pages, $revisions ) )
+		);
+
+		$importer = $this->getServiceContainer()->getService( 'RequestImport.RemoteImporter' );
+		'@phan-var RemoteImporter $importer';
+
+		$remote = new RemoteRequest(
+			0,
+			self::API,
+			'Example',
+			'',
+			'',
+			2,
+			$revisions,
+			0,
+			RemoteImportOptions::fromArray( [ 'preserveids' => $preserveIds ] )
+		);
+
+		$calls = [];
+		$result = $importer->import(
+			0,
+			$remote,
+			WikiMap::getCurrentWikiId(),
+			'remote',
+			static function ( int $done, int $total ) use ( &$calls ): void {
+				$calls[] = [ $done, $total ];
+			}
+		);
+
+		return [ $result, $calls ];
+	}
+
+	private function getText( Title $title ): string {
+		$content = $this->getServiceContainer()->getWikiPageFactory()->newFromTitle( $title )->getContent();
+		return $content->getText();
+	}
+
+	/** @return list<string> */
+	private function getRevisionUsers( Title $title ): array {
+		$users = [];
+		$store = $this->getServiceContainer()->getRevisionStore();
+		$result = $this->getDb()->newSelectQueryBuilder()
+			->select( 'rev_id' )
+			->from( 'revision' )
+			->where( [ 'rev_page' => $title->getArticleID( Title::READ_LATEST ) ] )
+			->orderBy( 'rev_timestamp' )
+			->caller( __METHOD__ )
+			->fetchFieldValues();
+
+		foreach ( $result as $id ) {
+			$users[] = $store->getRevisionById( (int)$id )->getUser()->getName();
+		}
+
+		return $users;
+	}
+
+	public function testPagesAndTheirHistoryAreImported(): void {
+		[ $result, $calls ] = $this->import( $this->newPages(), false, 3 );
+
+		$this->assertSame( 3, $result->added );
+		$this->assertSame( 0, $result->skipped );
+		$this->assertSame( [ [ 3, 3 ] ], $calls );
+
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$this->assertTrue( $title->exists() );
+		$this->assertSame( 'Second text', $this->getText( $title ) );
+		$this->assertSame( [ '192.0.2.1', 'remote>RemoteWriter' ], $this->getRevisionUsers( $title ) );
+		$this->assertSame( 'Other text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote other page' ) ) );
+	}
+
+	public function testIdsAreKeptWhenAskedFor(): void {
+		$this->import( $this->newPages(), true, 3 );
+
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$this->assertSame( 777, $title->getArticleID( Title::READ_LATEST ) );
+		$this->assertSame( 901, $title->getLatestRevID( Title::READ_LATEST ) );
+		$this->assertSame( 778, Title::makeTitle( NS_MAIN, 'Remote other page' )->getArticleID( Title::READ_LATEST ) );
+	}
+
+	public function testIdsAreNotKeptUnlessAskedFor(): void {
+		$this->import( $this->newPages(), false, 3 );
+
+		$title = Title::makeTitle( NS_MAIN, 'Remote import page' );
+		$this->assertNotSame( 777, $title->getArticleID( Title::READ_LATEST ) );
+	}
+
+	public function testIdsOfTheImportedWikiAreRemembered(): void {
+		$this->import( $this->newPages(), false, 3 );
+
+		$map = $this->getServiceContainer()->getService( 'RequestImport.RemoteIdMap' );
+		'@phan-var RemoteIdMap $map';
+
+		$pageId = $map->get( self::API, WikiMap::getCurrentWikiId(), RemoteIdType::Page, 777 );
+		$this->assertSame(
+			Title::makeTitle( NS_MAIN, 'Remote import page' )->getArticleID( Title::READ_LATEST ),
+			$pageId
+		);
+		$this->assertCount(
+			3,
+			$map->getMany( self::API, WikiMap::getCurrentWikiId(), RemoteIdType::Revision, [ 900, 901, 902 ] )
+		);
+	}
+
+	public function testImportingAgainAddsNothing(): void {
+		$this->import( $this->newPages(), false, 3 );
+		[ $result ] = $this->import( $this->newPages(), false, 3 );
+
+		$this->assertSame( 0, $result->added );
+		$pageId = Title::makeTitle( NS_MAIN, 'Remote import page' )->getArticleID( Title::READ_LATEST );
+		$this->assertSame( 2, (int)$this->getDb()->newSelectQueryBuilder()
+			->select( 'COUNT(*)' )
+			->from( 'revision' )
+			->where( [ 'rev_page' => $pageId ] )
+			->caller( __METHOD__ )
+			->fetchField() );
+	}
+
+	public function testEditsWithAContentModelThatIsNotHereAreSkipped(): void {
+		$pages = [ [
+			'pageid' => 9,
+			'ns' => 0,
+			'title' => 'Remote odd page',
+			'revisions' => [ $this->newRevision( 50, '2020-01-01T00:00:00Z', 'RemoteWriter', 'x', 'no-such-model' ) ],
+		] ];
+
+		[ $result ] = $this->import( $pages, false, 1 );
+
+		$this->assertSame( 0, $result->added );
+		$this->assertSame( 1, $result->skipped );
+		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote odd page' )->exists( Title::READ_LATEST ) );
+	}
+}

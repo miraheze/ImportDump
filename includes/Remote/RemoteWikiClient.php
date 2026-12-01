@@ -68,6 +68,15 @@ class RemoteWikiClient {
 	}
 
 	/**
+	 * What to read a wiki with: a login if one is given, and the plain fetcher if not.
+	 *
+	 * @throws RemoteWikiException
+	 */
+	public function openReader( string $apiUrl, ?RemoteCredentials $credentials ): RemoteFetcher {
+		return $credentials === null ? $this->fetcher : $this->openSession( $apiUrl, $credentials );
+	}
+
+	/**
 	 * Logs in to a wiki, and gives the fetcher that is logged in, which is the one to read the wiki with.
 	 *
 	 * @throws RemoteWikiException If the wiki does not give a login, such as when it refuses the password.

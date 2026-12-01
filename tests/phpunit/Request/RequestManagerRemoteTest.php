@@ -4,12 +4,13 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Tests\Request;
 
-use LogicException;
 use MediaWiki\MainConfigNames;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ImportXmlJob;
 use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Request\RequestStatus;
 use Miraheze\RequestImport\Request\RequestType;
 use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
@@ -88,10 +89,24 @@ class RequestManagerRemoteTest extends MediaWikiIntegrationTestCase {
 		$this->assertNull( $this->addRequest( RequestType::Xml, 0 )->getRemoteRequest() );
 	}
 
-	public function testRequestCannotBeStartedYet(): void {
+	public function testRequestStartsTheImportJob(): void {
 		$manager = $this->addRequest( RequestType::Remote, 0 );
-
-		$this->expectException( LogicException::class );
 		$manager->executeJob( 'Importer' );
+
+		$job = $this->getServiceContainer()->getJobQueueGroup()->get( ImportXmlJob::JOB_NAME )->pop();
+
+		$this->assertInstanceOf( ImportXmlJob::class, $job );
+		$this->assertSame( 'Importer', $job->getParams()['username'] );
+	}
+
+	public function testPagesAreThereOnceTheWikiIsBeingRead(): void {
+		$manager = $this->addRequest( RequestType::Remote, 0 );
+		$this->assertFalse( $manager->hasImported() );
+
+		$manager->setStage( RequestStage::Download );
+		$this->assertFalse( $manager->hasImported() );
+
+		$manager->setStage( RequestStage::Import );
+		$this->assertTrue( $manager->hasImported() );
 	}
 }
