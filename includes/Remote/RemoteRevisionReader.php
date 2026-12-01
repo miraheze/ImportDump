@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use Generator;
+use function implode;
 use function intdiv;
 use function is_array;
 use function is_string;
@@ -24,12 +25,13 @@ class RemoteRevisionReader {
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @param string $apiUrl
 	 * @param ?string $since Only the edits from this time on, as the wiki writes a time, or null for all of them.
+	 * @param list<int> $namespaces Only the edits of pages in these namespaces, or none to read all of them.
 	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}> The edits of each answer, and how
 	 *  many of them could not be read.
 	 * @throws RemoteWikiException
 	 */
-	public function read( RemoteFetcher $fetcher, string $apiUrl, ?string $since ): Generator {
-		return $this->readList( $fetcher, $apiUrl, 'allrevisions', 'arv', $since );
+	public function read( RemoteFetcher $fetcher, string $apiUrl, ?string $since, array $namespaces ): Generator {
+		return $this->readList( $fetcher, $apiUrl, 'allrevisions', 'arv', $since, $namespaces );
 	}
 
 	/**
@@ -37,12 +39,14 @@ class RemoteRevisionReader {
 	 * All of them are read each time, as a page that was deleted lately can have edits that are much older.
 	 *
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl
+	 * @param list<int> $namespaces Only the edits of pages in these namespaces, or none to read all of them.
 	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}> The edits of each answer, and how
 	 *  many of them could not be read.
 	 * @throws RemoteWikiException
 	 */
-	public function readDeleted( RemoteFetcher $fetcher, string $apiUrl ): Generator {
-		return $this->readList( $fetcher, $apiUrl, 'alldeletedrevisions', 'adr', null );
+	public function readDeleted( RemoteFetcher $fetcher, string $apiUrl, array $namespaces ): Generator {
+		return $this->readList( $fetcher, $apiUrl, 'alldeletedrevisions', 'adr', null, $namespaces );
 	}
 
 	/**
@@ -51,6 +55,7 @@ class RemoteRevisionReader {
 	 * @param string $list The list to read, which is the same for the edits of pages that exist and that do not.
 	 * @param string $prefix What the parameters of that list start with.
 	 * @param ?string $since Only the edits from this time on, or null for all of them.
+	 * @param list<int> $namespaces Only the edits of pages in these namespaces, or none to read all of them.
 	 * @return Generator<int, array{revisions: list<RemoteRevision>, skipped: int}>
 	 * @throws RemoteWikiException
 	 */
@@ -59,7 +64,8 @@ class RemoteRevisionReader {
 		string $apiUrl,
 		string $list,
 		string $prefix,
-		?string $since
+		?string $since,
+		array $namespaces
 	): Generator {
 		// The most that the wiki allows this login, which is more for a login with high API limits.
 		$limit = 'max';
@@ -76,6 +82,10 @@ class RemoteRevisionReader {
 
 			if ( $since !== null ) {
 				$params["{$prefix}start"] = $since;
+			}
+
+			if ( $namespaces ) {
+				$params["{$prefix}namespace"] = implode( '|', $namespaces );
 			}
 
 			if ( $continue !== null ) {

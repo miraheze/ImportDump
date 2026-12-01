@@ -41,29 +41,54 @@ class RemoteLogEntryTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [ 'tag' ], $entry->tags );
 	}
 
-	public function testLineWhoseActionIsHiddenCannotBeRead(): void {
+	public function testLineWithoutATimeCannotBeRead(): void {
 		$event = $this->newEvent();
+		unset( $event['timestamp'] );
+
+		$this->assertNull( RemoteLogEntry::newFromApi( $event ) );
+	}
+
+	public function testHiddenPartsAreKept(): void {
+		$event = $this->newEvent();
+		unset( $event['title'], $event['user'], $event['comment'] );
 		$event['actionhidden'] = true;
-
-		$this->assertNull( RemoteLogEntry::newFromApi( $event ) );
-	}
-
-	public function testLineWithoutATitleCannotBeRead(): void {
-		$event = $this->newEvent();
-		unset( $event['title'] );
-
-		$this->assertNull( RemoteLogEntry::newFromApi( $event ) );
-	}
-
-	public function testHiddenUserAndCommentAreLeftEmpty(): void {
-		$event = $this->newEvent();
 		$event['userhidden'] = true;
 		$event['commenthidden'] = true;
+		$event['suppressed'] = true;
 
 		$entry = RemoteLogEntry::newFromApi( $event );
 
 		$this->assertNotNull( $entry );
+		$this->assertSame( '', $entry->title );
 		$this->assertSame( '', $entry->user );
 		$this->assertSame( '', $entry->comment );
+		$this->assertSame( 15, $entry->deleted );
+	}
+
+	public function testPageOfTheLineIsRead(): void {
+		$event = $this->newEvent();
+		$event['logpage'] = 33;
+
+		$this->assertSame( 33, RemoteLogEntry::newFromApi( $event )?->page );
+	}
+
+	public function testParametersOfAnOldWikiAreRead(): void {
+		$event = $this->newEvent();
+		unset( $event['params'] );
+		$event['type'] = 'move';
+		$event['move'] = [ 'new_title' => 'New', 'suppressedredirect' => '' ];
+
+		$entry = RemoteLogEntry::newFromApi( $event );
+
+		$this->assertSame( [ 'new_title' => 'New', 'suppressedredirect' => '' ], $entry?->params );
+	}
+
+	public function testLinesOfTextAreTheParametersOfAVeryOldWiki(): void {
+		$event = $this->newEvent();
+		unset( $event['params'] );
+		$event['0'] = 'First';
+		$event['1'] = 'Second';
+
+		$this->assertSame( [ 'First', 'Second' ], RemoteLogEntry::newFromApi( $event )?->params );
 	}
 }

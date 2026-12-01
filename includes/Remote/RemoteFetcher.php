@@ -31,9 +31,11 @@ interface RemoteFetcher {
 	 * @param string $url
 	 * @param string $path
 	 * @param int $maxBytes The most bytes to save. An answer that is bigger fails.
+	 * @param ?string $accept What to say that the answer is wanted as, or null to not say. Some services give
+	 *  another format of a file than the one that was asked for unless the format is named.
 	 * @throws RemoteWikiException If the address cannot be fetched or its answer is too big.
 	 */
-	public function download( string $url, string $path, int $maxBytes ): void;
+	public function download( string $url, string $path, int $maxBytes, ?string $accept ): void;
 
 	/** A fetcher that keeps the cookies it is given, such as a login, apart from every other fetcher. */
 	public function newSession(): self;

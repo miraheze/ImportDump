@@ -486,12 +486,16 @@
 			"value": {
 				"abusefilters": false,
 				"deleted": false,
+				"interlanguage": false,
 				"interwiki": false,
 				"logs": false,
+				"logtypes": false,
+				"namespaces": false,
 				"preserveids": false,
-				"protections": false
+				"protections": false,
+				"skipcomments": false
 			},
-			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'preserveids' keeps the IDs of pages, revisions and logs, which is only possible on a wiki that has nothing but its default content, and 'protections' imports the protections of pages."
+			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'interlanguage' limits the interwiki links to those to other languages of the wiki, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'logtypes' lets the requester name the types of logs to import, 'namespaces' lets the requester name the namespaces to import the pages of, 'preserveids' keeps the IDs of pages, revisions, logs and abuse filters, which is only possible on a wiki that has nothing but its default content, which is removed first, 'protections' imports the protections of pages, and 'skipcomments' leaves out the pages that Fandom makes for its comments."
 		},
 		"RequestImportRemoteTimeout": {
 			"value": 20,

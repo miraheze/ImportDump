@@ -84,7 +84,7 @@ class RemoteFileReaderTest extends MediaWikiUnitTestCase {
 			'prop' => 'imageinfo',
 			'titles' => 'File:A.png',
 			'iilimit' => 500,
-			'iiprop' => 'timestamp|user|comment|url|size|sha1',
+			'iiprop' => 'timestamp|user|comment|url|size|sha1|mime|mediatype',
 		];
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( $base + [ 'iicontinue' => '2019', 'continue' => '||' ] ) => json_encode( [

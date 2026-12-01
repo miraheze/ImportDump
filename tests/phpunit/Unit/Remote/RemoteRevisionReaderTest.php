@@ -62,7 +62,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 	/** @return list<array{revisions: list<RemoteRevision>, skipped: int}> */
 	private function read( FakeRemoteFetcher $fetcher ): array {
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
-		return iterator_to_array( $reader->read( $fetcher, self::API, null ), false );
+		return iterator_to_array( $reader->read( $fetcher, self::API, null, [] ), false );
 	}
 
 	public function testDeletedEditsAreReadWithTheirOwnParameters(): void {
@@ -88,7 +88,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		] );
 
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
-		$batches = iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false );
+		$batches = iterator_to_array( $reader->readDeleted( $fetcher, self::API, [] ), false );
 
 		$this->assertCount( 2, $batches );
 		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
@@ -103,7 +103,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		] );
 
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
-		$batches = iterator_to_array( $reader->read( $fetcher, self::API, '2020-01-01T00:00:00Z' ), false );
+		$batches = iterator_to_array( $reader->read( $fetcher, self::API, '2020-01-01T00:00:00Z', [] ), false );
 
 		$this->assertCount( 1, $batches );
 		$this->assertSame( 10, $batches[0]['revisions'][0]->id );
@@ -117,7 +117,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
 
 		try {
-			$this->assertSame( [], iterator_to_array( $reader->readDeleted( $fetcher, self::API ), false ) );
+			$this->assertSame( [], iterator_to_array( $reader->readDeleted( $fetcher, self::API, [] ), false ) );
 			$this->fail( 'The error was ignored' );
 		} catch ( RemoteWikiException $e ) {
 			$this->assertSame( PreflightProblemKind::PermissionDenied, $e->kind );
@@ -145,7 +145,7 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 	public function testEditsThatCannotBeReadAreCounted(): void {
 		$hidden = $this->newPage( 1, [ 10 ] );
-		$hidden['revisions'][0]['texthidden'] = true;
+		unset( $hidden['revisions'][0]['revid'] );
 
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 'max', null ) => json_encode( [

@@ -51,18 +51,43 @@ class RemoteRevisionTest extends MediaWikiUnitTestCase {
 		$this->assertSame( 'json', $revision->slots['other']['model'] );
 	}
 
-	public function testHiddenTextCannotBeRead(): void {
+	public function testEditWithHiddenTextIsMadeWithoutTextAndStaysHidden(): void {
 		$data = $this->newApiRevision();
+		unset( $data['slots']['main'] );
 		$data['texthidden'] = true;
 
-		$this->assertNull( RemoteRevision::newFromApi( self::PAGE, $data ) );
+		$revision = RemoteRevision::newFromApi( self::PAGE, $data );
+
+		$this->assertNotNull( $revision );
+		$this->assertSame( '', $revision->slots['main']['content'] );
+		$this->assertSame( 1, $revision->deleted );
 	}
 
-	public function testEditWithoutAMainSlotCannotBeRead(): void {
+	public function testEditWithoutAMainSlotIsHidden(): void {
 		$data = $this->newApiRevision();
 		unset( $data['slots']['main'] );
 
-		$this->assertNull( RemoteRevision::newFromApi( self::PAGE, $data ) );
+		$revision = RemoteRevision::newFromApi( self::PAGE, $data );
+
+		$this->assertNotNull( $revision );
+		$this->assertSame( 1, $revision->deleted );
+	}
+
+	public function testEditThatIsNotHiddenHasNothingDeleted(): void {
+		$revision = RemoteRevision::newFromApi( self::PAGE, $this->newApiRevision() );
+
+		$this->assertNotNull( $revision );
+		$this->assertSame( 0, $revision->deleted );
+	}
+
+	public function testSuppressedEditKeepsItsFlag(): void {
+		$data = $this->newApiRevision();
+		$data['suppressed'] = true;
+
+		$revision = RemoteRevision::newFromApi( self::PAGE, $data );
+
+		$this->assertNotNull( $revision );
+		$this->assertSame( 8, $revision->deleted );
 	}
 
 	public function testEditWithoutAnIdCannotBeRead(): void {
@@ -84,6 +109,7 @@ class RemoteRevisionTest extends MediaWikiUnitTestCase {
 		$this->assertSame( '', $revision->user );
 		$this->assertSame( '', $revision->comment );
 		$this->assertSame( '', $revision->sha1 );
+		$this->assertSame( 6, $revision->deleted );
 	}
 
 	public function testTextOnTheEditOfAWikiWithoutSlotsIsTheMainSlot(): void {

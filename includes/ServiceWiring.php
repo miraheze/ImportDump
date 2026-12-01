@@ -24,6 +24,7 @@ use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteAbuseFilterReader;
 use Miraheze\RequestImport\Remote\RemoteAbuseFilterWriter;
 use Miraheze\RequestImport\Remote\RemoteCredentialStore;
+use Miraheze\RequestImport\Remote\RemoteDefaultContent;
 use Miraheze\RequestImport\Remote\RemoteExtrasImporter;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
 use Miraheze\RequestImport\Remote\RemoteFileImporter;
@@ -186,7 +187,11 @@ return [
 
 		// Filters can only be added to a wiki that has the extension for them.
 		$abuseFilterWriter = ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' ) ?
-			new RemoteAbuseFilterWriter( AbuseFilterServices::getFilterStore( $services ) ) :
+			new RemoteAbuseFilterWriter(
+				$services->getActorNormalization(),
+				$connectionProvider,
+				AbuseFilterServices::getFilterStore( $services )
+			) :
 			null;
 
 		return new RemoteImporter(
@@ -194,6 +199,11 @@ return [
 				usleep( $milliseconds * 1000 );
 			},
 			$services->get( 'RequestImport.RemoteCredentialStore' ),
+			new RemoteDefaultContent(
+				$services->getDeletePageFactory(),
+				$connectionProvider,
+				$services->getWikiPageFactory()
+			),
 			new RemoteExtrasImporter(
 				new RemoteAbuseFilterReader( $client ),
 				$abuseFilterWriter,
@@ -213,6 +223,7 @@ return [
 				$titleMapper
 			),
 			new RemoteFileImporter(
+				$connectionProvider,
 				$services->getMimeAnalyzer(),
 				$fileReader,
 				$userResolver,

@@ -32,6 +32,7 @@ class RemoteExtrasImporter {
 	 * @param RemoteWikiInfo $info
 	 * @param RemoteRequest $remote
 	 * @param string $target
+	 * @param bool $preserveIds Whether what is added keeps the ID that it has on the imported wiki.
 	 * @param callable(): void $onBatch Called after each batch has been written, which is the time to commit.
 	 * @throws RemoteWikiException If the wiki cannot be read any more.
 	 */
@@ -40,21 +41,22 @@ class RemoteExtrasImporter {
 		RemoteWikiInfo $info,
 		RemoteRequest $remote,
 		string $target,
+		bool $preserveIds,
 		callable $onBatch
 	): RemoteExtrasResult {
 		$protections = [ 0, 0 ];
 		if ( $remote->options->protections ) {
-			$protections = $this->importProtections( $fetcher, $info, $onBatch );
+			$protections = $this->importProtections( $fetcher, $info, $remote, $onBatch );
 		}
 
 		$interwiki = [ 0, 0 ];
 		if ( $remote->options->interwiki ) {
-			$interwiki = $this->importInterwiki( $fetcher, $info, $onBatch );
+			$interwiki = $this->importInterwiki( $fetcher, $info, $remote, $onBatch );
 		}
 
 		$filters = [ 0, 0 ];
 		if ( $remote->options->abuseFilters ) {
-			$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $onBatch );
+			$filters = $this->importAbuseFilters( $fetcher, $info, $remote, $target, $preserveIds, $onBatch );
 		}
 
 		return new RemoteExtrasResult(
@@ -70,16 +72,23 @@ class RemoteExtrasImporter {
 	/**
 	 * @param RemoteFetcher $fetcher
 	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
 	 * @param callable(): void $onBatch
 	 * @return array{int, int} How many restrictions were put on pages and titles, and how many had none put on.
 	 */
-	private function importProtections( RemoteFetcher $fetcher, RemoteWikiInfo $info, callable $onBatch ): array {
+	private function importProtections(
+		RemoteFetcher $fetcher,
+		RemoteWikiInfo $info,
+		RemoteRequest $remote,
+		callable $onBatch
+	): array {
 		$added = 0;
 		$skipped = 0;
 
 		$batches = [];
 		foreach ( array_keys( $info->namespaces ) as $id ) {
-			if ( $id >= 0 ) {
+			$wanted = !$remote->options->namespaces || in_array( $id, $remote->options->namespaces, true );
+			if ( $id >= 0 && $wanted ) {
 				$batches[] = $this->protectionReader->readPages( $fetcher, $info->apiUrl, $id );
 			}
 		}
@@ -110,15 +119,26 @@ class RemoteExtrasImporter {
 	/**
 	 * @param RemoteFetcher $fetcher
 	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
 	 * @param callable(): void $onBatch
 	 * @return array{int, int} How many prefixes were added, and how many were not.
 	 */
-	private function importInterwiki( RemoteFetcher $fetcher, RemoteWikiInfo $info, callable $onBatch ): array {
+	private function importInterwiki(
+		RemoteFetcher $fetcher,
+		RemoteWikiInfo $info,
+		RemoteRequest $remote,
+		callable $onBatch
+	): array {
 		$read = $this->interwikiReader->read( $fetcher, $info->apiUrl );
 
 		$added = 0;
 		$skipped = $read['skipped'];
 		foreach ( $read['interwikis'] as $interwiki ) {
+			// Only the links to the same wiki in other languages are wanted, if asked.
+			if ( $remote->options->interlanguage && !$interwiki->interlanguage ) {
+				continue;
+			}
+
 			if ( $this->interwikiWriter->write( $interwiki ) ) {
 				$added++;
 			} else {
@@ -135,6 +155,7 @@ class RemoteExtrasImporter {
 	 * @param RemoteWikiInfo $info
 	 * @param RemoteRequest $remote
 	 * @param string $target
+	 * @param bool $preserveIds
 	 * @param callable(): void $onBatch
 	 * @return array{int, int} How many filters were added, and how many were not.
 	 */
@@ -143,6 +164,7 @@ class RemoteExtrasImporter {
 		RemoteWikiInfo $info,
 		RemoteRequest $remote,
 		string $target,
+		bool $preserveIds,
 		callable $onBatch
 	): array {
 		// A wiki without the extension has no filters to read, and a wiki that does not have it here has nowhere
@@ -169,7 +191,7 @@ class RemoteExtrasImporter {
 					continue;
 				}
 
-				$id = $this->abuseFilterWriter->write( $filter );
+				$id = $this->abuseFilterWriter->write( $filter, $preserveIds );
 				if ( $id === null ) {
 					$skipped++;
 					continue;

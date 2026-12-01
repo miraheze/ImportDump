@@ -13,6 +13,7 @@ use Miraheze\RequestImport\Remote\RemoteWikiException;
 use function http_build_query;
 use function iterator_to_array;
 use function json_encode;
+use function str_replace;
 
 /**
  * @covers \Miraheze\RequestImport\Remote\RemoteLogReader
@@ -88,9 +89,21 @@ class RemoteLogReaderTest extends MediaWikiUnitTestCase {
 		$this->assertSame( 3, $batches[1]['entries'][0]->id );
 	}
 
+	public function testAllTypesAreReadWithoutOne(): void {
+		$url = str_replace( '&letype=move', '', $this->getUrl( 500, null ) );
+		$fetcher = new FakeRemoteFetcher( [
+			$url => json_encode( [ 'query' => [ 'logevents' => [ $this->newEvent( 1 ) ] ] ] ),
+		] );
+
+		$reader = new RemoteLogReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->read( $fetcher, self::API, null, null ), false );
+
+		$this->assertCount( 1, $batches[0]['entries'] );
+	}
+
 	public function testLinesThatCannotBeReadAreCounted(): void {
 		$hidden = $this->newEvent( 2 );
-		$hidden['actionhidden'] = true;
+		unset( $hidden['timestamp'] );
 
 		$fetcher = new FakeRemoteFetcher( [
 			$this->getUrl( 500, null ) => json_encode( [

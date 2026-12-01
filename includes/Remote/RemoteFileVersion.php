@@ -18,6 +18,8 @@ final readonly class RemoteFileVersion {
 	 * @param string $comment
 	 * @param int $size The size in bytes.
 	 * @param string $sha1 The hexadecimal hash of the file, or empty if the wiki does not give it.
+	 * @param string $mime The type of the file, or empty if the wiki does not give it.
+	 * @param string $mediaType What kind of media the file is, such as VIDEO, or empty if the wiki does not say.
 	 */
 	public function __construct(
 		public string $name,
@@ -27,6 +29,8 @@ final readonly class RemoteFileVersion {
 		public string $comment,
 		public int $size,
 		public string $sha1,
+		public string $mime,
+		public string $mediaType,
 	) {
 	}
 
@@ -52,7 +56,9 @@ final readonly class RemoteFileVersion {
 			( $info['userhidden'] ?? false ) === true ? '' : (string)( $info['user'] ?? '' ),
 			( $info['commenthidden'] ?? false ) === true ? '' : (string)( $info['comment'] ?? '' ),
 			is_int( $info['size'] ?? null ) ? $info['size'] : 0,
-			(string)( $info['sha1'] ?? '' )
+			(string)( $info['sha1'] ?? '' ),
+			(string)( $info['mime'] ?? '' ),
+			(string)( $info['mediatype'] ?? '' )
 		);
 	}
 }

@@ -8,6 +8,7 @@ use MediaWikiUnitTestCase;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use function array_fill_keys;
 use function array_keys;
+use function array_merge;
 use function sort;
 
 /**
@@ -19,7 +20,10 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 		$options = RemoteImportOptions::none();
 
 		$this->assertSame( [], $options->getEnabled() );
-		$this->assertSame( RemoteImportOptions::NAMES, array_keys( $options->toArray() ) );
+		$this->assertSame(
+			array_merge( RemoteImportOptions::NAMES, RemoteImportOptions::LIST_NAMES ),
+			array_keys( $options->toArray() )
+		);
 	}
 
 	public function testNamesAreInOrder(): void {
@@ -82,5 +86,36 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 		$requested = RemoteImportOptions::fromArray( array_fill_keys( RemoteImportOptions::NAMES, true ) );
 
 		$this->assertSame( [], $requested->limitTo( [] )->getEnabled() );
+	}
+
+	public function testListsAreReadFromTextAndFromLists(): void {
+		$fromText = RemoteImportOptions::fromArray( [
+			'namespaces' => '0|1, 10 x 4|0',
+			'logtypes' => 'move|Delete block',
+		] );
+		$fromLists = RemoteImportOptions::fromArray( [
+			'namespaces' => [ 0, '1', 'a', 10 ],
+			'logtypes' => [ 'move', 5 ],
+		] );
+
+		$this->assertSame( [ 0, 1, 10, 4 ], $fromText->namespaces );
+		$this->assertSame( [ 'move', 'block' ], $fromText->logTypes );
+		$this->assertSame( [ 0, 1, 10 ], $fromLists->namespaces );
+		$this->assertSame( [ 'move' ], $fromLists->logTypes );
+		$this->assertEquals( $fromText, RemoteImportOptions::fromJson( $fromText->toJson() ) );
+	}
+
+	public function testListsAreOnlyKeptWhenAllowed(): void {
+		$requested = RemoteImportOptions::fromArray( [ 'namespaces' => '0|1', 'logtypes' => 'move' ] );
+
+		$this->assertSame( [], $requested->limitTo( [ 'logtypes' => true ] )->namespaces );
+		$this->assertSame( [ 'move' ], $requested->limitTo( [ 'logtypes' => true ] )->logTypes );
+		$this->assertSame( [ 0, 1 ], $requested->limitTo( [ 'namespaces' => true ] )->namespaces );
+	}
+
+	public function testListsAreNotListedAsEnabled(): void {
+		$options = RemoteImportOptions::fromArray( [ 'namespaces' => '0', 'skipcomments' => true ] );
+
+		$this->assertSame( [ 'skipcomments' ], $options->getEnabled() );
 	}
 }

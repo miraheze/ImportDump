@@ -6,10 +6,14 @@ namespace Miraheze\RequestImport\Remote;
 
 use function array_filter;
 use function array_keys;
+use function array_values;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function preg_match;
+use function preg_split;
 use const JSON_THROW_ON_ERROR;
+use const PREG_SPLIT_NO_EMPTY;
 
 /** The extra content that a request of a wiki from its address asks to import. */
 final readonly class RemoteImportOptions {
@@ -18,25 +22,41 @@ final readonly class RemoteImportOptions {
 	public const array NAMES = [
 		'abusefilters',
 		'deleted',
+		'interlanguage',
 		'interwiki',
 		'logs',
 		'preserveids',
 		'protections',
+		'skipcomments',
 	];
 
+	/** The names of the options that are a list of what to import, which is all of it if the list is empty. */
+	public const array LIST_NAMES = [
+		'logtypes',
+		'namespaces',
+	];
+
+	/**
+	 * @param list<int> $namespaces The namespaces to import the pages of, or none to import all of them.
+	 * @param list<string> $logTypes The types of logs to import, or none to import all of them.
+	 */
 	public function __construct(
 		public bool $abuseFilters,
 		public bool $deleted,
+		public bool $interlanguage,
 		public bool $interwiki,
 		public bool $logs,
 		public bool $preserveIds,
 		public bool $protections,
+		public bool $skipComments,
+		public array $namespaces,
+		public array $logTypes,
 	) {
 	}
 
 	/** No extra content, which is what a request gets when nothing else is allowed. */
 	public static function none(): self {
-		return new self( false, false, false, false, false, false );
+		return new self( false, false, false, false, false, false, false, false, [], [] );
 	}
 
 	/** @param array<string, mixed> $values Whether each option is on, by name. A name that is left out is off. */
@@ -44,10 +64,14 @@ final readonly class RemoteImportOptions {
 		return new self(
 			(bool)( $values['abusefilters'] ?? false ),
 			(bool)( $values['deleted'] ?? false ),
+			(bool)( $values['interlanguage'] ?? false ),
 			(bool)( $values['interwiki'] ?? false ),
 			(bool)( $values['logs'] ?? false ),
 			(bool)( $values['preserveids'] ?? false ),
 			(bool)( $values['protections'] ?? false ),
+			(bool)( $values['skipcomments'] ?? false ),
+			self::readNamespaces( $values['namespaces'] ?? [] ),
+			self::readLogTypes( $values['logtypes'] ?? [] ),
 		);
 	}
 
@@ -57,16 +81,52 @@ final readonly class RemoteImportOptions {
 		return is_array( $values ) ? self::fromArray( $values ) : self::none();
 	}
 
-	/** @return array<string, bool> */
+	/** @return array<string, mixed> */
 	public function toArray(): array {
 		return [
 			'abusefilters' => $this->abuseFilters,
 			'deleted' => $this->deleted,
+			'interlanguage' => $this->interlanguage,
 			'interwiki' => $this->interwiki,
 			'logs' => $this->logs,
 			'preserveids' => $this->preserveIds,
 			'protections' => $this->protections,
+			'skipcomments' => $this->skipComments,
+			'namespaces' => $this->namespaces,
+			'logtypes' => $this->logTypes,
 		];
+	}
+
+	/**
+	 * @param mixed $value A list, or the numbers of namespaces that are split by | or a comma.
+	 * @return list<int>
+	 */
+	private static function readNamespaces( mixed $value ): array {
+		$parts = is_string( $value ) ? preg_split( '/[|,\s]+/', $value, -1, PREG_SPLIT_NO_EMPTY ) : $value;
+		$namespaces = [];
+		foreach ( is_array( $parts ) ? $parts : [] as $part ) {
+			if ( is_int( $part ) || ( is_string( $part ) && preg_match( '/^-?\d+$/', $part ) ) ) {
+				$namespaces[(int)$part] = (int)$part;
+			}
+		}
+
+		return array_values( $namespaces );
+	}
+
+	/**
+	 * @param mixed $value A list, or the names of log types that are split by | or a comma.
+	 * @return list<string>
+	 */
+	private static function readLogTypes( mixed $value ): array {
+		$parts = is_string( $value ) ? preg_split( '/[|,\s]+/', $value, -1, PREG_SPLIT_NO_EMPTY ) : $value;
+		$types = [];
+		foreach ( is_array( $parts ) ? $parts : [] as $part ) {
+			if ( is_string( $part ) && preg_match( '/^[a-z]+$/', $part ) ) {
+				$types[$part] = $part;
+			}
+		}
+
+		return array_values( $types );
 	}
 
 	public function toJson(): string {
@@ -75,7 +135,10 @@ final readonly class RemoteImportOptions {
 
 	/** @return list<string> The names of the options that are on. */
 	public function getEnabled(): array {
-		return array_keys( array_filter( $this->toArray() ) );
+		return array_keys( array_filter(
+			$this->toArray(),
+			static fn ( mixed $value ): bool => $value === true
+		) );
 	}
 
 	/**
@@ -85,8 +148,8 @@ final readonly class RemoteImportOptions {
 	 */
 	public function limitTo( array $allowed ): self {
 		$limited = [];
-		foreach ( $this->toArray() as $name => $enabled ) {
-			$limited[$name] = $enabled && (bool)( $allowed[$name] ?? false );
+		foreach ( $this->toArray() as $name => $value ) {
+			$limited[$name] = (bool)( $allowed[$name] ?? false ) ? $value : ( is_array( $value ) ? [] : false );
 		}
 
 		return self::fromArray( $limited );

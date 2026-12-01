@@ -4,6 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Remote;
 
+use MediaWiki\Logging\LogPage;
 use function is_array;
 use function is_string;
 
@@ -19,8 +20,10 @@ final readonly class RemoteLogEntry {
 	 * @param string $timestamp When it was logged, as the imported wiki gives it.
 	 * @param string $user The name of the user, or empty if the wiki hides it.
 	 * @param string $comment
-	 * @param array<string, mixed> $params What the imported wiki says about the action.
+	 * @param array<array-key, mixed> $params What the imported wiki says about the action.
 	 * @param list<string> $tags
+	 * @param int $deleted What of the line the imported wiki hides, as the bits of the visibility of a log line.
+	 * @param ?int $page The ID that the page had when it was logged, if the wiki says.
 	 */
 	public function __construct(
 		public int $id,
@@ -33,6 +36,8 @@ final readonly class RemoteLogEntry {
 		public string $comment,
 		public array $params,
 		public array $tags,
+		public int $deleted,
+		public ?int $page,
 	) {
 	}
 
@@ -42,14 +47,40 @@ final readonly class RemoteLogEntry {
 	 */
 	public static function newFromApi( array $event ): ?self {
 		if (
-			( $event['actionhidden'] ?? false ) === true ||
 			!isset( $event['logid'] ) ||
 			!isset( $event['type'] ) ||
 			!isset( $event['action'] ) ||
-			!isset( $event['title'] ) ||
 			!isset( $event['timestamp'] )
 		) {
 			return null;
+		}
+
+		$deleted = 0;
+		foreach ( [
+			'actionhidden' => LogPage::DELETED_ACTION,
+			'commenthidden' => LogPage::DELETED_COMMENT,
+			'userhidden' => LogPage::DELETED_USER,
+			'suppressed' => LogPage::DELETED_RESTRICTED,
+		] as $name => $bit ) {
+			if ( isset( $event[$name] ) ) {
+				$deleted |= $bit;
+			}
+		}
+
+		$type = (string)$event['type'];
+		$params = $event['params'] ?? $event[$type] ?? [];
+		if ( !is_array( $params ) ) {
+			$params = [];
+		}
+
+		// A wiki that is old gives the parameters as lines of text with numbers as their names.
+		$lines = [];
+		for ( $index = 0; isset( $event[(string)$index] ); $index++ ) {
+			$lines[] = (string)$event[(string)$index];
+		}
+
+		if ( !$params && $lines ) {
+			$params = $lines;
 		}
 
 		$tags = [];
@@ -66,12 +97,14 @@ final readonly class RemoteLogEntry {
 			(string)$event['type'],
 			(string)$event['action'],
 			(int)( $event['ns'] ?? 0 ),
-			(string)$event['title'],
+			(string)( $event['title'] ?? '' ),
 			(string)$event['timestamp'],
-			( $event['userhidden'] ?? false ) === true ? '' : (string)( $event['user'] ?? '' ),
-			( $event['commenthidden'] ?? false ) === true ? '' : (string)( $event['comment'] ?? '' ),
-			is_array( $event['params'] ?? null ) ? $event['params'] : [],
-			$tags
+			(string)( $event['user'] ?? '' ),
+			(string)( $event['comment'] ?? '' ),
+			$params,
+			$tags,
+			$deleted,
+			isset( $event['logpage'] ) ? (int)$event['logpage'] : null
 		);
 	}
 }

@@ -51,7 +51,7 @@ class FakeRemoteFetcher implements RemoteFetcher {
 	}
 
 	/** @inheritDoc */
-	public function download( string $url, string $path, int $maxBytes ): void {
+	public function download( string $url, string $path, int $maxBytes, ?string $accept ): void {
 		$body = $this->fetch( $url );
 		if ( strlen( $body ) > $maxBytes ) {
 			throw new RemoteWikiException( PreflightProblemKind::BadResponse, "The answer of $url is too big" );

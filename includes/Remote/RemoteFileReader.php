@@ -76,7 +76,7 @@ class RemoteFileReader {
 				'prop' => 'imageinfo',
 				'titles' => "$namespaceName:$name",
 				'iilimit' => self::BATCH_SIZE,
-				'iiprop' => 'timestamp|user|comment|url|size|sha1',
+				'iiprop' => 'timestamp|user|comment|url|size|sha1|mime|mediatype',
 			], $continue ) );
 
 			$pages = $response['query']['pages'] ?? [];

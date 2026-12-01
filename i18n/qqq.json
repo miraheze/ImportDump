@@ -344,5 +344,13 @@
 	"right-handle-import-request-interwiki": "{{doc-right|handle-import-request-interwiki}}",
 	"right-handle-import-requests": "{{doc-right|handle-import-requests}}",
 	"right-request-import": "{{doc-right|request-import}}",
-	"right-view-private-import-requests": "{{doc-right|view-private-import-requests}}"
+	"right-view-private-import-requests": "{{doc-right|view-private-import-requests}}",
+	"requestimport-help-remote-option-interlanguage": "Help text of the option on [[Special:RequestImport]] that limits the interwiki links that are imported when a wiki is imported from its address to those to other languages of the wiki.",
+	"requestimport-help-remote-option-skipcomments": "Help text of the option on [[Special:RequestImport]] that leaves out the pages that Fandom makes for comments when a wiki is imported from its address.",
+	"requestimport-help-remote-option-logtypes": "Help text of the field on [[Special:RequestImport]] where the types of logs to import are named when a wiki is imported from its address. \"move|delete\" is an example.",
+	"requestimport-help-remote-option-namespaces": "Help text of the field on [[Special:RequestImport]] where the numbers of the namespaces to import are named when a wiki is imported from its address.",
+	"requestimport-label-remote-option-interlanguage": "Label of the option to only import interlanguage links when a wiki is imported from its address. Also used in the list of what a request asked for.",
+	"requestimport-label-remote-option-skipcomments": "Label of the option to leave out the comment pages of Fandom when a wiki is imported from its address. Also used in the list of what a request asked for.",
+	"requestimport-label-remote-option-logtypes": "Label of the field where the types of logs to import are named when a wiki is imported from its address.",
+	"requestimport-label-remote-option-namespaces": "Label of the field where the numbers of the namespaces to import are named when a wiki is imported from its address."
 }

@@ -42,6 +42,23 @@ final readonly class RemotePlatform {
 		return new self( 'generic', [], [], 0, [] );
 	}
 
+	/**
+	 * The address to download a file from. Fandom serves a smaller, lossy copy unless it is asked for the
+	 * original, except for WebP files, which it would turn into PNG and are asked for by their format instead.
+	 */
+	public function getFileUrl( string $url ): string {
+		if ( $this->name !== 'fandom' || stripos( $url, '.webp' ) !== false ) {
+			return $url;
+		}
+
+		return $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . 'format=original';
+	}
+
+	/** Whether a file links to a video on another site, which Fandom lists as a file with nothing to download. */
+	public function isLinkedVideo( string $mime, string $mediaType ): bool {
+		return $this->name === 'fandom' && $mime === 'video/youtube' && strtoupper( $mediaType ) === 'VIDEO';
+	}
+
 	public function matches( string $url ): bool {
 		$host = strtolower( (string)parse_url( $url, PHP_URL_HOST ) );
 		foreach ( $this->domains as $domain ) {

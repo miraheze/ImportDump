@@ -11,12 +11,15 @@ use Miraheze\RequestImport\Request\RequestStage;
 use Throwable;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_diff;
+use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_values;
 use function count;
+use function in_array;
 use function max;
 use function min;
+use function str_contains;
 use function wfTimestamp;
 
 /**
@@ -32,6 +35,7 @@ class RemoteImporter {
 	public function __construct(
 		private readonly Closure $sleep,
 		private readonly RemoteCredentialStore $credentialStore,
+		private readonly RemoteDefaultContent $defaultContent,
 		private readonly RemoteExtrasImporter $extrasImporter,
 		private readonly RemoteFileImporter $fileImporter,
 		private readonly RemoteIdMap $idMap,
@@ -100,11 +104,19 @@ class RemoteImporter {
 			}
 		}
 
-		// The IDs would be taken already on a wiki that has content, so they are only kept on one without.
-		$preserveIds = $remote->options->preserveIds && $this->targetPreparer->isEmpty( $target );
 		$source = $remote->apiUrl;
 
 		$resumedFrom = $this->syncState->get( $source, $target, RemoteSyncKind::Revisions );
+
+		// The IDs would be taken already on a wiki that has content, so they are only kept on one without. An
+		// import that carries on has made the wiki not empty itself, and keeps them as it did when it started.
+		$preserveIds = $remote->options->preserveIds &&
+			( $resumedFrom !== null || $this->targetPreparer->isEmpty( $target ) );
+		if ( $preserveIds && $resumedFrom === null ) {
+			// What a new wiki comes with would use the first IDs.
+			$this->defaultContent->clear();
+		}
+
 		$since = $this->getStart( $resumedFrom );
 
 		// The edits that are here already count as done, so that the count carries on when an import starts again.
@@ -116,7 +128,9 @@ class RemoteImporter {
 		$latest = '';
 		$unsupported = [];
 
-		$batches = $pagesDone ? [] : $this->reader->read( $fetcher, $info->apiUrl, $since );
+		$batches = $pagesDone ?
+			[] :
+			$this->reader->read( $fetcher, $info->apiUrl, $since, $remote->options->namespaces );
 		foreach ( $batches as $batch ) {
 			$skipped += $batch['skipped'];
 
@@ -141,6 +155,11 @@ class RemoteImporter {
 				foreach ( $batch['revisions'] as $revision ) {
 					$latest = max( $latest, $revision->timestamp );
 					if ( isset( $imported[$revision->id] ) ) {
+						continue;
+					}
+
+					if ( $this->isSkipped( $remote, $revision ) ) {
+						$skipped++;
 						continue;
 					}
 
@@ -194,7 +213,17 @@ class RemoteImporter {
 		}
 
 		[ $deletedAdded, $deletedSkipped ] = $remote->options->deleted && !$pagesDone ?
-			$this->importDeleted( $fetcher, $info, $remote, $target, $userNames, $onBatch, $total, $unsupported ) :
+			$this->importDeleted(
+				$fetcher,
+				$info,
+				$remote,
+				$target,
+				$preserveIds,
+				$userNames,
+				$onBatch,
+				$total,
+				$unsupported
+			) :
 			[ 0, 0 ];
 
 		$logsAdded = 0;
@@ -203,37 +232,47 @@ class RemoteImporter {
 			$logsBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Logs );
 			$logsSince = $this->getStart( $logsBefore );
 			$latestLog = '';
-			foreach ( RemoteLogParams::TYPES as $type ) {
-				foreach ( $this->logReader->read( $fetcher, $info->apiUrl, $type, $logsSince ) as $batch ) {
-					$logsSkipped += $batch['skipped'];
+			$logTypes = $remote->options->logTypes;
+			$logType = count( $logTypes ) === 1 ? $logTypes[0] : null;
+			foreach ( $this->logReader->read( $fetcher, $info->apiUrl, $logType, $logsSince ) as $batch ) {
+				if ( count( $logTypes ) > 1 ) {
+					$batch['entries'] = array_values( array_filter(
+						$batch['entries'],
+						static fn ( RemoteLogEntry $entry ): bool => in_array( $entry->type, $logTypes, true )
+					) );
+				}
 
-					$importedLogs = $this->idMap->getMany(
-						$source,
-						$target,
-						RemoteIdType::Log,
-						array_map( static fn ( RemoteLogEntry $entry ): int => $entry->id, $batch['entries'] )
-					);
+				$logsSkipped += $batch['skipped'];
 
-					$logs = [];
-					foreach ( $batch['entries'] as $entry ) {
-						$latestLog = max( $latestLog, $entry->timestamp );
-						if ( isset( $importedLogs[$entry->id] ) ) {
-							continue;
-						}
+				$importedLogs = $this->idMap->getMany(
+					$source,
+					$target,
+					RemoteIdType::Log,
+					array_map( static fn ( RemoteLogEntry $entry ): int => $entry->id, $batch['entries'] )
+				);
 
-						$title = $this->titleMapper->map( $entry->namespace, $entry->title, $info->namespaces );
-						if ( !$title instanceof Title ) {
-							$logsSkipped++;
-							continue;
-						}
-
-						$logs[$entry->id] = $this->logWriter->write( $title, $entry, $preserveIds, $userNames );
-						$logsAdded++;
+				$logs = [];
+				foreach ( $batch['entries'] as $entry ) {
+					$latestLog = max( $latestLog, $entry->timestamp );
+					if ( isset( $importedLogs[$entry->id] ) ) {
+						continue;
 					}
 
-					$this->idMap->setMany( $source, $target, RemoteIdType::Log, $logs );
-					$onBatch( $total, $total );
+					// A line whose page the wiki hides has no page to put it on.
+					$title = $entry->title === '' ?
+						null :
+						$this->titleMapper->map( $entry->namespace, $entry->title, $info->namespaces );
+					if ( $entry->title !== '' && !$title instanceof Title ) {
+						$logsSkipped++;
+						continue;
+					}
+
+					$logs[$entry->id] = $this->logWriter->write( $title, $entry, $preserveIds, $userNames );
+					$logsAdded++;
 				}
+
+				$this->idMap->setMany( $source, $target, RemoteIdType::Log, $logs );
+				$onBatch( $total, $total );
 			}
 
 			$this->remember( $source, $target, RemoteSyncKind::Logs, $latestLog, $logsBefore );
@@ -247,6 +286,7 @@ class RemoteImporter {
 				$info,
 				$remote,
 				$target,
+				$preserveIds,
 				static function () use ( $onBatch, $total ): void {
 					$onBatch( $total, $total );
 				}
@@ -267,6 +307,10 @@ class RemoteImporter {
 				$info->apiUrl,
 				$info->namespaces,
 				$userNames,
+				// The lines of the log of the imported wiki are used for uploads, so those that uploading makes
+				// would be a second one for each.
+				$remote->options->logs && ( !$remote->options->logTypes ||
+					in_array( 'upload', $remote->options->logTypes, true ) ),
 				$this->getStart( $filesBefore ),
 				function ( string $latestFile, int $count ) use (
 					$onBatch, $shouldStop, $source, $target, $filesBefore, $filesDone, $fileTotal
@@ -322,6 +366,7 @@ class RemoteImporter {
 		RemoteWikiInfo $info,
 		RemoteRequest $remote,
 		string $target,
+		bool $preserveIds,
 		ExternalUserNames $userNames,
 		callable $onBatch,
 		int $total,
@@ -330,7 +375,7 @@ class RemoteImporter {
 		$added = 0;
 		$skipped = 0;
 
-		foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl ) as $batch ) {
+		foreach ( $this->reader->readDeleted( $fetcher, $info->apiUrl, $remote->options->namespaces ) as $batch ) {
 			$skipped += $batch['skipped'];
 
 			$ids = array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $batch['revisions'] );
@@ -344,13 +389,18 @@ class RemoteImporter {
 					continue;
 				}
 
+				if ( $this->isSkipped( $remote, $revision ) ) {
+					$skipped++;
+					continue;
+				}
+
 				$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
 				if ( $title instanceof Title ) {
 					$this->countUnsupported( $unsupported, $title, $revision );
 				}
 
 				$written = $title instanceof Title ?
-					$this->writer->writeDeleted( $title, $revision, $remote->options->preserveIds, $userNames ) :
+					$this->writer->writeDeleted( $title, $revision, $preserveIds, $userNames ) :
 					null;
 
 				if ( $written === null ) {
@@ -379,6 +429,11 @@ class RemoteImporter {
 	}
 
 	/** The time to start reading from, as the wiki writes a time, a little before the time that was reached. */
+	/** Whether an edit is left out, which is so for the pages that Fandom makes for its comments, if asked. */
+	private function isSkipped( RemoteRequest $remote, RemoteRevision $revision ): bool {
+		return $remote->options->skipComments && str_contains( $revision->title, '@comment-' );
+	}
+
 	private function getStart( ?string $reached ): ?string {
 		if ( $reached === null ) {
 			return null;

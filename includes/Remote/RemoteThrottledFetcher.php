@@ -44,8 +44,8 @@ class RemoteThrottledFetcher implements RemoteFetcher {
 	}
 
 	/** @inheritDoc */
-	public function download( string $url, string $path, int $maxBytes ): void {
-		$this->run( fn (): string => $this->downloadAndGiveEmpty( $url, $path, $maxBytes ) );
+	public function download( string $url, string $path, int $maxBytes, ?string $accept ): void {
+		$this->run( fn (): string => $this->downloadAndGiveEmpty( $url, $path, $maxBytes, $accept ) );
 	}
 
 	/** @inheritDoc */
@@ -58,8 +58,8 @@ class RemoteThrottledFetcher implements RemoteFetcher {
 		return new self( $this->fetcher->newSession(), $this->platform, $this->sleep );
 	}
 
-	private function downloadAndGiveEmpty( string $url, string $path, int $maxBytes ): string {
-		$this->fetcher->download( $url, $path, $maxBytes );
+	private function downloadAndGiveEmpty( string $url, string $path, int $maxBytes, ?string $accept ): string {
+		$this->fetcher->download( $url, $path, $maxBytes, $accept );
 		return '';
 	}
 

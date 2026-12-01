@@ -341,16 +341,20 @@ class SpecialRequestImport extends FormSpecialPage {
 			// Messages that can be used here:
 			// * requestimport-help-remote-option-abusefilters
 			// * requestimport-help-remote-option-deleted
+			// * requestimport-help-remote-option-interlanguage
 			// * requestimport-help-remote-option-interwiki
 			// * requestimport-help-remote-option-logs
 			// * requestimport-help-remote-option-preserveids
 			// * requestimport-help-remote-option-protections
+			// * requestimport-help-remote-option-skipcomments
 			// * requestimport-label-remote-option-abusefilters
 			// * requestimport-label-remote-option-deleted
+			// * requestimport-label-remote-option-interlanguage
 			// * requestimport-label-remote-option-interwiki
 			// * requestimport-label-remote-option-logs
 			// * requestimport-label-remote-option-preserveids
 			// * requestimport-label-remote-option-protections
+			// * requestimport-label-remote-option-skipcomments
 			$field = [
 				'type' => 'check',
 				'help-message' => "requestimport-help-remote-option-$name",
@@ -371,6 +375,27 @@ class SpecialRequestImport extends FormSpecialPage {
 			}
 
 			$fields["RemoteOption-$name"] = $field;
+		}
+
+		foreach ( RemoteImportOptions::LIST_NAMES as $name ) {
+			if ( !( $allowed[$name] ?? false ) ) {
+				continue;
+			}
+
+			// Messages that can be used here:
+			// * requestimport-help-remote-option-logtypes
+			// * requestimport-help-remote-option-namespaces
+			// * requestimport-label-remote-option-logtypes
+			// * requestimport-label-remote-option-namespaces
+			$fields["RemoteOption-$name"] = [
+				'type' => 'text',
+				'label-message' => "requestimport-label-remote-option-$name",
+				'help-message' => "requestimport-help-remote-option-$name",
+				'default' => '',
+				'maxlength' => 255,
+				'cssclass' => 'ext-requestimport-option',
+				'hide-if' => $hideUnlessRemote,
+			];
 		}
 
 		$fields['RemoteLoginTitle'] = $this->getGroupTitle( 'requestimport-label-remote-login-title' );
@@ -665,6 +690,10 @@ class SpecialRequestImport extends FormSpecialPage {
 		$requested = [];
 		foreach ( RemoteImportOptions::NAMES as $name ) {
 			$requested[$name] = (bool)( $data["RemoteOption-$name"] ?? false );
+		}
+
+		foreach ( RemoteImportOptions::LIST_NAMES as $name ) {
+			$requested[$name] = (string)( $data["RemoteOption-$name"] ?? '' );
 		}
 
 		$submitted = $this->remoteSubmitter->submit(
