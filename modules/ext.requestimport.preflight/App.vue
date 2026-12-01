@@ -3,23 +3,25 @@
 		<cdx-button type="button" :disabled="checking" @click.prevent="check">
 			{{ buttonLabel }}
 		</cdx-button>
-		<cdx-message v-if="failed" type="error" :inline="true">
-			{{ $i18n( 'requestimport-preflight-failed' ).text() }}
-		</cdx-message>
-		<cdx-message
-			v-for="( problem, index ) in problems"
-			:key="index"
-			type="error"
-			:inline="true"
-		>
-			{{ problem }}
-		</cdx-message>
-		<cdx-message v-if="done && ok" type="success" :inline="true">
-			{{ $i18n( 'requestimport-preflight-ok' ).text() }}
-		</cdx-message>
-		<p v-if="summary">
-			{{ summary }}
-		</p>
+		<div class="ext-requestimport-preflight-results">
+			<cdx-message v-if="failed" type="error" :inline="true">
+				{{ $i18n( 'requestimport-preflight-failed' ).text() }}
+			</cdx-message>
+			<cdx-message
+				v-for="( problem, index ) in problems"
+				:key="index"
+				type="error"
+				:inline="true"
+			>
+				{{ problem }}
+			</cdx-message>
+			<cdx-message v-if="done && ok && summary" type="success">
+				{{ summary }}
+			</cdx-message>
+			<cdx-message v-else-if="done && ok" type="success" :inline="true">
+				{{ $i18n( 'requestimport-preflight-ok' ).text() }}
+			</cdx-message>
+		</div>
 	</div>
 </template>
 
@@ -72,28 +74,54 @@ module.exports = exports = defineComponent( {
 				username: this.inputs.username ? this.inputs.username.value : ''
 			} ).then( ( data ) => {
 				const result = data.requestimportpreflight;
-				const wiki = result.wiki;
 
 				this.ok = result.ok;
 				this.problems = result.problems.map( ( problem ) => problem.message );
+				this.summary = result.wiki ? this.describe( result.wiki ) : '';
 				this.done = true;
-
-				if ( wiki ) {
-					this.summary = this.$i18n(
-						'requestimport-preflight-summary',
-						wiki.sitename,
-						wiki.apiurl,
-						wiki.pages,
-						wiki.revisions,
-						wiki.files
-					).text();
-				}
 			} ).catch( () => {
 				this.failed = true;
 			} ).then( () => {
 				this.checking = false;
 			} );
+		},
+
+		/**
+		 * @param {Object} wiki What the check found out about the wiki
+		 * @return {string}
+		 */
+		describe( wiki ) {
+			const summary = this.$i18n(
+				'requestimport-preflight-summary',
+				wiki.sitename,
+				wiki.apiurl,
+				wiki.pages,
+				wiki.revisions,
+				wiki.files
+			).text();
+
+			const license = wiki.license.text || wiki.license.url;
+			if ( !license ) {
+				return summary;
+			}
+
+			return summary + ' ' + this.$i18n( 'requestimport-preflight-license', license ).text();
 		}
 	}
 } );
 </script>
+
+<style lang="less">
+// The button and the results are laid out by the field of the source address, which moves this into it.
+.ext-requestimport-preflight {
+	display: contents;
+}
+
+.ext-requestimport-preflight-results {
+	flex-basis: 100%;
+
+	.cdx-message {
+		margin-top: 8px;
+	}
+}
+</style>

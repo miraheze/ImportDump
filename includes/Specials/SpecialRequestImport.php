@@ -69,6 +69,9 @@ use const UPLOAD_ERR_NO_FILE;
 
 class SpecialRequestImport extends FormSpecialPage {
 
+	/** The extra content of a wiki that is ticked from the start, as most requests want all of it. */
+	private const array DEFAULT_REMOTE_OPTIONS = [ 'deleted', 'logs', 'protections' ];
+
 	/** What the archive formats are called in the help text. */
 	private const array FORMAT_NAMES = [
 		ArchiveReader::FORMAT_ZIP => 'ZIP',
@@ -128,8 +131,12 @@ class SpecialRequestImport extends FormSpecialPage {
 			$this->addChunkedUploadModule();
 		}
 
-		if ( $this->getConfig()->get( ConfigNames::EnableRemoteImports ) ) {
+		if (
+			$this->getConfig()->get( ConfigNames::EnableRemoteImports ) ||
+			$this->getConfig()->get( ConfigNames::EnableImageImports )
+		) {
 			$this->getOutput()->addModules( [ 'ext.requestimport.preflight' ] );
+			$this->getOutput()->addModuleStyles( [ 'ext.requestimport.oouiform.styles' ] );
 		}
 
 		$form = $this->getForm();
@@ -140,24 +147,54 @@ class SpecialRequestImport extends FormSpecialPage {
 
 	/** @inheritDoc */
 	protected function getFormFields(): array {
-		$formDescriptor = [
-			'source' => [
-				'type' => 'url',
-				'label-message' => 'requestimport-label-source',
-				'help-message' => 'requestimport-help-source',
-				'required' => true,
-			],
-			'target' => [
-				'type' => 'text',
-				'label-message' => 'requestimport-label-target',
-				'help-message' => 'requestimport-help-target',
-				'required' => true,
-				'validation-callback' => [ $this, 'isValidDatabase' ],
-			],
+		$remoteEnabled = (bool)$this->getConfig()->get( ConfigNames::EnableRemoteImports );
+		$imagesEnabled = (bool)$this->getConfig()->get( ConfigNames::EnableImageImports );
+
+		// An update of an earlier import links here with the wiki already filled in.
+		$request = $this->getRequest();
+		$prefilled = $remoteEnabled && $request->getVal( 'remote' ) === '1';
+
+		$formDescriptor = [];
+		if ( $remoteEnabled || $imagesEnabled ) {
+			$formDescriptor['ImportModes'] = [
+				'type' => 'info',
+				'default' => Html::element( 'div', [
+					'id' => 'ext-requestimport-modes',
+					'data-images' => $imagesEnabled ? '1' : '0',
+					'data-remote' => $remoteEnabled ? '1' : '0',
+				] ),
+				'raw' => true,
+			];
+		}
+
+		$formDescriptor['source'] = [
+			'type' => 'url',
+			'label-message' => 'requestimport-label-source',
+			'help-message' => 'requestimport-help-source',
+			'default' => $prefilled ? $request->getVal( 'source', '' ) : '',
+			'required' => true,
 		];
 
-		if ( $this->getConfig()->get( ConfigNames::EnableRemoteImports ) ) {
-			$formDescriptor += $this->getRemoteFields();
+		if ( $remoteEnabled ) {
+			$formDescriptor['RemotePreflight'] = [
+				'type' => 'info',
+				'default' => Html::element( 'div', [ 'id' => 'ext-requestimport-preflight' ] ),
+				'raw' => true,
+				'hide-if' => [ '!==', 'wpRemoteImport', '1' ],
+			];
+		}
+
+		$formDescriptor['target'] = [
+			'type' => 'text',
+			'label-message' => 'requestimport-label-target',
+			'help-message' => 'requestimport-help-target',
+			'default' => $prefilled ? $request->getVal( 'target', '' ) : '',
+			'required' => true,
+			'validation-callback' => [ $this, 'isValidDatabase' ],
+		];
+
+		if ( $remoteEnabled ) {
+			$formDescriptor += $this->getRemoteFields( $prefilled );
 		}
 
 		// With images that can also be uploaded, say that this field is for the XML.
@@ -172,6 +209,7 @@ class SpecialRequestImport extends FormSpecialPage {
 			$formDescriptor['UploadEither'] = [
 				'type' => 'info',
 				'default' => $this->msg( 'requestimport-help-upload-either' )->text(),
+				'cssclass' => 'ext-requestimport-pane-upload',
 			];
 		}
 
@@ -184,6 +222,7 @@ class SpecialRequestImport extends FormSpecialPage {
 					'type' => 'radio',
 					'label-message' => 'requestimport-label-upload-source-type',
 					'default' => 'File',
+					'cssclass' => 'ext-requestimport-pane-xml',
 					'options-messages' => [
 						'requestimport-label-upload-source-file' => 'File',
 						'requestimport-label-upload-source-url' => 'Url',
@@ -194,6 +233,7 @@ class SpecialRequestImport extends FormSpecialPage {
 					'label-message' => $fileLabel,
 					'help-messages' => $this->getUploadHelp(),
 					'hide-if' => [ '!==', 'wpUploadSourceType', 'File' ],
+					'cssclass' => 'ext-requestimport-pane-xml',
 					'accept' => $this->dumpProcessor->getAcceptedClientMimeTypes(),
 				],
 				'UploadFileURL' => [
@@ -201,7 +241,7 @@ class SpecialRequestImport extends FormSpecialPage {
 					'label-message' => 'requestimport-label-upload-xml-url',
 					'help-message' => 'requestimport-help-upload-xml-url',
 					'hide-if' => [ '!==', 'wpUploadSourceType', 'Url' ],
-					'required' => true,
+					'cssclass' => 'ext-requestimport-pane-xml',
 				],
 			];
 		} else {
@@ -210,6 +250,7 @@ class SpecialRequestImport extends FormSpecialPage {
 					'type' => 'file',
 					'label-message' => $fileLabel,
 					'help-messages' => $this->getUploadHelp(),
+					'cssclass' => 'ext-requestimport-pane-xml',
 					'accept' => $this->dumpProcessor->getAcceptedClientMimeTypes(),
 				],
 			];
@@ -220,6 +261,7 @@ class SpecialRequestImport extends FormSpecialPage {
 				'type' => 'file',
 				'label-message' => 'requestimport-label-upload-images',
 				'help-message' => 'requestimport-help-upload-images',
+				'cssclass' => 'ext-requestimport-pane-images',
 				'accept' => $this->dumpProcessor->getArchiveClientMimeTypes(),
 			];
 
@@ -227,6 +269,7 @@ class SpecialRequestImport extends FormSpecialPage {
 				'type' => 'check',
 				'label-message' => 'requestimport-label-skip-dupes',
 				'help-message' => 'requestimport-help-skip-dupes',
+				'cssclass' => 'ext-requestimport-pane-images',
 				'default' => false,
 			];
 		}
@@ -260,16 +303,34 @@ class SpecialRequestImport extends FormSpecialPage {
 	}
 
 	/** @return array<string, array<string, mixed>> The fields for importing a wiki from its address. */
-	private function getRemoteFields(): array {
+	private function getRemoteFields( bool $prefilled ): array {
 		$hideUnlessRemote = [ '!==', 'wpRemoteImport', '1' ];
 		$fields = [
+			// The tabs at the top of the form set this, so it is only shown without scripts.
 			'RemoteImport' => [
 				'type' => 'check',
 				'label-message' => 'requestimport-label-remote',
 				'help-message' => 'requestimport-help-remote',
-				'default' => false,
+				'cssclass' => 'ext-requestimport-remote-toggle',
+				'default' => $prefilled,
 			],
+			'RemoteOptionsTitle' => $this->getGroupTitle( 'requestimport-label-remote-options-title' ),
 		];
+
+		// Pages and files are always imported, so these only say so.
+		foreach ( [ 'pages', 'files' ] as $always ) {
+			// Messages that can be used here:
+			// * requestimport-label-remote-always-files
+			// * requestimport-label-remote-always-pages
+			$fields["RemoteAlways-$always"] = [
+				'type' => 'check',
+				'label-message' => "requestimport-label-remote-always-$always",
+				'default' => true,
+				'disabled' => true,
+				'cssclass' => 'ext-requestimport-option',
+				'hide-if' => $hideUnlessRemote,
+			];
+		}
 
 		$allowed = $this->getConfig()->get( ConfigNames::RemoteOptions );
 		foreach ( RemoteImportOptions::NAMES as $name ) {
@@ -290,14 +351,29 @@ class SpecialRequestImport extends FormSpecialPage {
 			// * requestimport-label-remote-option-logs
 			// * requestimport-label-remote-option-preserveids
 			// * requestimport-label-remote-option-protections
-			$fields["RemoteOption-$name"] = [
+			$field = [
 				'type' => 'check',
-				'label-message' => "requestimport-label-remote-option-$name",
 				'help-message' => "requestimport-help-remote-option-$name",
-				'default' => false,
+				'default' => in_array( $name, self::DEFAULT_REMOTE_OPTIONS, true ),
+				'cssclass' => 'ext-requestimport-option',
 				'hide-if' => $hideUnlessRemote,
 			];
+
+			if ( $name === 'deleted' ) {
+				$field['label-raw'] = $this->msg( 'requestimport-label-remote-option-deleted' )->escaped() . ' ' .
+					Html::element(
+						'span',
+						[ 'class' => 'ext-requestimport-hint' ],
+						$this->msg( 'requestimport-remote-needs-login' )->text()
+					);
+			} else {
+				$field['label-message'] = "requestimport-label-remote-option-$name";
+			}
+
+			$fields["RemoteOption-$name"] = $field;
 		}
+
+		$fields['RemoteLoginTitle'] = $this->getGroupTitle( 'requestimport-label-remote-login-title' );
 
 		$fields['RemoteUsername'] = [
 			'type' => 'text',
@@ -318,14 +394,21 @@ class SpecialRequestImport extends FormSpecialPage {
 			'hide-if' => $hideUnlessRemote,
 		];
 
-		$fields['RemotePreflight'] = [
-			'type' => 'info',
-			'default' => Html::element( 'div', [ 'id' => 'ext-requestimport-preflight' ] ),
-			'raw' => true,
-			'hide-if' => $hideUnlessRemote,
-		];
-
 		return $fields;
+	}
+
+	/** @return array<string, mixed> A heading over a group of the fields that import a wiki from its address. */
+	private function getGroupTitle( string $message ): array {
+		return [
+			'type' => 'info',
+			'default' => Html::element(
+				'div',
+				[ 'class' => 'ext-requestimport-group-title' ],
+				$this->msg( $message )->text()
+			),
+			'raw' => true,
+			'hide-if' => [ '!==', 'wpRemoteImport', '1' ],
+		];
 	}
 
 	/**

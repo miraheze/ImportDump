@@ -251,26 +251,30 @@
 			]
 		},
 		"ext.requestimport.importprogress": {
-			"scripts": "ext.requestimport.importprogress.js",
+			"packageFiles": [
+				"ext.requestimport.importprogress/index.js",
+				"ext.requestimport.importprogress/App.vue"
+			],
 			"dependencies": [
+				"@wikimedia/codex",
 				"mediawiki.api",
+				"mediawiki.jqueryMsg",
 				"mediawiki.language",
-				"oojs-ui-core"
+				"vue"
+			],
+			"codexComponents": [
+				"CdxButton",
+				"CdxProgressBar"
 			],
 			"messages": [
-				"requestimport-import-finished",
-				"requestimport-import-step",
-				"requestimport-import-step-pages",
-				"requestimport-import-step-percent",
-				"requestimport-import-stopped",
-				"requestimport-import-waiting",
-				"requestimport-stage-counts",
-				"requestimport-stage-download",
-				"requestimport-stage-import",
-				"requestimport-stage-recentchanges",
-				"requestimport-stage-refreshlinks",
-				"requestimport-stage-sitestats",
-				"requestimport-stage-textindex",
+				"requestimport-panel-count",
+				"requestimport-panel-done",
+				"requestimport-panel-finished",
+				"requestimport-panel-output",
+				"requestimport-panel-preflight",
+				"requestimport-panel-queued",
+				"requestimport-panel-stopped",
+				"requestimport-panel-sync",
 				"requestimport-verification-reload"
 			]
 		},
@@ -296,7 +300,9 @@
 		"ext.requestimport.preflight": {
 			"packageFiles": [
 				"ext.requestimport.preflight/index.js",
-				"ext.requestimport.preflight/App.vue"
+				"ext.requestimport.preflight/App.vue",
+				"ext.requestimport.preflight/ModeTabs.vue",
+				"ext.requestimport.preflight/Modes.vue"
 			],
 			"dependencies": [
 				"@wikimedia/codex",
@@ -309,9 +315,13 @@
 				"CdxMessage"
 			],
 			"messages": [
+				"requestimport-mode-images",
+				"requestimport-mode-remote",
+				"requestimport-mode-xml",
 				"requestimport-preflight-check",
 				"requestimport-preflight-checking",
 				"requestimport-preflight-failed",
+				"requestimport-preflight-license",
 				"requestimport-preflight-ok",
 				"requestimport-preflight-summary"
 			]

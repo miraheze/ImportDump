@@ -27,6 +27,7 @@ class RemoteRequestSubmitter {
 		private readonly PreflightChecker $preflightChecker,
 		private readonly RemoteCredentialStore $credentialStore,
 		private readonly RemoteRequestStore $store,
+		private readonly RemoteTargetPreparer $targetPreparer,
 		private readonly ServiceOptions $options,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
@@ -63,6 +64,10 @@ class RemoteRequestSubmitter {
 			) {
 				return Status::newFatal( 'requestimport-remote-credentials-too-long' );
 			}
+		}
+
+		if ( $requested->preserveIds && !$this->targetPreparer->isEmpty( $target ) ) {
+			return Status::newFatal( 'requestimport-remote-ids-not-empty' );
 		}
 
 		// Every check reads a wiki that is not ours, so it counts against the same limit as the API.
