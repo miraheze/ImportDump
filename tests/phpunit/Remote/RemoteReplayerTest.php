@@ -139,7 +139,7 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 	 * @param array<string, array<string, mixed>> $infos What the wiki says about a title, by the title.
 	 * @param array<int, array<string, mixed>> $ids What the wiki says about a page, by its ID.
 	 * @param array<int, array<string, mixed>> $histories The page with all of its edits, by the ID of the page.
-	 * @param array<string, bool> $options
+	 * @param array<string, bool|string> $options
 	 * @param ?callable(): bool $shouldStop
 	 */
 	private function import(

@@ -9,6 +9,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_diff;
 use function array_filter;
+use function array_flip;
 use function array_keys;
 use function array_map;
 use function array_values;
