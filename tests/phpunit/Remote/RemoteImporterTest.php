@@ -14,6 +14,7 @@ use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteLogParams;
 use Miraheze\RequestImport\Remote\RemoteRequest;
+use Miraheze\RequestImport\Remote\RemoteTimeLimitReached;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
 use function array_map;
@@ -135,7 +136,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		array $options,
 		int $revisions,
 		array $logs,
-		?callable $onStage = null
+		?callable $shouldStop = null,
+		?callable $onStage = null,
+		bool $pagesDone = false
 	): array {
 		$this->setService(
 			'RequestImport.RemoteFetcher',
@@ -166,7 +169,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			static function ( int $done, int $total ) use ( &$calls ): void {
 				$calls[] = [ $done, $total ];
 			},
-			onStage: $onStage
+			shouldStop: $shouldStop,
+			onStage: $onStage,
+			pagesDone: $pagesDone
 		);
 
 		return [ $result, $calls ];
@@ -210,15 +215,37 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'Other text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote other page' ) ) );
 	}
 
+	public function testImportStopsWhenTheTimeIsUsedAndCarriesOnLater(): void {
+		try {
+			$this->import( $this->newPages(), [], 3, [], static fn (): bool => true );
+			$this->fail( 'The import went on after its time was used' );
+		} catch ( RemoteTimeLimitReached ) {
+			// What was read before it stopped is kept.
+			$this->assertTrue( Title::makeTitle( NS_MAIN, 'Remote import page' )->exists() );
+		}
+
+		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
+
+		$this->assertSame( 0, $result->added );
+		$this->assertSame( 'Second text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote import page' ) ) );
+	}
+
 	public function testFilesAreDoneInTheirOwnStage(): void {
 		$stages = [];
 		$onStage = static function ( RequestStage $stage ) use ( &$stages ): void {
 			$stages[] = $stage;
 		};
 
-		$this->import( $this->newPages(), [], 3, [], $onStage );
+		$this->import( $this->newPages(), [], 3, [], null, $onStage );
 
 		$this->assertSame( [ RequestStage::Files ], $stages );
+	}
+
+	public function testPagesAreLeftAloneWhenTheyWereDoneBefore(): void {
+		[ $result ] = $this->import( $this->newPages(), [], 3, [], null, null, true );
+
+		$this->assertSame( 0, $result->added );
+		$this->assertFalse( Title::makeTitle( NS_MAIN, 'Remote import page' )->exists() );
 	}
 
 	/** @return list<array<string, mixed>> */

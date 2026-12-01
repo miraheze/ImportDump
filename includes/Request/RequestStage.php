@@ -46,7 +46,11 @@ enum RequestStage: string {
 		return (int)array_search( $this->value, array_column( self::cases(), 'value' ), true );
 	}
 
-	/** Whether the pages are already in the wiki when this stage starts. */
+	/**
+	 * Whether the pages are already in the wiki when this stage starts. The files of a wiki that is imported from
+	 * its address come after its pages, but the pages are read again when it starts again at that stage, so it is
+	 * not one of those.
+	 */
 	public function hasImported(): bool {
 		return $this !== self::Download &&
 			$this !== self::Namespaces &&

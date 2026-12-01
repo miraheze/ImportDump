@@ -28,6 +28,7 @@ use Miraheze\RequestImport\Progress\RefreshLinksWithProgress;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportReport;
 use Miraheze\RequestImport\Remote\RemoteNamespacesCreated;
+use Miraheze\RequestImport\Remote\RemoteTimeLimitReached;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Request\RequestStatus;
@@ -42,6 +43,7 @@ use function error_get_last;
 use function file_exists;
 use function get_class;
 use function implode;
+use function ini_get;
 use function intdiv;
 use function is_dir;
 use function max;
@@ -78,6 +80,9 @@ class ImportXmlJob extends Job {
 	private bool $running = false;
 	private int $lastBeat = 0;
 	private RequestStage $startStage = RequestStage::Download;
+
+	/** The time that the job stops at, or 0 for no limit. A job that is out of time carries on in a new one. */
+	private int $deadline = 0;
 
 	/** Taken before anything is written, as it cannot be taken once changes are pending. */
 	private mixed $ticket = null;
@@ -118,6 +123,9 @@ class ImportXmlJob extends Job {
 
 		$isRemote = $this->requestManager->getType() === RequestType::Remote;
 
+		$limit = $this->getTimeLimit();
+		$this->deadline = $limit > 0 ? time() + $limit : 0;
+
 		$this->running = true;
 		$this->registerShutdownHandler();
 		$this->beat( force: true );
@@ -155,6 +163,9 @@ class ImportXmlJob extends Job {
 			$this->runMaintenanceScripts();
 		} catch ( RemoteNamespacesCreated $e ) {
 			$this->startAgain( $e );
+			return true;
+		} catch ( RemoteTimeLimitReached $e ) {
+			$this->carryOnInNewJob( $e );
 			return true;
 		} catch ( Throwable $t ) {
 			// We want to handle any potential errors gracefully.
@@ -256,16 +267,60 @@ class ImportXmlJob extends Job {
 				}
 
 				$lastUpdate = $now;
-				$this->requestManager->setImportPercent( intdiv( $done * 100, $total ), $done, $total );
+				$this->requestManager->setImportPercent( intdiv( $done * 100, max( $total, 1 ) ), $done, $total );
 			},
 			// Namespaces are only added once, in case the wiki does not take them up.
 			!( $this->params['namespacesCreated'] ?? false ),
-			onStage: function ( RequestStage $stage ): void {
+			fn (): bool => $this->isOutOfTime(),
+			function ( RequestStage $stage ): void {
 				$this->enterStage( $stage );
-			}
+			},
+			(int)( $this->params['filesDone'] ?? 0 ),
+			// The pages are done when an import stopped during the files.
+			$this->startStage->getPosition() >= RequestStage::Files->getPosition()
 		);
 
 		$this->storeReport( RemoteImportReport::format( $remote, $result ) );
+		$this->beat( force: true );
+	}
+
+	/** The seconds that a job can run before it hands over to a new one, or 0 if it can run as long as it needs. */
+	private function getTimeLimit(): int {
+		$limit = (int)$this->config->get( ConfigNames::JobTimeLimit );
+		if ( $limit !== 0 ) {
+			return max( 0, $limit );
+		}
+
+		// Some of the time that PHP gives is left for the work that is in progress when the limit is reached.
+		$maximum = (int)ini_get( 'max_execution_time' );
+		return $maximum > 0 ? max( 10, intdiv( $maximum * 7, 10 ) ) : 0;
+	}
+
+	private function isOutOfTime(): bool {
+		return $this->deadline > 0 && time() >= $this->deadline;
+	}
+
+	/**
+	 * Carries on the import in a new job, as this one used its time. Everything that was done is saved, and the
+	 * new job starts from the time that was reached, so the job queue sees many short jobs and no long one.
+	 */
+	private function carryOnInNewJob( RemoteTimeLimitReached $reached ): void {
+		$this->connectionProvider->commitAndWaitForReplication( __METHOD__, $this->ticket );
+
+		$this->requestManager->appendImportOutput( 0, "Carried on in a new job, as the time of the job was used.\n" );
+
+		$this->jobQueueGroupFactory->makeJobQueueGroup()->push(
+			new JobSpecification(
+				self::JOB_NAME,
+				[
+					'filesDone' => $reached->filesDone,
+					'namespacesCreated' => (bool)( $this->params['namespacesCreated'] ?? false ),
+					'requestid' => $this->requestID,
+					'username' => $this->username,
+				]
+			)
+		);
+
 		$this->beat( force: true );
 	}
 

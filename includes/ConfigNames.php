@@ -41,6 +41,8 @@ class ConfigNames {
 
 	public const string InterwikiMap = 'RequestImportInterwikiMap';
 
+	public const string JobTimeLimit = 'RequestImportJobTimeLimit';
+
 	public const string LicenseCompatibility = 'RequestImportLicenseCompatibility';
 
 	public const string MaintenanceCommand = 'RequestImportMaintenanceCommand';

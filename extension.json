@@ -411,6 +411,10 @@
 			"value": [],
 			"description": "A mapping of 'domain => interwiki prefix' for multi-level interwiki prefix generation for --username-prefix."
 		},
+		"RequestImportJobTimeLimit": {
+			"value": 0,
+			"description": "Number of seconds that an import job runs before it hands over to a new job that carries on from where it stopped, so that a long import is not cut off by the maximum execution time of PHP. Use 0 for 70% of max_execution_time, and a negative number to never hand over."
+		},
 		"RequestImportLicenseCompatibility": {
 			"value": {
 				"https://creativecommons.org/licenses/by-sa/4.0/": [

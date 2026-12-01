@@ -51,8 +51,13 @@ class RemoteImporter {
 	 * @param callable(int, int): void $onBatch Called after each batch has been written, with how many edits
 	 *  are done and how many there are, and which is the time to commit.
 	 * @param bool $createNamespaces Whether the namespaces that this wiki lacks are asked for.
+	 * @param ?callable(): bool $shouldStop Whether the time of the job is used. It is asked after each batch of
+	 *  edits and after each file, once what was done is saved.
 	 * @param ?callable(RequestStage): void $onStage Called when a part of the import starts that has a stage.
+	 * @param int $filesDone How many files an import that stopped had done, so that the count carries on.
+	 * @param bool $pagesDone Whether the pages are done already, as the import stopped while it did the files.
 	 * @throws RemoteNamespacesCreated If namespaces were added, as the import then has to start again.
+	 * @throws RemoteTimeLimitReached If the time is used before the import is done. It can be started again.
 	 * @throws RemoteWikiException If the wiki cannot be read.
 	 */
 	public function import(
@@ -62,7 +67,10 @@ class RemoteImporter {
 		string $userPrefix,
 		callable $onBatch,
 		bool $createNamespaces = true,
-		?callable $onStage = null
+		?callable $shouldStop = null,
+		?callable $onStage = null,
+		int $filesDone = 0,
+		bool $pagesDone = false
 	): RemoteImportResult {
 		$credentials = $this->credentialStore->get( $requestId );
 		if ( $credentials === null && $this->credentialStore->getUsername( $requestId ) !== null ) {
@@ -95,16 +103,17 @@ class RemoteImporter {
 		$resumedFrom = $this->syncState->get( $source, $target, RemoteSyncKind::Revisions );
 		$since = $this->getStart( $resumedFrom );
 
-		// A wiki that was imported before only has what is new left to read, so the edits that are here are left out.
+		// The edits that are here already count as done, so that the count carries on when an import starts again.
 		$known = $since === null ? 0 : $this->idMap->count( $source, $target, RemoteIdType::Revision );
-		$total = max( $info->revisions - $known, 1 );
-		$done = 0;
+		$total = max( $info->revisions, $known, 1 );
+		$done = $known;
 		$added = 0;
 		$skipped = 0;
 		$latest = '';
 		$unsupported = [];
 
-		foreach ( $this->reader->read( $fetcher, $info->apiUrl, $since ) as $batch ) {
+		$batches = $pagesDone ? [] : $this->reader->read( $fetcher, $info->apiUrl, $since );
+		foreach ( $batches as $batch ) {
 			$skipped += $batch['skipped'];
 
 			$imported = $this->idMap->getMany(
@@ -152,15 +161,19 @@ class RemoteImporter {
 			$this->idMap->setMany( $source, $target, RemoteIdType::Page, $pages );
 			$this->idMap->setMany( $source, $target, RemoteIdType::Revision, $revisions );
 			$this->remember( $source, $target, RemoteSyncKind::Revisions, $latest, $resumedFrom );
+
+			if ( $shouldStop !== null && $shouldStop() ) {
+				throw new RemoteTimeLimitReached();
+			}
 		}
 
-		[ $deletedAdded, $deletedSkipped ] = $remote->options->deleted ?
+		[ $deletedAdded, $deletedSkipped ] = $remote->options->deleted && !$pagesDone ?
 			$this->importDeleted( $fetcher, $info, $remote, $target, $userNames, $onBatch, $total, $unsupported ) :
 			[ 0, 0 ];
 
 		$logsAdded = 0;
 		$logsSkipped = 0;
-		if ( $remote->options->logs ) {
+		if ( $remote->options->logs && !$pagesDone ) {
 			$logsBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Logs );
 			$logsSince = $this->getStart( $logsBefore );
 			$latestLog = '';
@@ -200,15 +213,17 @@ class RemoteImporter {
 			$this->remember( $source, $target, RemoteSyncKind::Logs, $latestLog, $logsBefore );
 		}
 
-		$extras = $this->extrasImporter->import(
-			$fetcher,
-			$info,
-			$remote,
-			$target,
-			static function () use ( $onBatch, $total ): void {
-				$onBatch( $total, $total );
-			}
-		);
+		$extras = $pagesDone ?
+			new RemoteExtrasResult( 0, 0, 0, 0, 0, 0 ) :
+			$this->extrasImporter->import(
+				$fetcher,
+				$info,
+				$remote,
+				$target,
+				static function () use ( $onBatch, $total ): void {
+					$onBatch( $total, $total );
+				}
+			);
 
 		// The files are last, as they take the longest, and they are done in a stage of their own.
 		if ( $onStage !== null ) {
@@ -219,7 +234,7 @@ class RemoteImporter {
 		$filesSkipped = 0;
 		if ( $info->files > 0 ) {
 			$filesBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Files );
-			$fileTotal = max( $info->files, 1 );
+			$fileTotal = max( $info->files, $filesDone, 1 );
 			$files = $this->fileImporter->import(
 				$fetcher,
 				$info->apiUrl,
@@ -227,11 +242,15 @@ class RemoteImporter {
 				$userNames,
 				$this->getStart( $filesBefore ),
 				function ( string $latestFile, int $count ) use (
-					$onBatch, $source, $target, $filesBefore, $fileTotal
+					$onBatch, $shouldStop, $source, $target, $filesBefore, $filesDone, $fileTotal
 				): void {
-					// How far the files got is saved as they go, so that a failed import only reads the rest.
+					// What was reached is saved before the time is checked, so that a new job carries on from it.
 					$this->remember( $source, $target, RemoteSyncKind::Files, $latestFile, $filesBefore );
-					$onBatch( min( $count, $fileTotal ), $fileTotal );
+					$onBatch( min( $filesDone + $count, $fileTotal ), $fileTotal );
+
+					if ( $shouldStop !== null && $shouldStop() ) {
+						throw new RemoteTimeLimitReached( $filesDone + $count );
+					}
 				}
 			);
 
