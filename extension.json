@@ -303,7 +303,7 @@
 				"ext.requestimport.preflight/index.js",
 				"ext.requestimport.preflight/App.vue",
 				"ext.requestimport.preflight/ModeTabs.vue",
-				"ext.requestimport.preflight/Modes.vue"
+				"ext.requestimport.preflight/ModeSwitcher.vue"
 			],
 			"dependencies": [
 				"mediawiki.api",

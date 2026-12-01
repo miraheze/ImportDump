@@ -63,7 +63,7 @@ module.exports = exports = defineComponent( {
 	name: 'App',
 	components: { CdxButton, CdxProgressBar },
 	props: {
-		/** What the server knew when it made the page: the request, its stages and how far it had come. */
+		/** What the server knew when it made the page: the request, its stages and their progress. */
 		config: {
 			type: Object,
 			required: true
@@ -174,7 +174,7 @@ module.exports = exports = defineComponent( {
 				this.status = result.status;
 
 				if ( !this.running ) {
-					// The rest of the page is made by the server, so it only changes after a reload.
+					// The server makes the rest of the page, so it only changes after a reload.
 					this.statusLabel = this.$i18n( 'requestimport-panel-finished' ).text();
 					this.finished = true;
 					return;

@@ -18,7 +18,16 @@ if ( modesMount ) {
 
 	const form = modesMount.closest( 'form' );
 	if ( form && modes.length > 1 ) {
-		Vue.createMwApp( require( './Modes.vue' ), { form, modes, remote } ).mount( modesMount );
+		Vue.createMwApp( require( './ModeSwitcher.vue' ), {
+			form,
+			modes,
+			remote,
+			onRemoteChange: ( checked ) => {
+				remote.checked = checked;
+				// The fields that depend on it listen for this.
+				remote.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			}
+		} ).mount( modesMount );
 	}
 }
 
