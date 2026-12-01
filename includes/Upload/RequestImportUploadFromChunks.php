@@ -55,7 +55,7 @@ class RequestImportUploadFromChunks extends UploadFromChunks {
 	 * @inheritDoc
 	 * @param ?string $forType @phan-unused-param
 	 */
-	public static function getMaxUploadSize( $forType = null ): int {
+	public static function getMaxUploadSize( $forType = null ) {
 		$limit = MediaWikiServices::getInstance()
 			->getMainConfig()
 			->get( ConfigNames::MaxUploadSize );
@@ -81,7 +81,7 @@ class RequestImportUploadFromChunks extends UploadFromChunks {
 	 * The assembled file is scanned in full when the request is submitted. Scanning the
 	 * growing file after each chunk would read it again and again.
 	 */
-	protected function verifyPartialFile(): array|true {
+	protected function verifyPartialFile() {
 		return true;
 	}
 
@@ -218,7 +218,7 @@ class RequestImportUploadFromChunks extends UploadFromChunks {
 	}
 
 	/** @inheritDoc */
-	public function verifyUpload(): array {
+	public function verifyUpload() {
 		if ( $this->isEmptyFile() ) {
 			return [ 'status' => self::EMPTY_FILE ];
 		}
