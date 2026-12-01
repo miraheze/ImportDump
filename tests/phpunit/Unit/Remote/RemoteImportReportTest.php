@@ -5,6 +5,8 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Tests\Unit\Remote;
 
 use MediaWikiUnitTestCase;
+use Miraheze\RequestImport\Remote\RemoteCheckResult;
+use Miraheze\RequestImport\Remote\RemoteDeletedFilesResult;
 use Miraheze\RequestImport\Remote\RemoteExtrasResult;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteImportReport;
@@ -29,6 +31,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 			3,
 			5,
 			1,
+			new RemoteDeletedFilesResult( 7, 2, 3 ),
 			4,
 			0,
 			20,
@@ -41,15 +44,20 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		);
 	}
 
-	private function newVerification( int $sampled, int $matched, string $error ): RemoteVerification {
-		return new RemoteVerification( 94200, 94100, 12480, 12000, 3100, 3100, $sampled, $matched, [], $error );
+	/** @param list<RemoteCheckResult> $checks */
+	private function newVerification( array $checks, string $error ): RemoteVerification {
+		return new RemoteVerification( 94200, 94100, 12480, 12000, 3100, 3100, $checks, $error );
+	}
+
+	private function newSame(): RemoteVerification {
+		return $this->newVerification( [ new RemoteCheckResult( 'Edits', 25, 0, 0, [], '' ) ], '' );
 	}
 
 	public function testReportTellsWhatWasDone(): void {
 		$options = RemoteImportOptions::fromArray( [ 'deleted' => true, 'logs' => true ] );
 		$report = RemoteImportReport::format(
 			$this->newRemote( $options ),
-			$this->newResult( null, $this->newVerification( 25, 25, '' ) )
+			$this->newResult( null, $this->newSame() )
 		);
 
 		$this->assertStringContainsString( 'This import read the wiki from the start.', $report );
@@ -57,6 +65,10 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		$this->assertStringContainsString( 'Edits: 1,200 added, 3 skipped', $report );
 		$this->assertStringContainsString( 'Deleted edits: 5 archived, 1 skipped', $report );
 		$this->assertStringContainsString( 'File versions: 4 uploaded, 0 skipped', $report );
+		$this->assertStringContainsString(
+			'Deleted file versions: 7 archived, 2 skipped, 3 without their file',
+			$report
+		);
 		$this->assertStringContainsString( 'Log lines: 20 added, 2 skipped', $report );
 		$this->assertStringNotContainsString( 'Protections', $report );
 		$this->assertStringNotContainsString( 'Abuse filters', $report );
@@ -70,7 +82,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 		] );
 		$report = RemoteImportReport::format(
 			$this->newRemote( $options ),
-			$this->newResult( null, $this->newVerification( 25, 25, '' ) )
+			$this->newResult( null, $this->newSame() )
 		);
 
 		$this->assertStringContainsString( 'Protections: 6 added, 7 skipped', $report );
@@ -81,7 +93,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 	public function testUpdateOfAnEarlierImportSaysHowFarThatGot(): void {
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( '20200102030405', $this->newVerification( 25, 25, '' ) )
+			$this->newResult( '20200102030405', $this->newSame() )
 		);
 
 		$this->assertStringContainsString( 'That one had reached 2020-01-02 03:04:05 UTC.', $report );
@@ -94,29 +106,56 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 	public function testWhatCannotBeKeptIsListedMostFirst(): void {
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newVerification( 25, 25, '' ) )
+			$this->newResult( null, $this->newSame() )
 		);
 
 		$this->assertLessThan( strpos( $report, 'model:Scribunto (12)' ), strpos( $report, 'slot:thing (40)' ) );
 	}
 
 	public function testVerificationShowsHowCloseTheImportIs(): void {
+		$checks = [
+			new RemoteCheckResult( 'Edits', 25, 1, 2, [ 'Edit 10 has different text' ], '' ),
+			new RemoteCheckResult( 'File versions', 9, 0, 0, [], '' ),
+		];
+
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newVerification( 25, 24, '' ) )
+			$this->newResult( null, $this->newVerification( $checks, '' ) )
 		);
 
 		$this->assertStringContainsString( 'Edits: 94,100 of 94,200 (99.9%)', $report );
-		$this->assertStringContainsString( 'Edits compared one by one: 24 of 25 (96.0%)', $report );
+		$this->assertStringContainsString( 'Edits compared one by one: 25, 2 put back, 1 not the same', $report );
+		$this->assertStringContainsString( '    Edit 10 has different text', $report );
+		$this->assertStringContainsString( 'File versions compared one by one: 9', $report );
 		$this->assertStringNotContainsString( 'Everything that was compared is the same.', $report );
 	}
 
-	public function testVerificationThatCouldNotBeFinishedSaysSo(): void {
+	public function testVerificationThatFoundNothingSaysSo(): void {
 		$report = RemoteImportReport::format(
 			$this->newRemote( RemoteImportOptions::none() ),
-			$this->newResult( null, $this->newVerification( 0, 0, 'rate-limited' ) )
+			$this->newResult( null, $this->newSame() )
 		);
 
-		$this->assertStringContainsString( 'The check could not be finished (rate-limited).', $report );
+		$this->assertStringContainsString( 'Everything that was compared is the same.', $report );
+	}
+
+	public function testComparisonThatCouldNotBeMadeSaysSo(): void {
+		$checks = [ RemoteCheckResult::newFailed( 'Log lines', 'rate-limited' ) ];
+		$report = RemoteImportReport::format(
+			$this->newRemote( RemoteImportOptions::none() ),
+			$this->newResult( null, $this->newVerification( $checks, '' ) )
+		);
+
+		$this->assertStringContainsString( 'Log lines could not be compared (rate-limited).', $report );
+		$this->assertStringNotContainsString( 'Everything that was compared is the same.', $report );
+	}
+
+	public function testVerificationThatCouldNotReadTheCountsSaysSo(): void {
+		$report = RemoteImportReport::format(
+			$this->newRemote( RemoteImportOptions::none() ),
+			$this->newResult( null, $this->newVerification( [], 'rate-limited' ) )
+		);
+
+		$this->assertStringContainsString( 'The counts could not be read (rate-limited).', $report );
 	}
 }

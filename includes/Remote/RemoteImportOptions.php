@@ -37,6 +37,7 @@ final readonly class RemoteImportOptions {
 	public const array LIST_NAMES = [
 		'logtypes',
 		'namespaces',
+		'pageids',
 	];
 
 	/**
@@ -51,6 +52,8 @@ final readonly class RemoteImportOptions {
 	 * @param bool $skipComments
 	 * @param list<int> $namespaces The namespaces to import the pages of, or none to import all of them.
 	 * @param list<string> $logTypes The types of logs to import, or none to import all of them.
+	 * @param list<int> $pageIds The IDs that pages have on the imported wiki, to import only those pages and the
+	 *  files that they are the pages of, or none to import all of them.
 	 */
 	public function __construct(
 		public bool $abuseFilters,
@@ -64,12 +67,13 @@ final readonly class RemoteImportOptions {
 		public bool $skipComments,
 		public array $namespaces,
 		public array $logTypes,
+		public array $pageIds,
 	) {
 	}
 
 	/** No extra content, which is what a request gets when nothing else is allowed. */
 	public static function none(): self {
-		return new self( false, false, false, false, false, false, false, false, false, [], [] );
+		return new self( false, false, false, false, false, false, false, false, false, [], [], [] );
 	}
 
 	/** @param array<string, mixed> $values Whether each option is on, by name. A name that is left out is off. */
@@ -86,6 +90,7 @@ final readonly class RemoteImportOptions {
 			(bool)( $values['skipcomments'] ?? false ),
 			self::readNamespaces( $values['namespaces'] ?? [] ),
 			self::readLogTypes( $values['logtypes'] ?? [] ),
+			self::readPageIds( $values['pageids'] ?? [] ),
 		);
 	}
 
@@ -109,6 +114,7 @@ final readonly class RemoteImportOptions {
 			'skipcomments' => $this->skipComments,
 			'logtypes' => $this->logTypes,
 			'namespaces' => $this->namespaces,
+			'pageids' => $this->pageIds,
 		];
 	}
 
@@ -142,6 +148,22 @@ final readonly class RemoteImportOptions {
 		}
 
 		return array_values( $types );
+	}
+
+	/**
+	 * @param mixed $value A list, or the IDs of pages that are split by | or a comma or are on their own lines.
+	 * @return list<int>
+	 */
+	private static function readPageIds( mixed $value ): array {
+		$parts = is_string( $value ) ? preg_split( '/[|,\s]+/', $value, -1, PREG_SPLIT_NO_EMPTY ) : $value;
+		$ids = [];
+		foreach ( is_array( $parts ) ? $parts : [] as $part ) {
+			if ( ( is_int( $part ) || ( is_string( $part ) && preg_match( '/^\d+$/', $part ) ) ) && (int)$part > 0 ) {
+				$ids[(int)$part] = (int)$part;
+			}
+		}
+
+		return array_values( $ids );
 	}
 
 	public function toJson(): string {

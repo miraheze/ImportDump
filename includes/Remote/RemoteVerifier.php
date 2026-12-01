@@ -4,63 +4,58 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Remote;
 
-use MediaWiki\Revision\RevisionStore;
-use MediaWiki\Title\Title;
+use MediaWiki\User\ExternalUserNames;
 use Wikimedia\Rdbms\IConnectionProvider;
-use Wikimedia\Rdbms\IDBAccessObject;
-use Wikimedia\Timestamp\TimestampFormat;
-use function array_chunk;
-use function array_keys;
-use function array_slice;
-use function count;
-use function implode;
 use function is_array;
-use function is_string;
-use function wfTimestamp;
-use const NS_FILE;
 
 /**
- * Checks an import against the wiki that it came from, by comparing how much of everything was imported with how
- * much the wiki says it has, and by comparing a spread of edits one by one. It reads, and changes nothing.
+ * Checks an import against the wiki that it came from. It compares how much of everything was imported with how much
+ * the wiki says it has, and then compares the edits, the files with each of their versions, and what is kept next to
+ * them one by one. What is compared is read from the wiki again, so it is a check of what is here and not of what the
+ * import meant to do. Only the edits that this wiki lacks are put back, and nothing else is changed.
  */
 class RemoteVerifier {
 
-	/** How many edits are compared one by one. */
-	public const int SAMPLE_SIZE = 25;
-
-	/** How many differences are kept to be shown. */
-	private const int MAX_MISMATCHES = 20;
-
 	public function __construct(
 		private readonly IConnectionProvider $connectionProvider,
-		private readonly RemoteFileReader $fileReader,
+		private readonly RemoteExtrasChecker $extrasChecker,
+		private readonly RemoteFileChecker $fileChecker,
 		private readonly RemoteIdMap $idMap,
+		private readonly RemoteRevisionChecker $revisionChecker,
 		private readonly RemoteWikiClient $client,
-		private readonly RevisionStore $revisionStore,
 	) {
 	}
 
 	/**
 	 * Never throws because of the wiki, as a check that cannot be finished is not a reason to fail an import.
 	 * What could not be checked is left at 0, and the error says why.
+	 *
+	 * @param RemoteFetcher $fetcher
+	 * @param RemoteWikiInfo $info
+	 * @param RemoteRequest $remote
+	 * @param string $target
+	 * @param bool $preserveIds Whether the edits that are put back keep the IDs that they have on the wiki.
+	 * @param ExternalUserNames $userNames
+	 * @param ?callable(): bool $shouldStop Whether the time of the job is used, which is asked after each batch.
+	 * @throws RemoteTimeLimitReached If the time is used before the check is done. It can be started again.
 	 */
 	public function verify(
 		RemoteFetcher $fetcher,
 		RemoteWikiInfo $info,
-		string $source,
-		string $target
+		RemoteRequest $remote,
+		string $target,
+		bool $preserveIds,
+		ExternalUserNames $userNames,
+		?callable $shouldStop
 	): RemoteVerification {
+		$source = $remote->apiUrl;
 		$revisionsImported = $this->idMap->count( $source, $target, RemoteIdType::Revision ) +
 			$this->idMap->count( $source, $target, RemoteIdType::Archive );
 		$pagesImported = $this->idMap->count( $source, $target, RemoteIdType::Page );
 
 		$revisionsExpected = $info->revisions;
 		$pagesExpected = $info->pages;
-		$filesExpected = 0;
-		$filesPresent = 0;
-		$sampled = 0;
-		$matched = 0;
-		$mismatches = [];
+		$filesExpected = $info->files;
 		$error = '';
 
 		try {
@@ -72,12 +67,79 @@ class RemoteVerifier {
 			if ( is_array( $statistics ) ) {
 				$revisionsExpected = (int)( $statistics['edits'] ?? $revisionsExpected );
 				$pagesExpected = (int)( $statistics['pages'] ?? $pagesExpected );
+				$filesExpected = (int)( $statistics['images'] ?? $filesExpected );
 			}
-
-			[ $filesExpected, $filesPresent ] = $this->checkFiles( $fetcher, $info->apiUrl );
-			[ $sampled, $matched, $mismatches ] = $this->checkSample( $fetcher, $info->apiUrl, $source, $target );
 		} catch ( RemoteWikiException $e ) {
 			$error = $e->kind->value;
+		}
+
+		$options = $remote->options;
+		$checks = [ $this->run(
+			'Edits',
+			fn (): RemoteCheckResult => $this->revisionChecker->check(
+				$fetcher,
+				$info,
+				$remote,
+				$target,
+				$preserveIds,
+				$userNames,
+				$shouldStop
+			)
+		) ];
+
+		if ( $options->deleted ) {
+			$checks[] = $this->run(
+				'Deleted edits',
+				fn (): RemoteCheckResult => $this->extrasChecker->checkDeletedEdits( $fetcher, $info, $remote, $target )
+			);
+		}
+
+		$checks[] = $this->run(
+			'File versions',
+			fn (): RemoteCheckResult => $this->fileChecker->check( $fetcher, $info, $remote, $target, $shouldStop )
+		);
+
+		if ( $options->logs ) {
+			$checks[] = $this->run(
+				'Log lines',
+				fn (): RemoteCheckResult => $this->extrasChecker->checkLogs(
+					$fetcher,
+					$info,
+					$remote,
+					$target,
+					$shouldStop
+				)
+			);
+		}
+
+		if ( $options->protections ) {
+			$checks[] = $this->run(
+				'Protections',
+				fn (): RemoteCheckResult => $this->extrasChecker->checkProtections( $fetcher, $info, $remote )
+			);
+		}
+
+		if ( $options->interwiki ) {
+			$checks[] = $this->run(
+				'Interwiki',
+				fn (): RemoteCheckResult => $this->extrasChecker->checkInterwiki( $fetcher, $info, $remote )
+			);
+		}
+
+		if ( $options->abuseFilters ) {
+			$filters = $this->run(
+				'Abuse filters',
+				fn (): ?RemoteCheckResult => $this->extrasChecker->checkAbuseFilters(
+					$fetcher,
+					$info,
+					$remote,
+					$target
+				)
+			);
+
+			if ( $filters !== null ) {
+				$checks[] = $filters;
+			}
 		}
 
 		return new RemoteVerification(
@@ -86,115 +148,31 @@ class RemoteVerifier {
 			$pagesExpected,
 			$pagesImported,
 			$filesExpected,
-			$filesPresent,
-			$sampled,
-			$matched,
-			$mismatches,
+			$this->countFiles(),
+			$checks,
 			$error
 		);
 	}
 
 	/**
-	 * @return array{int, int} How many files the wiki lists, and how many of them this wiki has.
-	 * @throws RemoteWikiException
+	 * @template T of ?RemoteCheckResult
+	 * @param string $name
+	 * @param callable(): T $check
+	 * @return T|RemoteCheckResult A comparison that could not be made, if the wiki could not be read.
 	 */
-	private function checkFiles( RemoteFetcher $fetcher, string $apiUrl ): array {
-		$expected = 0;
-		$present = 0;
-		$names = [];
-
-		foreach ( $this->fileReader->listNames( $fetcher, $apiUrl, null ) as $name ) {
-			$expected++;
-			$title = Title::makeTitleSafe( NS_FILE, $name );
-			if ( $title !== null ) {
-				$names[] = $title->getDBkey();
-			}
-
-			if ( count( $names ) >= RemoteFileReader::BATCH_SIZE ) {
-				$present += $this->countFiles( $names );
-				$names = [];
-			}
+	private function run( string $name, callable $check ): ?RemoteCheckResult {
+		try {
+			return $check();
+		} catch ( RemoteWikiException $e ) {
+			return RemoteCheckResult::newFailed( $name, $e->kind->value );
 		}
-
-		return [ $expected, $present + $this->countFiles( $names ) ];
 	}
 
-	/** @param list<string> $names */
-	private function countFiles( array $names ): int {
-		if ( !$names ) {
-			return 0;
-		}
-
+	private function countFiles(): int {
 		return (int)$this->connectionProvider->getReplicaDatabase()->newSelectQueryBuilder()
 			->select( 'COUNT(*)' )
 			->from( 'image' )
-			->where( [ 'img_name' => $names ] )
 			->caller( __METHOD__ )
 			->fetchField();
-	}
-
-	/**
-	 * @return array{int, int, list<string>} How many edits were compared, how many were the same, and what differed.
-	 * @throws RemoteWikiException
-	 */
-	private function checkSample( RemoteFetcher $fetcher, string $apiUrl, string $source, string $target ): array {
-		$sample = $this->idMap->sample( $source, $target, RemoteIdType::Revision, self::SAMPLE_SIZE );
-
-		$sampled = 0;
-		$matched = 0;
-		$mismatches = [];
-		foreach ( array_chunk( array_keys( $sample ), 50 ) as $remoteIds ) {
-			$response = $this->client->query( $fetcher, $apiUrl, [
-				'prop' => 'revisions',
-				'revids' => implode( '|', $remoteIds ),
-				'rvprop' => 'ids|timestamp|sha1',
-			] );
-
-			$pages = $response['query']['pages'] ?? [];
-			foreach ( is_array( $pages ) ? $pages : [] as $page ) {
-				$revisions = is_array( $page ) && is_array( $page['revisions'] ?? null ) ? $page['revisions'] : [];
-				foreach ( $revisions as $revision ) {
-					$remoteId = is_array( $revision ) ? (int)( $revision['revid'] ?? 0 ) : 0;
-					if ( !is_array( $revision ) || !isset( $sample[$remoteId] ) ) {
-						continue;
-					}
-
-					$sampled++;
-					$problem = $this->compare( $remoteId, $sample[$remoteId], $revision );
-					if ( $problem === null ) {
-						$matched++;
-					} elseif ( count( $mismatches ) < self::MAX_MISMATCHES ) {
-						$mismatches[] = $problem;
-					}
-				}
-			}
-		}
-
-		return [ $sampled, $matched, array_slice( $mismatches, 0, self::MAX_MISMATCHES ) ];
-	}
-
-	/**
-	 * @param int $remoteId
-	 * @param int $localId
-	 * @param array<string, mixed> $remote
-	 * @return ?string What differs, or null if the edit is the same.
-	 */
-	private function compare( int $remoteId, int $localId, array $remote ): ?string {
-		$local = $this->revisionStore->getRevisionById( $localId, IDBAccessObject::READ_LATEST );
-		if ( $local === null ) {
-			return "Edit $remoteId is not on this wiki as edit $localId";
-		}
-
-		$timestamp = wfTimestamp( TimestampFormat::MW, (string)( $remote['timestamp'] ?? '' ) );
-		if ( $timestamp !== false && $timestamp !== $local->getTimestamp() ) {
-			return "Edit $remoteId was made at a different time";
-		}
-
-		$sha1 = is_string( $remote['sha1'] ?? null ) ? $remote['sha1'] : '';
-		if ( $sha1 !== '' && !RemoteHash::matches( $local->getSha1(), $sha1 ) ) {
-			return "Edit $remoteId has different text";
-		}
-
-		return null;
 	}
 }

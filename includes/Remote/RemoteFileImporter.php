@@ -68,6 +68,8 @@ class RemoteFileImporter {
 	 * @param ExternalUserNames $userNames
 	 * @param bool $dropUploadLogs Whether the log line that uploading a version makes is removed, as the lines of
 	 *  the imported wiki are imported in their place.
+	 * @param list<int> $pageIds Only the files that are the pages with these IDs on the imported wiki, or none to
+	 *  import all of them. The time to start from is not used for these.
 	 * @param ?string $since Only the files with a version from this time on, or null for all of them.
 	 * @param callable(string, int): void $onFile Called after each file has been done, with the time of the newest
 	 *  version that was read so far, as the wiki writes it, and how many files are done. It is the time to commit.
@@ -81,6 +83,7 @@ class RemoteFileImporter {
 		array $namespaces,
 		ExternalUserNames $userNames,
 		bool $dropUploadLogs,
+		array $pageIds,
 		?string $since,
 		callable $onFile
 	): array {
@@ -91,7 +94,11 @@ class RemoteFileImporter {
 		$latest = '';
 		$done = 0;
 
-		foreach ( $this->reader->listNames( $fetcher, $apiUrl, $since ) as $name ) {
+		$names = $pageIds ?
+			$this->reader->listNamesByPageIds( $fetcher, $apiUrl, $pageIds ) :
+			$this->reader->listNames( $fetcher, $apiUrl, $since );
+
+		foreach ( $names as $name ) {
 			$title = $this->titleFactory->makeTitleSafe( NS_FILE, $name );
 			if ( $title === null ) {
 				$skipped++;

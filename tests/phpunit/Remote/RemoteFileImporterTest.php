@@ -10,6 +10,7 @@ use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Remote\RemoteCheckResult;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteImportResult;
@@ -20,6 +21,7 @@ use function bin2hex;
 use function json_encode;
 use function random_bytes;
 use function sha1;
+use function strlen;
 use const NS_FILE;
 
 /**
@@ -36,6 +38,12 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 
 	/** The name of the file, which differs per test as the stored files outlast the database of a test. */
 	private string $fileName = '';
+
+	/** @var array<string, string> What addresses answer with in place of what they do, by what they start with. */
+	private array $overrides = [];
+
+	/** @var array<string, mixed> The options of the import. */
+	private array $options = [];
 
 	private const string API = 'https://example.org/w/api.php';
 	private const string QUERY = self::API . '?action=query&format=json&formatversion=2';
@@ -69,7 +77,7 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 			'sha1' => sha1( $body ),
 		];
 
-		$this->setService( 'RequestImport.RemoteFetcher', new FakeRemoteFetcher( [
+		$this->setService( 'RequestImport.RemoteFetcher', new FakeRemoteFetcher( $this->overrides + [
 			self::QUERY . '&list=allimages' => json_encode( [
 				'query' => [ 'allimages' => [ [ 'name' => $this->fileName ] ] ],
 			] ),
@@ -90,7 +98,17 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 		$importer = $this->getServiceContainer()->getService( 'RequestImport.RemoteImporter' );
 		'@phan-var RemoteImporter $importer';
 
-		$remote = new RemoteRequest( 0, self::API, 'Example', '', '', 0, 0, 1, RemoteImportOptions::none() );
+		$remote = new RemoteRequest(
+			0,
+			self::API,
+			'Example',
+			'',
+			'',
+			0,
+			0,
+			1,
+			RemoteImportOptions::fromArray( $this->options )
+		);
 
 		return $importer->import(
 			0,
@@ -114,6 +132,98 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertInstanceOf( LocalFile::class, $file );
 		return $file;
+	}
+
+	/** @param list<array<string, mixed>> $versions What the wiki says of each version of the file. */
+	private function useVersions( array $versions ): void {
+		$this->overrides = [
+			self::QUERY . '&generator=allimages' => json_encode( [ 'query' => [ 'pages' => [ [
+				'pageid' => 9,
+				'ns' => 6,
+				'title' => "File:{$this->fileName}",
+				'imageinfo' => $versions,
+			] ] ] ] ),
+		];
+	}
+
+	/** @return array<string, mixed> What the wiki says of the version of the file that is uploaded. */
+	private function newVersion( string $sha1, int $size ): array {
+		return [ 'timestamp' => '2020-01-02T03:04:05Z', 'sha1' => $sha1, 'size' => $size ];
+	}
+
+	private function getFileCheck( RemoteImportResult $result ): RemoteCheckResult {
+		foreach ( $result->verification->checks as $check ) {
+			if ( $check->name === 'File versions' ) {
+				return $check;
+			}
+		}
+
+		$this->fail( 'The import did not compare the files' );
+	}
+
+	public function testFilesAreComparedAfterTheImport(): void {
+		$body = base64_decode( self::PNG );
+		$this->useVersions( [ $this->newVersion( sha1( $body ), strlen( $body ) ) ] );
+
+		$check = $this->getFileCheck( $this->import( $body, [] ) );
+
+		$this->assertSame( 1, $check->checked );
+		$this->assertSame( 0, $check->problems );
+		$this->assertSame( '', $check->error );
+	}
+
+	public function testOlderVersionThatIsNotHereIsToldOf(): void {
+		$body = base64_decode( self::PNG );
+		$this->useVersions( [
+			$this->newVersion( sha1( $body ), strlen( $body ) ),
+			[
+				'timestamp' => '2019-01-01T00:00:00Z',
+				'sha1' => sha1( 'old' ),
+				'size' => 3,
+				'archivename' => 'x!a.png',
+			],
+		] );
+
+		$check = $this->getFileCheck( $this->import( $body, [] ) );
+
+		$this->assertSame( 2, $check->checked );
+		$this->assertSame( 1, $check->problems );
+		$this->assertStringContainsString( 'has no older version from 2019-01-01T00:00:00Z', $check->examples[0] );
+	}
+
+	public function testFileWithAnotherHashIsToldOf(): void {
+		$body = base64_decode( self::PNG );
+		$this->useVersions( [ $this->newVersion( sha1( 'other' ), strlen( $body ) ) ] );
+
+		$check = $this->getFileCheck( $this->import( $body, [] ) );
+
+		$this->assertSame( 1, $check->problems );
+		$this->assertStringContainsString( 'has a different file in its version', $check->examples[0] );
+	}
+
+	public function testFileWithAnotherSizeIsToldOf(): void {
+		$body = base64_decode( self::PNG );
+		$this->useVersions( [ $this->newVersion( sha1( $body ), 999 ) ] );
+
+		$check = $this->getFileCheck( $this->import( $body, [] ) );
+
+		$this->assertSame( 1, $check->problems );
+		$this->assertStringContainsString( 'has a different size in its version', $check->examples[0] );
+	}
+
+	public function testFilesThatAreNotInTheListOfPagesAreNeitherUploadedNorCompared(): void {
+		$body = base64_decode( self::PNG );
+		$this->useVersions( [ $this->newVersion( sha1( $body ), strlen( $body ) ) ] );
+		$this->overrides[self::QUERY . '&prop=info&pageids=3'] = json_encode( [ 'query' => [ 'pages' => [
+			[ 'pageid' => 3, 'ns' => 0, 'title' => 'Not a file' ],
+		] ] ] );
+		$this->options = [ 'pageids' => '3' ];
+
+		$result = $this->import( $body, [] );
+
+		$this->assertSame( 0, $result->filesAdded );
+		$this->assertFalse( $this->getFile()->exists() );
+		$this->assertSame( 0, $this->getFileCheck( $result )->checked );
 	}
 
 	public function testFileIsUploadedWithItsOriginalTimeAndUploader(): void {

@@ -12,6 +12,7 @@ use Throwable;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_diff;
 use function array_filter;
+use function array_flip;
 use function array_keys;
 use function array_map;
 use function array_values;
@@ -28,13 +29,11 @@ use function wfTimestamp;
  */
 class RemoteImporter {
 
-	/** How many seconds before the time that was reached the next import starts, as edits do not arrive in order. */
-	private const int SYNC_OVERLAP = 86400;
-
 	/** @param Closure(int): void $sleep Waits for as many milliseconds as it is given. */
 	public function __construct(
 		private readonly Closure $sleep,
 		private readonly RemoteCredentialStore $credentialStore,
+		private readonly RemoteDeletedFileImporter $deletedFileImporter,
 		private readonly RemoteExtrasImporter $extrasImporter,
 		private readonly RemoteFileImporter $fileImporter,
 		private readonly RemoteIdMap $idMap,
@@ -153,6 +152,8 @@ class RemoteImporter {
 		$skipped = 0;
 		$latest = '';
 		$unsupported = [];
+
+		$pageIds = $remote->options->pageIds ? array_flip( $remote->options->pageIds ) : null;
 
 		$batches = $pagesDone ?
 			[] :
@@ -325,9 +326,9 @@ class RemoteImporter {
 
 		$filesAdded = 0;
 		$filesSkipped = 0;
+		$fileTotal = max( $info->files, $filesDone, 1 );
 		if ( $info->files > 0 ) {
 			$filesBefore = $this->syncState->get( $source, $target, RemoteSyncKind::Files );
-			$fileTotal = max( $info->files, $filesDone, 1 );
 			$files = $this->fileImporter->import(
 				$fetcher,
 				$info->apiUrl,
@@ -357,11 +358,35 @@ class RemoteImporter {
 			$onBatch( $fileTotal, $fileTotal );
 		}
 
+		// The files that were deleted come after the others, as what is wanted of a wiki is the files that it has.
+		$deletedFiles = new RemoteDeletedFilesResult( 0, 0, 0 );
+		if ( $remote->options->deleted ) {
+			$imported = $this->deletedFileImporter->import(
+				$fetcher,
+				$info->apiUrl,
+				$userNames,
+				function () use ( $onBatch, $shouldStop, $fileTotal ): void {
+					$onBatch( $fileTotal, $fileTotal );
+
+					if ( $shouldStop !== null && $shouldStop() ) {
+						throw new RemoteTimeLimitReached( $fileTotal );
+					}
+				}
+			);
+
+			$deletedFiles = new RemoteDeletedFilesResult(
+				$imported['added'],
+				$imported['skipped'],
+				$imported['missing']
+			);
+		}
+
 		return new RemoteImportResult(
 			$added,
 			$skipped,
 			$deletedAdded,
 			$deletedSkipped,
+			$deletedFiles,
 			$filesAdded,
 			$filesSkipped,
 			$logsAdded,
@@ -369,7 +394,15 @@ class RemoteImporter {
 			$replay,
 			$extras,
 			$unsupported,
-			$this->verifier->verify( $fetcher, $info, $source, $target ),
+			$this->verifier->verify(
+				$fetcher,
+				$info,
+				$remote,
+				$target,
+				$preserveIds,
+				$userNames,
+				$shouldStop
+			),
 			$resumedFrom
 		);
 	}
@@ -463,12 +496,7 @@ class RemoteImporter {
 
 	/** The time to start reading from, as the wiki writes a time, a little before the time that was reached. */
 	private function getStart( ?string $reached ): ?string {
-		if ( $reached === null ) {
-			return null;
-		}
-
-		$start = max( 0, (int)wfTimestamp( TimestampFormat::UNIX, $reached ) - self::SYNC_OVERLAP );
-		return (string)wfTimestamp( TimestampFormat::ISO_8601, $start );
+		return RemoteSyncTime::getStart( $reached );
 	}
 
 	/**

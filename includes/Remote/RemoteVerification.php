@@ -12,12 +12,10 @@ final readonly class RemoteVerification {
 	 * @param int $revisionsImported How many edits this wiki has from it, of pages that exist and that were deleted.
 	 * @param int $pagesExpected How many pages the wiki says it has.
 	 * @param int $pagesImported How many pages this wiki has from it.
-	 * @param int $filesExpected How many files the wiki lists.
-	 * @param int $filesPresent How many of those files this wiki has.
-	 * @param int $sampled How many edits were compared with the ones on the wiki.
-	 * @param int $matched How many of those are the same, in time and text.
-	 * @param list<string> $mismatches What differed, for the first few that did.
-	 * @param string $error Why the check could not be finished, or empty if it was.
+	 * @param int $filesExpected How many files the wiki says it has.
+	 * @param int $filesPresent How many files this wiki has.
+	 * @param list<RemoteCheckResult> $checks What was compared one by one, for each kind of content.
+	 * @param string $error Why the counts could not be read, or empty if they were.
 	 */
 	public function __construct(
 		public int $revisionsExpected,
@@ -26,9 +24,7 @@ final readonly class RemoteVerification {
 		public int $pagesImported,
 		public int $filesExpected,
 		public int $filesPresent,
-		public int $sampled,
-		public int $matched,
-		public array $mismatches,
+		public array $checks,
 		public string $error,
 	) {
 	}

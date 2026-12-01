@@ -254,4 +254,93 @@ class RemoteRevisionReaderTest extends MediaWikiUnitTestCase {
 
 		$this->fail( 'The failure was hidden' );
 	}
+
+	/** @param array<string, string|int> $params */
+	private function getQueryUrl( array $params ): string {
+		$defaults = [ 'action' => 'query', 'format' => 'json', 'formatversion' => 2 ];
+		return self::API . '?' . http_build_query( $defaults + $params );
+	}
+
+	public function testEditsAreReadWithoutTheirTextToBeCompared(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getQueryUrl( [
+				'list' => 'allrevisions',
+				'arvdir' => 'newer',
+				'arvlimit' => 'max',
+				'arvprop' => 'ids|timestamp|sha1',
+				'arvstart' => '2020-01-01T00:00:00Z',
+				'arvnamespace' => '0|2',
+			] ) => json_encode( [ 'query' => [ 'allrevisions' => [ [
+				'pageid' => 4,
+				'title' => 'Page',
+				'revisions' => [
+					[ 'revid' => 10, 'timestamp' => '2020-01-02T00:00:00Z', 'sha1' => 'aa' ],
+					[ 'revid' => 11, 'timestamp' => '2020-01-03T00:00:00Z', 'sha1hidden' => true ],
+					[ 'timestamp' => '2020-01-04T00:00:00Z' ],
+				],
+			] ] ] ] ),
+		] );
+
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array(
+			$reader->readHeaders( $fetcher, self::API, '2020-01-01T00:00:00Z', [ 0, 2 ] ),
+			false
+		);
+
+		$this->assertSame( [ [
+			[ 'id' => 10, 'pageId' => 4, 'title' => 'Page', 'timestamp' => '2020-01-02T00:00:00Z', 'sha1' => 'aa' ],
+			[ 'id' => 11, 'pageId' => 4, 'title' => 'Page', 'timestamp' => '2020-01-03T00:00:00Z', 'sha1' => '' ],
+		] ], $batches );
+	}
+
+	public function testEditsOfDeletedPagesAreReadWithoutTheirText(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getQueryUrl( [
+				'list' => 'alldeletedrevisions',
+				'adrdir' => 'newer',
+				'adrlimit' => 'max',
+				'adrprop' => 'ids|timestamp|sha1',
+			] ) => json_encode( [ 'query' => [ 'alldeletedrevisions' => [ [
+				'pageid' => 8,
+				'title' => 'Gone',
+				'revisions' => [ [ 'revid' => 20, 'timestamp' => '2019-01-01T00:00:00Z', 'sha1' => 'bb' ] ],
+			] ] ] ] ),
+		] );
+
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+		$batches = iterator_to_array( $reader->readDeletedHeaders( $fetcher, self::API, [] ), false );
+
+		$this->assertSame( [ 20 ], array_map( static fn ( array $header ): int => $header['id'], $batches[0] ) );
+	}
+
+	public function testEditsAreReadByTheirIdsOldestFirst(): void {
+		$fetcher = new FakeRemoteFetcher( [
+			$this->getQueryUrl( [
+				'prop' => 'revisions',
+				'revids' => '31|30',
+				'rvprop' => 'ids|flags|timestamp|user|comment|content|contentmodel|sha1|tags',
+				'rvslots' => '*',
+			] ) => json_encode( [ 'query' => [ 'pages' => [
+				$this->newPage( 3, [ 31 ] ),
+				[
+					'pageid' => 3,
+					'ns' => 0,
+					'title' => 'Page 3',
+					'revisions' => [ [
+						'revid' => 30,
+						'timestamp' => '2019-12-31T00:00:00Z',
+						'slots' => [ 'main' => [ 'contentmodel' => 'wikitext', 'content' => 'Before' ] ],
+					] ],
+				],
+			] ] ] ),
+		] );
+
+		$reader = new RemoteRevisionReader( new RemoteWikiClient( $fetcher ) );
+		$revisions = $reader->readByIds( $fetcher, self::API, [ 31, 30 ] );
+
+		$this->assertSame(
+			[ 30, 31 ],
+			array_map( static fn ( RemoteRevision $revision ): int => $revision->id, $revisions )
+		);
+	}
 }
