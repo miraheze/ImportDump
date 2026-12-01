@@ -22,8 +22,8 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\TimestampFormat;
-use function Wikimedia\base_convert;
 use function wfTimestamp;
+use function Wikimedia\base_convert;
 
 /** Puts an edit of the wiki that is imported into this wiki, as a page and an edit of it. */
 class RemoteRevisionWriter {

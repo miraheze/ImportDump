@@ -11,7 +11,6 @@ use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteIdType;
 use Miraheze\RequestImport\Remote\RemoteImporter;
-use Miraheze\RequestImport\Remote\RemoteImportResult;
 use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Tests\Unit\Remote\FakeRemoteFetcher;
