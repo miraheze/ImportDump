@@ -21,8 +21,12 @@ use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteCredentialStore;
 use Miraheze\RequestImport\Remote\RemoteFetcher;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
+use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
+use Miraheze\RequestImport\Remote\RemoteRevisionReader;
+use Miraheze\RequestImport\Remote\RemoteRevisionWriter;
+use Miraheze\RequestImport\Remote\RemoteTitleMapper;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
@@ -150,6 +154,14 @@ return [
 			$services->get( 'RequestImport.TargetStateProvider' )
 		);
 	},
+	'RequestImport.RemoteCredentialStore' => static function (
+		MediaWikiServices $services
+	): RemoteCredentialStore {
+		return new RemoteCredentialStore(
+			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.CredentialCipher' )
+		);
+	},
 	'RequestImport.RemoteFetcher' => static function ( MediaWikiServices $services ): RemoteFetcher {
 		return new HttpRemoteFetcher(
 			$services->getHttpRequestFactory(),
@@ -161,16 +173,26 @@ return [
 			false
 		);
 	},
-	'RequestImport.RemoteCredentialStore' => static function (
-		MediaWikiServices $services
-	): RemoteCredentialStore {
-		return new RemoteCredentialStore(
-			$services->get( 'RequestImport.CredentialCipher' ),
-			$services->getConnectionProvider()
-		);
-	},
 	'RequestImport.RemoteIdMap' => static function ( MediaWikiServices $services ): RemoteIdMap {
 		return new RemoteIdMap( $services->getConnectionProvider() );
+	},
+	'RequestImport.RemoteImporter' => static function ( MediaWikiServices $services ): RemoteImporter {
+		return new RemoteImporter(
+			$services->get( 'RequestImport.RemoteCredentialStore' ),
+			$services->get( 'RequestImport.RemoteIdMap' ),
+			new RemoteRevisionReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
+			new RemoteRevisionWriter(
+				$services->getChangeTagsStore(),
+				$services->getConnectionProvider(),
+				$services->getContentHandlerFactory(),
+				$services->getRevisionStore(),
+				$services->getSlotRoleRegistry(),
+				$services->getUserFactory(),
+				$services->getWikiPageFactory()
+			),
+			new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() ),
+			$services->get( 'RequestImport.RemoteWikiClient' )
+		);
 	},
 	'RequestImport.RemoteRequestStore' => static function ( MediaWikiServices $services ): RemoteRequestStore {
 		return new RemoteRequestStore( $services->getConnectionProvider() );
@@ -180,8 +202,8 @@ return [
 	): RemoteRequestSubmitter {
 		return new RemoteRequestSubmitter(
 			$services->getConnectionProvider(),
-			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.PreflightChecker' ),
+			$services->get( 'RequestImport.RemoteCredentialStore' ),
 			$services->get( 'RequestImport.RemoteRequestStore' ),
 			new ServiceOptions(
 				RemoteRequestSubmitter::CONSTRUCTOR_OPTIONS,

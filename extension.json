@@ -74,6 +74,7 @@
 				"RequestImport.Config",
 				"RequestImport.Heartbeat",
 				"RequestImport.HookRunner",
+				"RequestImport.RemoteImporter",
 				"RequestImport.RequestManager",
 				"JobQueueGroupFactory",
 				"WikiImporterFactory"

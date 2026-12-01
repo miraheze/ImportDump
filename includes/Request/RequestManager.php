@@ -6,7 +6,6 @@ namespace Miraheze\RequestImport\Request;
 
 use Closure;
 use Generator;
-use LogicException;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Interwiki\InterwikiLookup;
 use MediaWiki\JobQueue\JobQueueGroupFactory;
@@ -1103,7 +1102,13 @@ class RequestManager {
 	}
 
 	public function hasImported(): bool {
-		return $this->getType() === RequestType::Xml && ( $this->getStage()?->hasImported() ?? false );
+		$stage = $this->getStage();
+		if ( $this->getType() === RequestType::Remote ) {
+			// Pages are added while the wiki is read, so they are already there during that stage.
+			return $stage !== null && $stage->getPosition() >= RequestStage::Import->getPosition();
+		}
+
+		return $this->getType() === RequestType::Xml && ( $stage?->hasImported() ?? false );
 	}
 
 	/** @return list<RequestStage> The stages that this request goes through, in order. */
@@ -1556,10 +1561,6 @@ class RequestManager {
 	}
 
 	public function executeJob( string $username ): void {
-		if ( $this->getType() === RequestType::Remote ) {
-			throw new LogicException( 'A wiki cannot be imported from its address yet.' );
-		}
-
 		$jobName = $this->getType() === RequestType::Images ? ImportImagesJob::JOB_NAME : ImportXmlJob::JOB_NAME;
 		$this->jobQueueGroupFactory->makeJobQueueGroup( $this->getTarget() )->push(
 			new JobSpecification(

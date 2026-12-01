@@ -72,6 +72,11 @@ class ApiRequestImportPreflight extends ApiBase {
 	/** @inheritDoc */
 	public function getAllowedParams(): array {
 		return [
+			'password' => [
+				ParamValidator::PARAM_TYPE => 'string',
+				ParamValidator::PARAM_DEFAULT => '',
+				ParamValidator::PARAM_SENSITIVE => true,
+			],
 			'target' => [
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => true,
@@ -83,11 +88,6 @@ class ApiRequestImportPreflight extends ApiBase {
 			'username' => [
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_DEFAULT => '',
-			],
-			'password' => [
-				ParamValidator::PARAM_TYPE => 'string',
-				ParamValidator::PARAM_DEFAULT => '',
-				ParamValidator::PARAM_SENSITIVE => true,
 			],
 		];
 	}
