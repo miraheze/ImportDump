@@ -19,7 +19,7 @@ use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Maintenance\FakeMaintenance;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\LinkCache;
 use MediaWiki\Permissions\UltimateAuthority;
 use MediaWiki\SiteStats\SiteStatsInit;
 use MediaWiki\Title\Title;
@@ -119,6 +119,7 @@ class ImportXmlJob extends Job {
 		private readonly RemoteImporter $remoteImporter,
 		private readonly RequestManager $requestManager,
 		private readonly JobQueueGroupFactory $jobQueueGroupFactory,
+		private readonly LinkCache $linkCache,
 		private readonly WikiImporterFactory $wikiImporterFactory,
 	) {
 		parent::__construct( self::JOB_NAME, $params );
@@ -405,7 +406,7 @@ class ImportXmlJob extends Job {
 
 	/** Lets go of what the page and link caches hold, which grows with each page that is written. */
 	private function releaseMemory(): void {
-		MediaWikiServices::getInstance()->getLinkCache()->clear();
+		$this->linkCache->clear();
 		Title::clearCaches();
 		gc_collect_cycles();
 	}
