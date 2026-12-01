@@ -4,8 +4,9 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Remote;
 
+use DateTime;
+use Wikimedia\Timestamp\ConvertibleTimestamp;
 use Wikimedia\Timestamp\TimestampFormat;
-use function gmdate;
 use function max;
 use function wfTimestamp;
 
@@ -25,7 +26,8 @@ final class RemoteSyncTime {
 		}
 
 		$start = max( 0, (int)wfTimestamp( TimestampFormat::UNIX, $reached ) - self::OVERLAP );
-		// Not wfTimestamp, which takes the time 0 to be no time at all and gives the time now.
-		return gmdate( 'Y-m-d\TH:i:s\Z', $start );
+		// A time that is 0 is taken to be no time, and to be now, when it is given as a number or as text. A
+		// date object is not, so the epoch is given as one.
+		return new ConvertibleTimestamp( new DateTime( "@$start" ) )->getTimestamp( TimestampFormat::ISO_8601 );
 	}
 }
