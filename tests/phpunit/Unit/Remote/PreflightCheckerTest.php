@@ -127,6 +127,12 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 			'without a version' => [ 'CC-BY-SA', true ],
 			'with a version' => [ 'CC BY-SA 4.0', true ],
 			'older version' => [ 'cc-by-sa 3.0', true ],
+			'full name' => [ 'Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)', true ],
+			'full name without the short one' => [ 'Creative Commons Attribution-ShareAlike 4.0 International', true ],
+			'full name of an older version' => [ 'Creative Commons Attribution-ShareAlike 3.0 Unported', true ],
+			'full name, attribution only' => [ 'Creative Commons Attribution 4.0 International', false ],
+			'non commercial' => [ 'Creative Commons Attribution-NonCommercial-ShareAlike 3.0', false ],
+			'short non commercial' => [ 'CC BY-NC-SA 3.0', false ],
 			'attribution only' => [ 'CC-BY 4.0', false ],
 			'another license' => [ 'All rights reserved', false ],
 		];
@@ -179,10 +185,10 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testLicenseWithOnlyANameIsRefused(): void {
-		$result = $this->check( $this->newInfo( '', 'CC BY-SA 4.0', 1, 1, 1 ), self::TARGET );
+		$result = $this->check( $this->newInfo( '', 'Our own terms', 1, 1, 1 ), self::TARGET );
 
 		$this->assertSame( PreflightProblemKind::LicenseNotAllowed, $result->problems[0]->kind );
-		$this->assertSame( [ 'CC BY-SA 4.0', self::TARGET ], $result->problems[0]->params );
+		$this->assertSame( [ 'Our own terms', self::TARGET ], $result->problems[0]->params );
 	}
 
 	public function testMissingLicenseIsRefused(): void {
