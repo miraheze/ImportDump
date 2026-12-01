@@ -168,6 +168,9 @@ class RemoteIdMap {
 	/**
 	 * Forgets IDs, as what they stood for is not what it was any more.
 	 *
+	 * @param string $source
+	 * @param string $target
+	 * @param RemoteIdType $type
 	 * @param list<int> $remoteIds The IDs on the imported wiki.
 	 */
 	public function forget( string $source, string $target, RemoteIdType $type, array $remoteIds ): void {

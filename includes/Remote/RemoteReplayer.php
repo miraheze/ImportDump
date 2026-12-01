@@ -214,8 +214,11 @@ class RemoteReplayer {
 	}
 
 	/**
+	 * @param RemoteReplayRun $run
+	 * @param int $pageId
+	 * @param Title $to
 	 * @param list<int> $chain The pages that are waiting for the title of the one that is placed.
-	 * @param array<int, Title> $parked The pages that were put aside to break a circle, and where they go.
+	 * @param array<int, Title> &$parked The pages that were put aside to break a circle, and where they go.
 	 */
 	private function place( RemoteReplayRun $run, int $pageId, Title $to, array $chain, array &$parked ): void {
 		$other = $this->localPages->findId( $to );
@@ -229,8 +232,11 @@ class RemoteReplayer {
 	/**
 	 * Makes a title free by sending the page that has it to where the imported wiki has it.
 	 *
+	 * @param RemoteReplayRun $run
+	 * @param int $pageId
+	 * @param Title $at
 	 * @param list<int> $chain
-	 * @param array<int, Title> $parked
+	 * @param array<int, Title> &$parked
 	 */
 	private function clear( RemoteReplayRun $run, int $pageId, Title $at, array $chain, array &$parked ): void {
 		$destination = $this->findDestination( $run, $pageId );
@@ -297,6 +303,7 @@ class RemoteReplayer {
 	}
 
 	/**
+	 * @param RemoteReplayRun $run
 	 * @param list<RemoteRevision> $revisions
 	 * @param array<int, int> $live The edits that this wiki has, by the ID that they have on the imported wiki.
 	 * @throws Throwable Whatever stopped an edit from being written, once the batch is ended.
