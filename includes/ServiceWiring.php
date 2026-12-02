@@ -131,7 +131,7 @@ return [
 	},
 	'RequestImport.ExtensionNames' => static function ( MediaWikiServices $services ): ExtensionNames {
 		return new ExtensionNames(
-			$services->getObjectCacheFactory()->getLocalClusterInstance(),
+			$services->getWANObjectCache(),
 			new ServiceOptions(
 				ExtensionNames::CONSTRUCTOR_OPTIONS,
 				$services->getMainConfig()
