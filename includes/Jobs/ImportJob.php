@@ -114,7 +114,7 @@ abstract class ImportJob extends Job {
 	/**
 	 * Gives a job the chance to handle what stopped it without it being a failure.
 	 *
-	 * @param Throwable $t
+	 * @param Throwable $t What stopped the job. @phan-unused-param
 	 * @return bool Whether it was handled, which leaves the request as it is.
 	 */
 	protected function handleInterruption( Throwable $t ): bool {

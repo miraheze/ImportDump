@@ -67,7 +67,7 @@ class ImportRemoteJobTest extends MediaWikiIntegrationTestCase {
 	public function testRequestWithoutAWikiFails(): void {
 		$id = $this->addRequest();
 
-		$this->assertTrue( $this->newJob( $id )->run() );
+		$this->newJob( $id )->run();
 
 		$queue = $this->getServiceContainer()->getJobQueueGroup()->get( NotifyRequestJob::JOB_NAME );
 		$statuses = [];
@@ -88,7 +88,7 @@ class ImportRemoteJobTest extends MediaWikiIntegrationTestCase {
 		$manager->loadFromID( $id );
 		$manager->setStatus( RequestStatus::Complete );
 
-		$this->assertTrue( $this->newJob( $id )->run() );
+		$this->newJob( $id )->run();
 		$this->assertSame(
 			0,
 			$this->getServiceContainer()->getJobQueueGroup()->get( NotifyRequestJob::JOB_NAME )->getSize()

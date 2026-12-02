@@ -336,7 +336,11 @@ return [
 				$client
 			),
 			$services->get( 'RequestImport.RemoteWikiCleaner' ),
-			$client
+			$client,
+			new ServiceOptions(
+				RemoteImporter::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			)
 		);
 	},
 	'RequestImport.RemoteRequestStore' => static function ( MediaWikiServices $services ): RemoteRequestStore {
