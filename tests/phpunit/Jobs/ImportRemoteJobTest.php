@@ -64,7 +64,7 @@ class ImportRemoteJobTest extends MediaWikiIntegrationTestCase {
 		return $job;
 	}
 
-	public function testRequestWithoutAWikiFails(): void {
+	public function testRequestWithoutAWikiStopsPartway(): void {
 		$id = $this->addRequest();
 
 		$this->newJob( $id )->run();
@@ -76,7 +76,7 @@ class ImportRemoteJobTest extends MediaWikiIntegrationTestCase {
 		}
 
 		$this->assertSame(
-			[ RequestStatus::InProgress, RequestStatus::Failed ],
+			[ RequestStatus::InProgress, RequestStatus::Partial ],
 			array_map( RequestStatus::from( ... ), array_column( $statuses, 'status' ) )
 		);
 	}
