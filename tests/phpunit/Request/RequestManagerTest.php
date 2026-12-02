@@ -221,6 +221,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$params = [];
 		foreach ( $rows as $row ) {
 			'@phan-var stdClass $row';
+			// @phan-suppress-next-line SecurityCheck-PHPSerializeInjection Read from the log table of this wiki
 			$params[$row->log_action] = LogEntryBase::extractParams( $row->log_params );
 		}
 

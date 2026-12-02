@@ -30,6 +30,7 @@ use const NS_FILE;
  * @group medium
  * @covers \Miraheze\RequestImport\Remote\RemoteFileImporter
  * @covers \Miraheze\RequestImport\Remote\RemoteFileReader
+ * @covers \Miraheze\RequestImport\Remote\RemoteFileVerifier
  * @covers \Miraheze\RequestImport\Remote\RemoteFileChecker
  * @covers \Miraheze\RequestImport\Remote\RemoteFileVersionHeader
  * @covers \Miraheze\RequestImport\Remote\RemoteVerifier

@@ -524,7 +524,7 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 			$this->newRevision( 903, '2020-02-01T00:00:00Z', $redirect ),
 		] );
 
-		$this->import(
+		$result = $this->import(
 			[ $left ],
 			[ $this->newLog( 'merge', 'merge', self::FIRST, [
 				'dest_ns' => 0,
@@ -541,6 +541,7 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 			null
 		);
 
+		$this->assertSame( 2, $result->replay->merged );
 		$this->assertSame( 3, $this->countRows( 'revision', 'rev_page', $second ) );
 		$this->assertSame( 1, $this->countRows( 'revision', 'rev_page', $first ) );
 		$this->assertSame( 'Other text', $this->getText( $this->getTitle( self::SECOND ) ) );

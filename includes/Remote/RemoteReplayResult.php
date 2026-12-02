@@ -12,12 +12,14 @@ final readonly class RemoteReplayResult {
 	 * @param int $archived How many pages were deleted here, as they were deleted there.
 	 * @param int $restored How many edits were taken out of the archive, as they were restored there.
 	 * @param int $protections How many restrictions were put on pages and titles again.
+	 * @param int $merged How many edits were put on another page, as their history was merged there.
 	 */
 	public function __construct(
 		public int $moved,
 		public int $archived,
 		public int $restored,
 		public int $protections,
+		public int $merged,
 	) {
 	}
 }

@@ -61,6 +61,7 @@ class RemoteDeletedFileImporter {
 		private readonly CommentStore $commentStore,
 		private readonly IConnectionProvider $connectionProvider,
 		private readonly RemoteFileReader $reader,
+		private readonly RemoteFileVerifier $fileVerifier,
 		private readonly RemoteUserResolver $userResolver,
 		private readonly RepoGroup $repoGroup,
 		private readonly ServiceOptions $options,
@@ -369,6 +370,12 @@ class RemoteDeletedFileImporter {
 			if ( $actual === false || !hash_equals( $actual, $expected ) ) {
 				return false;
 			}
+		}
+
+		// A file that is kept here can be restored, which makes it a file of the wiki, so it must pass what an
+		// upload has to pass.
+		if ( $this->fileVerifier->verify( $tempFile->getPath(), $extension ) === null ) {
+			return false;
 		}
 
 		$repo = $this->repoGroup->getLocalRepo();

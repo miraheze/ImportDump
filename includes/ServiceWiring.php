@@ -31,6 +31,7 @@ use Miraheze\RequestImport\Remote\RemoteFetcher;
 use Miraheze\RequestImport\Remote\RemoteFileChecker;
 use Miraheze\RequestImport\Remote\RemoteFileImporter;
 use Miraheze\RequestImport\Remote\RemoteFileReader;
+use Miraheze\RequestImport\Remote\RemoteFileVerifier;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteImporter;
 use Miraheze\RequestImport\Remote\RemoteInterwikiReader;
@@ -188,6 +189,14 @@ return [
 		$client = $services->get( 'RequestImport.RemoteWikiClient' );
 		$connectionProvider = $services->getConnectionProvider();
 		$fileReader = new RemoteFileReader( $client );
+		$fileVerifier = new RemoteFileVerifier(
+			$services->getMimeAnalyzer(),
+			new ServiceOptions(
+				RemoteFileVerifier::CONSTRUCTOR_OPTIONS,
+				$services->getMainConfig()
+			),
+			$services->getUploadVerification()
+		);
 		$idMap = $services->get( 'RequestImport.RemoteIdMap' );
 		$syncState = new RemoteSyncState( $connectionProvider );
 		$titleMapper = new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() );
@@ -215,6 +224,10 @@ return [
 			$services->getContentHandlerFactory(),
 			$userResolver,
 			$services->getRevisionStore(),
+			new ServiceOptions(
+				RemoteRevisionWriter::CONSTRUCTOR_OPTIONS,
+				$services->getMainConfig()
+			),
 			$services->getSlotRoleRegistry(),
 			$services->getWikiPageFactory()
 		);
@@ -239,6 +252,7 @@ return [
 				$services->getCommentStore(),
 				$connectionProvider,
 				$fileReader,
+				$fileVerifier,
 				$userResolver,
 				$services->getRepoGroup(),
 				new ServiceOptions(
@@ -261,16 +275,15 @@ return [
 				$connectionProvider,
 				$services->getMimeAnalyzer(),
 				$fileReader,
+				$fileVerifier,
 				$userResolver,
 				$services->getRepoGroup(),
 				new ServiceOptions(
 					RemoteFileImporter::CONSTRUCTOR_OPTIONS,
-					$services->get( 'RequestImport.Config' ),
-					$services->getMainConfig()
+					$services->get( 'RequestImport.Config' )
 				),
 				$services->get( 'RequestImport.TempFSFileFactory' ),
-				$services->getTitleFactory(),
-				$services->getUploadVerification()
+				$services->getTitleFactory()
 			),
 			$idMap,
 			$logReader,
@@ -323,7 +336,11 @@ return [
 				$client
 			),
 			$services->get( 'RequestImport.RemoteWikiCleaner' ),
-			$client
+			$client,
+			new ServiceOptions(
+				RemoteImporter::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			)
 		);
 	},
 	'RequestImport.RemoteRequestStore' => static function ( MediaWikiServices $services ): RemoteRequestStore {

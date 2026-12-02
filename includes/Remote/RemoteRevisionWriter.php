@@ -6,7 +6,9 @@ namespace Miraheze\RequestImport\Remote;
 
 use MediaWiki\ChangeTags\ChangeTagsStore;
 use MediaWiki\CommentStore\CommentStoreComment;
+use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Content\IContentHandlerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionRecord;
@@ -20,6 +22,7 @@ use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\TimestampFormat;
 use function max;
+use function strlen;
 use function wfTimestamp;
 use const CONTENT_MODEL_TEXT;
 
@@ -41,15 +44,21 @@ class RemoteRevisionWriter {
 	/** @var array<string, RemotePageState> What is known about the pages that the batch wrote to, by title. */
 	private array $pages = [];
 
+	public const array CONSTRUCTOR_OPTIONS = [
+		MainConfigNames::MaxArticleSize,
+	];
+
 	public function __construct(
 		private readonly ChangeTagsStore $changeTagsStore,
 		private readonly IConnectionProvider $connectionProvider,
 		private readonly IContentHandlerFactory $contentHandlerFactory,
 		private readonly RemoteUserResolver $userResolver,
 		private readonly RevisionStore $revisionStore,
+		private readonly ServiceOptions $options,
 		private readonly SlotRoleRegistry $slotRoleRegistry,
 		private readonly WikiPageFactory $wikiPageFactory,
 	) {
+		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
 	/**
@@ -502,6 +511,16 @@ class RemoteRevisionWriter {
 		return null;
 	}
 
+	/** The most bytes that the text of a page can have here, which is what a save is limited to. */
+	public function getMaxBytes(): int {
+		return (int)$this->options->get( MainConfigNames::MaxArticleSize ) * 1024;
+	}
+
+	/** Whether the text of the edit is bigger than a page can be here, so that the edit cannot be written. */
+	public function isTooLarge( RemoteRevision $revision ): bool {
+		return strlen( $revision->slots['main']['content'] ?? '' ) > $this->getMaxBytes();
+	}
+
 	/**
 	 * Names what of an edit this wiki cannot keep, because the content model or the slot is not defined here.
 	 * The edit can still be made without a slot, but not without the content model of its main slot.
@@ -557,6 +576,15 @@ class RemoteRevisionWriter {
 
 			try {
 				$content = $handler->unserializeContent( $slot['content'], $format );
+				// An edit that is bigger than what the wiki lets a page be is not written, as it is not by a save.
+				if ( $content->getSize() > $this->getMaxBytes() ) {
+					if ( $role === 'main' ) {
+						return null;
+					}
+
+					continue;
+				}
+
 				if ( !$content->isValid() ) {
 					// Kept as plain text, as an edit that is not valid for its model cannot be saved.
 					$content = $this->contentHandlerFactory

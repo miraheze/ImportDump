@@ -89,11 +89,12 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertNotContains( RequestStage::Files, $xml );
 
 		$remote = RequestStage::forType( RequestType::Remote );
-		$this->assertCount( 13, $remote );
-		$this->assertSame( [ RequestStage::Download, RequestStage::Namespaces ], array_slice( $remote, 0, 2 ) );
+		$this->assertCount( 12, $remote );
+		$this->assertNotContains( RequestStage::Download, $remote );
+		$this->assertSame( [ RequestStage::Namespaces, RequestStage::Import ], array_slice( $remote, 0, 2 ) );
 		$this->assertContains( RequestStage::Files, $remote );
-		$this->assertSame( RequestStage::SiteStats, $remote[8] );
-		$this->assertSame( RequestStage::DeletedFiles, $remote[7] );
+		$this->assertSame( RequestStage::SiteStats, $remote[7] );
+		$this->assertSame( RequestStage::DeletedFiles, $remote[6] );
 		$this->assertNotContains( RequestStage::Logs, $xml );
 	}
 

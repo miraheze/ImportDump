@@ -45,7 +45,7 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 			0,
 			20,
 			2,
-			new RemoteReplayResult( 3, 2, 14, 5 ),
+			new RemoteReplayResult( 3, 2, 14, 5, 9 ),
 			new RemoteExtrasResult( 2, 1, 3, 4, 6, 7 ),
 			[ 'model:Scribunto' => 12, 'slot:thing' => 40 ],
 			$notices,
@@ -108,7 +108,8 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 
 		$this->assertStringContainsString( 'That one had reached 2020-01-02 03:04:05 UTC.', $report );
 		$this->assertStringContainsString(
-			'Later changes: 3 pages moved, 2 pages deleted, 14 edits restored, 5 protections put on again',
+			'Later changes: 3 pages moved, 2 pages deleted, 14 edits restored, ' .
+				'9 edits merged into other pages, 5 protections put on again',
 			$report
 		);
 	}
