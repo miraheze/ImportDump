@@ -76,12 +76,13 @@ class RemoteUserReaderTest extends MediaWikiUnitTestCase {
 			$base . '&meta=siteinfo&siprop=usergroups' => json_encode( [
 				'query' => [ 'usergroups' => [ [ 'name' => 'sysop' ], [ 'name' => 'bot' ], [ 'rights' => [] ] ] ],
 			] ),
+			// An address is matched by its start, so the one that goes on has to come first.
+			$base . '&list=allusers&augroup=sysop&aulimit=50&aufrom=Bob&continue=-%7C%7C' => json_encode( [
+				'query' => [ 'allusers' => [ [ 'userid' => 6, 'name' => 'Bob' ] ] ],
+			] ),
 			$base . '&list=allusers&augroup=sysop&aulimit=50' => json_encode( [
 				'continue' => [ 'aufrom' => 'Bob', 'continue' => '-||' ],
 				'query' => [ 'allusers' => [ [ 'userid' => 5, 'name' => 'Alice' ] ] ],
-			] ),
-			$base . '&list=allusers&augroup=sysop&aulimit=50&aufrom=Bob&continue=-%7C%7C' => json_encode( [
-				'query' => [ 'allusers' => [ [ 'userid' => 6, 'name' => 'Bob' ] ] ],
 			] ),
 		] );
 

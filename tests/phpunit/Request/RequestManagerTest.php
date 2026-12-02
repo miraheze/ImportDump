@@ -233,6 +233,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [
 			'4::requestTarget' => 'requestimporttest',
 			'5:request-link:requestID' => 1,
+			'6::requestSource' => 'https://requestimporttest.com',
 		], $params['started'] );
 	}
 
