@@ -72,7 +72,8 @@ class ExtensionNames {
 
 					return $keys;
 				}
-			)->fetch();
+			)
+			->fetch();
 
 		return $this->messageKeys;
 	}
