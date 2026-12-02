@@ -28,6 +28,7 @@ use function array_values;
 use function base64_decode;
 use function bin2hex;
 use function http_build_query;
+use function implode;
 use function iterator_to_array;
 use function json_encode;
 use function ltrim;
@@ -1215,7 +1216,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/** @return array<string, mixed> */
-	private function newRemoteWriter( string $name = 'RemoteWriter', array $groups = [] ): array {
+	private function newRemoteWriter( string $name, array $groups ): array {
 		return [
 			'userid' => 5,
 			'name' => $name,
@@ -1238,7 +1239,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testAccountsAreNotMadeUnlessAskedFor(): void {
-		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteWriter', [] ) ] );
 		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
 
 		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
@@ -1247,13 +1248,16 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testAccountsAreMadeForTheUsersThatDidSomething(): void {
-		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteWriter', [] ) ] );
 		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
 		$this->assertTrue( $user->isRegistered() );
 		$this->assertSame( 42, $user->getEditCount() );
-		$this->assertSame( '20190506070809', $user->getRegistration() );
+		$this->assertSame(
+			'20190506070809',
+			$this->getServiceContainer()->getUserRegistrationLookup()->getRegistration( $user )
+		);
 
 		// What the user did is theirs, and a user that is not one stays as it was.
 		$this->assertSame( $user->getId(), $this->getActorUser( 'RemoteWriter' ) );
@@ -1278,7 +1282,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$factory = $this->getServiceContainer()->getUserFactory();
 		$factory->newFromName( 'RemoteWriter' )?->addToDatabase();
 
-		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteWriter', [] ) ] );
 		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$local = $factory->newFromName( 'RemoteWriter' );
@@ -1313,10 +1317,10 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testAccountThatNobodyTookOverGetsTheNameThatTheUserHasNow(): void {
-		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteWriter', [] ) ] );
 		$this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
-		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteRenamed' ) ] );
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteRenamed', [] ) ] );
 		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$factory = $this->getServiceContainer()->getUserFactory();
@@ -1326,7 +1330,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testAccountThatWasTakenOverKeepsItsName(): void {
-		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteWriter', [] ) ] );
 		$this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
@@ -1337,7 +1341,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			->caller( __METHOD__ )
 			->execute();
 
-		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteRenamed' ) ] );
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteRenamed', [] ) ] );
 		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$this->assertTrue(
@@ -1378,8 +1382,12 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$manager = $this->getServiceContainer()->getUserGroupManager();
 
 		// One edited, and one did nothing but still had the group.
-		$this->assertContains( 'bot', $manager->getUserGroups( $factory->newFromName( 'RemoteWriter' ) ) );
-		$this->assertContains( 'bot', $manager->getUserGroups( $factory->newFromName( 'RemoteBot' ) ) );
+		$writer = $factory->newFromName( 'RemoteWriter' );
+		$bot = $factory->newFromName( 'RemoteBot' );
+		$this->assertNotNull( $writer );
+		$this->assertNotNull( $bot );
+		$this->assertContains( 'bot', $manager->getUserGroups( $writer ) );
+		$this->assertContains( 'bot', $manager->getUserGroups( $bot ) );
 		$this->assertContains(
 			'2 accounts were made for the users, and what 1 names did was credited to them.',
 			$result->notices
@@ -1400,6 +1408,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
+		$this->assertNotNull( $user );
 		$this->assertNotContains( 'bot', $this->getServiceContainer()->getUserGroupManager()->getUserGroups( $user ) );
 		$this->assertContains(
 			'1 accounts were made for the users, and what 1 names did was credited to them.',
@@ -1459,7 +1468,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		];
 
 		$users = [
-			$this->newRemoteWriter(),
+			$this->newRemoteWriter( 'RemoteWriter', [] ),
 			[ 'userid' => 11, 'name' => 'BlockedOnly', 'registration' => '2021-01-01T00:00:00Z', 'editcount' => 0 ],
 			[ 'userid' => 12, 'name' => 'PartialUser', 'registration' => '2021-01-01T00:00:00Z', 'editcount' => 0 ],
 		];
