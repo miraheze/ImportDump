@@ -72,7 +72,7 @@ class ImportRemoteJob extends ImportJob {
 	}
 
 	/** @inheritDoc */
-	protected function import(): bool {
+	protected function import(): true {
 		$limit = $this->getTimeLimit();
 		$this->deadline = $limit > 0 ? time() + $limit : 0;
 		$this->memoryLimit = wfShorthandToInteger( (string)ini_get( 'memory_limit' ), 0 );
