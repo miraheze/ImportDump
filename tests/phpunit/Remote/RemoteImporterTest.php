@@ -10,6 +10,7 @@ use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
+use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Remote\RemoteCheckResult;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteIdType;
@@ -65,6 +66,16 @@ use const NS_MAIN;
  * @covers \Miraheze\RequestImport\Remote\RemoteRevisionReader
  * @covers \Miraheze\RequestImport\Remote\RemoteSyncTime
  * @covers \Miraheze\RequestImport\Remote\RemoteVerifier
+ * @covers \Miraheze\RequestImport\Remote\RemoteBlock
+ * @covers \Miraheze\RequestImport\Remote\RemoteGroupGranter
+ * @covers \Miraheze\RequestImport\Remote\RemoteImportLogger
+ * @covers \Miraheze\RequestImport\Remote\RemoteStubUserNames
+ * @covers \Miraheze\RequestImport\Remote\RemoteUser
+ * @covers \Miraheze\RequestImport\Remote\RemoteUserChecker
+ * @covers \Miraheze\RequestImport\Remote\RemoteUserImporter
+ * @covers \Miraheze\RequestImport\Remote\RemoteUserReader
+ * @covers \Miraheze\RequestImport\Remote\RemoteUserResolver
+ * @covers \Miraheze\RequestImport\Claim\StubAccounts
  */
 class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
@@ -1192,5 +1203,366 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
 
 		$this->assertSame( [], $result->notices );
+	}
+
+	/**
+	 * @param list<array<string, mixed>> $users
+	 * @return array<string, string> What the address of the users answers with, which is also what is asked for by
+	 *  their IDs and for the members of a group.
+	 */
+	private function newUserResponses( array $users ): array {
+		return [ self::QUERY . '&list=users' => json_encode( [ 'query' => [ 'users' => $users ] ] ) ];
+	}
+
+	/** @return array<string, mixed> */
+	private function newRemoteWriter( string $name = 'RemoteWriter', array $groups = [] ): array {
+		return [
+			'userid' => 5,
+			'name' => $name,
+			'registration' => '2019-05-06T07:08:09Z',
+			'editcount' => 42,
+			'groupmemberships' => array_map(
+				static fn ( string $group ): array => [ 'group' => $group, 'expiry' => 'infinity' ],
+				$groups
+			),
+		];
+	}
+
+	private function getActorUser( string $name ): int {
+		return (int)$this->getDb()->newSelectQueryBuilder()
+			->select( 'actor_user' )
+			->from( 'actor' )
+			->where( [ 'actor_name' => $name ] )
+			->caller( __METHOD__ )
+			->fetchField();
+	}
+
+	public function testAccountsAreNotMadeUnlessAskedFor(): void {
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		[ $result ] = $this->import( $this->newPages(), [], 3, [] );
+
+		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
+		$this->assertFalse( $user->isRegistered() );
+		$this->assertSame( [], $result->notices );
+	}
+
+	public function testAccountsAreMadeForTheUsersThatDidSomething(): void {
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
+		$this->assertTrue( $user->isRegistered() );
+		$this->assertSame( 42, $user->getEditCount() );
+		$this->assertSame( '20190506070809', $user->getRegistration() );
+
+		// What the user did is theirs, and a user that is not one stays as it was.
+		$this->assertSame( $user->getId(), $this->getActorUser( 'RemoteWriter' ) );
+		$this->assertSame( 0, $this->getActorUser( '192.0.2.1' ) );
+		$this->assertSame( 0, $this->getActorUser( 'remote>RemoteWriter' ) );
+
+		$map = $this->getServiceContainer()->getService( 'RequestImport.RemoteIdMap' );
+		'@phan-var RemoteIdMap $map';
+		$this->assertSame( $user->getId(), $map->get( self::API, WikiMap::getCurrentWikiId(), RemoteIdType::User, 5 ) );
+
+		$this->assertContains(
+			'1 accounts were made for the users, and what 1 names did was credited to them.',
+			$result->notices
+		);
+
+		$check = $this->getCheck( $result, 'Account names' );
+		$this->assertSame( 1, $check->checked );
+		$this->assertSame( 0, $check->problems );
+	}
+
+	public function testNameThatAUserHasHereGetsTheSuffix(): void {
+		$factory = $this->getServiceContainer()->getUserFactory();
+		$factory->newFromName( 'RemoteWriter' )?->addToDatabase();
+
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$local = $factory->newFromName( 'RemoteWriter' );
+		$this->assertTrue( $local?->isRegistered() );
+		$this->assertSame( 0, $this->getActorUser( 'RemoteWriter' ) );
+
+		$stub = $factory->newFromName( 'RemoteWriter@conflict', 'none' );
+		$this->assertTrue( $stub?->isRegistered() );
+		$this->assertSame( $stub->getId(), $this->getActorUser( 'RemoteWriter@conflict' ) );
+		$this->assertContains(
+			'1 names are used by a user here, so their accounts have @conflict after the name.',
+			$result->notices
+		);
+
+		// An account that waits for the name is not a problem.
+		$this->assertSame( 0, $this->getCheck( $result, 'Account names' )->problems );
+	}
+
+	public function testNameOfAUserThatIsGoneKeepsThePrefix(): void {
+		$this->overrides = $this->newUserResponses( [ [ 'name' => 'RemoteWriter', 'missing' => true ] ] );
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
+		$this->assertFalse( $user->isRegistered() );
+		$this->assertSame( 0, $this->getActorUser( 'remote>RemoteWriter' ) );
+		$this->assertContains(
+			'1 names are not of a user of the imported wiki any more, or are hidden, so what they did keeps ' .
+				'the prefix.',
+			$result->notices
+		);
+		$this->assertSame( 0, $this->getCheck( $result, 'Account names' )->checked );
+	}
+
+	public function testAccountThatNobodyTookOverGetsTheNameThatTheUserHasNow(): void {
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		$this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteRenamed' ) ] );
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$factory = $this->getServiceContainer()->getUserFactory();
+		$this->assertTrue( $factory->newFromName( 'RemoteRenamed' )->isRegistered() );
+		$this->assertFalse( $factory->newFromName( 'RemoteWriter' )->isRegistered() );
+		$this->assertSame( 1, $this->getCheck( $result, 'Account names' )->repaired );
+	}
+
+	public function testAccountThatWasTakenOverKeepsItsName(): void {
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter() ] );
+		$this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
+		$this->getDb()->newUpdateQueryBuilder()
+			->update( 'user' )
+			->set( [ 'user_password' => ':pbkdf2:sha512:1:1:a:b' ] )
+			->where( [ 'user_id' => $user->getId() ] )
+			->caller( __METHOD__ )
+			->execute();
+
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteRenamed' ) ] );
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$this->assertTrue(
+			$this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' )->isRegistered()
+		);
+		$check = $this->getCheck( $result, 'Account names' );
+		$this->assertSame( 0, $check->repaired );
+		$this->assertSame( 0, $check->problems );
+	}
+
+	public function testGroupsAreGivenToTheAccountsWhenAsked(): void {
+		$this->overrideConfigValues( [
+			ConfigNames::GroupsMode => 'import',
+			ConfigNames::Groups => [ 'bot' ],
+		] );
+
+		$this->overrides = $this->newUserResponses( [
+			$this->newRemoteWriter( 'RemoteWriter', [ 'bot' ] ),
+			[
+				'userid' => 9,
+				'name' => 'RemoteBot',
+				'registration' => '2020-01-01T00:00:00Z',
+				'editcount' => 0,
+				'groupmemberships' => [ [ 'group' => 'bot', 'expiry' => 'infinity' ] ],
+			],
+		] ) + [
+			self::QUERY . '&meta=siteinfo&siprop=usergroups' => json_encode( [
+				'query' => [ 'usergroups' => [ [ 'name' => 'bot' ], [ 'name' => 'sysop' ] ] ],
+			] ),
+			self::QUERY . '&list=allusers&augroup=bot' => json_encode( [
+				'query' => [ 'allusers' => [ [ 'userid' => 9, 'name' => 'RemoteBot' ] ] ],
+			] ),
+		];
+
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$factory = $this->getServiceContainer()->getUserFactory();
+		$manager = $this->getServiceContainer()->getUserGroupManager();
+
+		// One edited, and one did nothing but still had the group.
+		$this->assertContains( 'bot', $manager->getUserGroups( $factory->newFromName( 'RemoteWriter' ) ) );
+		$this->assertContains( 'bot', $manager->getUserGroups( $factory->newFromName( 'RemoteBot' ) ) );
+		$this->assertContains(
+			'2 accounts were made for the users, and what 1 names did was credited to them.',
+			$result->notices
+		);
+		$this->assertContains( '2 groups were given to the accounts that were made.', $result->notices );
+
+		$count = $this->getDb()->newSelectQueryBuilder()
+			->select( '1' )
+			->from( 'logging' )
+			->where( [ 'log_type' => 'rights' ] )
+			->caller( __METHOD__ )
+			->fetchRowCount();
+		$this->assertSame( 2, $count );
+	}
+
+	public function testNoGroupsAreGivenWithoutAMode(): void {
+		$this->overrides = $this->newUserResponses( [ $this->newRemoteWriter( 'RemoteWriter', [ 'bot' ] ) ] );
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
+
+		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
+		$this->assertNotContains( 'bot', $this->getServiceContainer()->getUserGroupManager()->getUserGroups( $user ) );
+		$this->assertContains(
+			'1 accounts were made for the users, and what 1 names did was credited to them.',
+			$result->notices
+		);
+	}
+
+	/** @return array<string, string> */
+	private function newBlockResponses( bool $hiddenToo ): array {
+		$base = [ 'by' => 'RemoteAdmin', 'expiry' => 'infinity' ];
+
+		$blocks = [
+			$base + [
+				'user' => 'RemoteWriter',
+				'userid' => 5,
+				'timestamp' => '2024-01-01T00:00:00Z',
+				'reason' => 'Spam',
+				'nocreate' => true,
+				'autoblock' => true,
+			],
+			$base + [
+				'user' => 'BlockedOnly',
+				'userid' => 11,
+				'timestamp' => '2024-01-02T00:00:00Z',
+				'reason' => 'No edits',
+			],
+			$base + [
+				'user' => '198.51.100.7',
+				'timestamp' => '2024-01-03T00:00:00Z',
+				'reason' => 'Address',
+				'anononly' => true,
+			],
+			$base + [ 'user' => '203.0.113.0/24', 'timestamp' => '2024-01-04T00:00:00Z', 'reason' => 'Range' ],
+			$base + [
+				'user' => 'PartialUser',
+				'userid' => 12,
+				'timestamp' => '2024-01-05T00:00:00Z',
+				'reason' => 'Part',
+				'partial' => true,
+				'restrictions' => [ 'namespaces' => [ 0 ], 'actions' => [ 'upload', 'unknown' ] ],
+			],
+			$base + [
+				'user' => 'HiddenUser',
+				'userid' => 13,
+				'timestamp' => '2024-01-06T00:00:00Z',
+				'reason' => 'Hidden',
+				'hidden' => true,
+			],
+			[
+				'user' => 'ExpiredUser',
+				'userid' => 14,
+				'by' => 'RemoteAdmin',
+				'timestamp' => '2000-01-01T00:00:00Z',
+				'expiry' => '2001-01-01T00:00:00Z',
+			],
+			[ 'user' => '#12345', 'automatic' => true, 'timestamp' => '2024-01-07T00:00:00Z', 'expiry' => 'infinity' ],
+		];
+
+		$users = [
+			$this->newRemoteWriter(),
+			[ 'userid' => 11, 'name' => 'BlockedOnly', 'registration' => '2021-01-01T00:00:00Z', 'editcount' => 0 ],
+			[ 'userid' => 12, 'name' => 'PartialUser', 'registration' => '2021-01-01T00:00:00Z', 'editcount' => 0 ],
+		];
+
+		if ( $hiddenToo ) {
+			$users[] = [
+				'userid' => 13,
+				'name' => 'HiddenUser',
+				'registration' => '2021-01-01T00:00:00Z',
+				'editcount' => 0,
+			];
+		}
+
+		return $this->newUserResponses( $users ) + [
+			self::QUERY . '&list=blocks' => json_encode( [ 'query' => [ 'blocks' => $blocks ] ] ),
+		];
+	}
+
+	public function testBlocksAreCopiedToUsersAddressesAndRanges(): void {
+		$this->overrides = $this->newBlockResponses( false );
+		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true, 'blocks' => true ], 3, [] );
+
+		$factory = $this->getServiceContainer()->getUserFactory();
+		$store = $this->getServiceContainer()->getDatabaseBlockStore();
+
+		$block = $store->newFromTarget( $factory->newFromName( 'RemoteWriter' ) );
+		$this->assertNotNull( $block );
+		$this->assertTrue( $block->isCreateAccountBlocked() );
+		$this->assertTrue( $block->isAutoblocking() );
+		$this->assertTrue( $block->isSitewide() );
+		$this->assertSame( 'Spam', $block->getReasonComment()->text );
+		$this->assertSame( 'infinity', $block->getExpiry() );
+		$this->assertSame( '20240101000000', $block->getTimestamp() );
+
+		$address = $store->newFromTarget( '198.51.100.7' );
+		$this->assertNotNull( $address );
+		$this->assertFalse( $address->isHardblock() );
+		$this->assertNotNull( $store->newFromTarget( '203.0.113.0/24' ) );
+
+		// A user that did nothing else but was blocked has an account for the block.
+		$this->assertTrue( $factory->newFromName( 'BlockedOnly' )->isRegistered() );
+		$this->assertNotNull( $store->newFromTarget( $factory->newFromName( 'BlockedOnly' ) ) );
+
+		$partial = $store->newFromTarget( $factory->newFromName( 'PartialUser' ) );
+		$this->assertNotNull( $partial );
+		$this->assertFalse( $partial->isSitewide() );
+		$this->assertCount( 2, $partial->getRestrictions() );
+
+		// What hides the name needs the deleted things, and what is over or automatic cannot be copied.
+		$this->assertFalse( $factory->newFromName( 'HiddenUser' )->isRegistered() );
+		$this->assertFalse( $factory->newFromName( 'ExpiredUser' )->isRegistered() );
+
+		$this->assertContains(
+			'5 blocks were copied and 3 were left out, as they were over, hid the name of a user without the ' .
+				'deleted things being imported, or were of a user that cannot have an account.',
+			$result->notices
+		);
+		$this->assertStringContainsString(
+			'accounts were made for users that were blocked',
+			implode( "\n", $result->notices )
+		);
+	}
+
+	public function testBlocksAreOnlyCopiedOnceAndBlocksThatHideTheNameWithTheDeletedThings(): void {
+		$this->overrides = $this->newBlockResponses( true );
+		$this->import( $this->newPages(), [ 'stubusers' => true, 'blocks' => true, 'deleted' => true ], 3, [] );
+		[ $result ] = $this->import(
+			$this->newPages(),
+			[ 'stubusers' => true, 'blocks' => true, 'deleted' => true ],
+			3,
+			[]
+		);
+
+		$factory = $this->getServiceContainer()->getUserFactory();
+		$hidden = $this->getServiceContainer()->getDatabaseBlockStore()
+			->newFromTarget( $factory->newFromName( 'HiddenUser' ) );
+
+		$this->assertNotNull( $hidden );
+		$this->assertTrue( $hidden->getHideName() );
+
+		// The second time has nothing to add, and nothing is added twice.
+		$this->assertContains(
+			'0 blocks were copied and 2 were left out, as they were over, hid the name of a user without the ' .
+				'deleted things being imported, or were of a user that cannot have an account.',
+			$result->notices
+		);
+	}
+
+	public function testBlocksOfUsersWithoutAccountsAreLeftOutWhenNoAccountsAreMade(): void {
+		$this->overrides = $this->newBlockResponses( false );
+		[ $result ] = $this->import( $this->newPages(), [ 'blocks' => true ], 3, [] );
+
+		$factory = $this->getServiceContainer()->getUserFactory();
+		$store = $this->getServiceContainer()->getDatabaseBlockStore();
+
+		$this->assertNull( $store->newFromTarget( $factory->newFromName( 'RemoteWriter' ) ) );
+		$this->assertNotNull( $store->newFromTarget( '198.51.100.7' ) );
+		$this->assertNotNull( $store->newFromTarget( '203.0.113.0/24' ) );
+		$this->assertFalse( $factory->newFromName( 'BlockedOnly' )->isRegistered() );
+		$this->assertContains(
+			'2 blocks were copied and 6 were left out, as they were over, hid the name of a user without the ' .
+				'deleted things being imported, or were of a user that cannot have an account.',
+			$result->notices
+		);
 	}
 }
