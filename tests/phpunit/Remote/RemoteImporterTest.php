@@ -1287,8 +1287,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$local = $factory->newFromName( 'RemoteWriter' );
-		$this->assertTrue( $local?->isRegistered() );
-		$this->assertSame( 0, $this->getActorUser( 'RemoteWriter' ) );
+		$this->assertNotNull( $local );
+		$this->assertTrue( $local->isRegistered() );
+		$this->assertSame( $local->getId(), $this->getActorUser( 'RemoteWriter' ) );
 
 		$stub = $factory->newFromName( 'RemoteWriter@conflict', 'none' );
 		$this->assertTrue( $stub?->isRegistered() );

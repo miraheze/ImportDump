@@ -131,6 +131,7 @@ class RemoteUserImporter {
 
 			$pairs = [];
 			$accounts = [];
+			$fresh = [];
 			foreach ( array_keys( $actors ) as $actorId ) {
 				$remoteUser = $remoteUsers[$names[$actorId]] ?? null;
 				if ( $remoteUser === null ) {
@@ -161,6 +162,7 @@ class RemoteUserImporter {
 
 					$pairs[$remoteUser->id] = $user->getId();
 					$known[$remoteUser->id] = $user->getId();
+					$fresh[$actorId] = true;
 					$result['created']++;
 					if ( $user->getName() !== $remoteUser->name ) {
 						$result['suffixed']++;
@@ -178,7 +180,7 @@ class RemoteUserImporter {
 			$this->idMap->setMany( $source, $target, RemoteIdType::User, $pairs );
 
 			foreach ( $accounts as $actorId => $user ) {
-				if ( $this->convertActor( $actorId, $actors[$actorId], $user ) ) {
+				if ( $this->convertActor( $actorId, $actors[$actorId], $user, isset( $fresh[$actorId] ) ) ) {
 					$result['converted']++;
 					continue;
 				}
@@ -455,9 +457,23 @@ class RemoteUserImporter {
 		return $actors;
 	}
 
-	/** Makes what was credited to a name with the prefix be credited to the account. */
-	private function convertActor( int $actorId, string $actorName, User $user ): bool {
+	/**
+	 * Makes what was credited to a name with the prefix be credited to the account.
+	 *
+	 * @param bool $fresh Whether the account was made just now, so the actor that making it added has nothing
+	 *  credited to it and is replaced by the one that is converted.
+	 */
+	private function convertActor( int $actorId, string $actorName, User $user, bool $fresh ): bool {
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
+		if ( $fresh ) {
+			$dbw->newDeleteQueryBuilder()
+				->deleteFrom( 'actor' )
+				->where( [ 'actor_user' => $user->getId() ] )
+				->andWhere( $dbw->expr( 'actor_id', '!=', $actorId ) )
+				->caller( __METHOD__ )
+				->execute();
+		}
+
 		$exists = $dbw->newSelectQueryBuilder()
 			->select( '1' )
 			->from( 'actor' )
