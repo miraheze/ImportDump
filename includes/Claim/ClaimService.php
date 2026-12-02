@@ -26,7 +26,6 @@ use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
 use function array_chunk;
-use function base64_encode;
 use function hash_hmac;
 use function is_array;
 use function is_string;
