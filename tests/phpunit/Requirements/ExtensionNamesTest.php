@@ -9,7 +9,7 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\MainConfigNames;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\Requirements\ExtensionNames;
-use Wikimedia\ObjectCache\HashBagOStuff;
+use Wikimedia\ObjectCache\WANObjectCache;
 use function file_put_contents;
 use function json_encode;
 use function mkdir;
@@ -28,7 +28,7 @@ class ExtensionNamesTest extends MediaWikiIntegrationTestCase {
 		$this->addExtension( $directory, 'Unnamed', [] );
 
 		return new ExtensionNames(
-			new HashBagOStuff(),
+			WANObjectCache::newEmpty(),
 			new ServiceOptions( ExtensionNames::CONSTRUCTOR_OPTIONS, [
 				MainConfigNames::ExtensionDirectory => $directory,
 				MainConfigNames::StyleDirectory => $this->getNewTempDirectory(),
