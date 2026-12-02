@@ -256,7 +256,7 @@
 			"class": "Miraheze\\RequestImport\\Hooks\\Handlers\\Main",
 			"services": [
 				"ConnectionProvider",
-				"MainConfig"
+				"RequestImport.Config"
 			]
 		},
 		"Notifications": {

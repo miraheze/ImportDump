@@ -18,7 +18,12 @@ use function array_merge;
 /** @covers \Miraheze\RequestImport\Remote\RemoteGroupGranter */
 class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 
-	/** @param array<string, mixed> $extra */
+	/**
+	 * @param string $mode
+	 * @param list<string> $allowed
+	 * @param list<string> $privileged
+	 * @param array<string, mixed> $extra
+	 */
 	private function newGranter(
 		string $mode,
 		array $allowed,

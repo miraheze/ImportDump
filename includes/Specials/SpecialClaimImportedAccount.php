@@ -185,7 +185,10 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		}
 	}
 
-	/** @param array<string, mixed> $data */
+	/**
+	 * @param ClaimTarget $target
+	 * @param array<string, mixed> $data
+	 */
 	private function claim( ClaimTarget $target, array $data ): Status|string|bool {
 		if ( $data['password'] !== $data['confirmpassword'] ) {
 			return 'requestimport-claim-error-password-mismatch';

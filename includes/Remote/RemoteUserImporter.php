@@ -77,6 +77,7 @@ class RemoteUserImporter {
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
 	 * @param string $apiUrl The address of the API to read.
 	 * @param string $source The address that the wiki was asked for with, which its accounts are remembered by.
+	 * @param string $target The database name of the wiki that is imported into.
 	 * @param string $userPrefix The prefix of the names of users that are not on this wiki.
 	 * @param callable(int, int): void $onBatch Called after each batch, with how many names are done.
 	 * @return array{
@@ -108,7 +109,12 @@ class RemoteUserImporter {
 		$last = 0;
 		$done = 0;
 
-		while ( $actors = $this->getPrefixedActors( $userPrefix, $last ) ) {
+		while ( true ) {
+			$actors = $this->getPrefixedActors( $userPrefix, $last );
+			if ( !$actors ) {
+				break;
+			}
+
 			$last = max( array_keys( $actors ) );
 			$names = array_map(
 				static fn ( string $actor ): string => substr( $actor, strlen( $userPrefix ) + 1 ),
@@ -213,8 +219,12 @@ class RemoteUserImporter {
 	 * Those that are here already are left alone.
 	 *
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl The address of the API to read.
+	 * @param string $source The address that the wiki was asked for with, which its accounts are remembered by.
+	 * @param string $target The database name of the wiki that is imported into.
 	 * @param array<int, array{name: string, canonical: string, content: bool}> $namespaces The namespaces of the
 	 *  imported wiki, by their IDs.
+	 * @param ExternalUserNames $userNames What the names of the users that blocked are turned into.
 	 * @param bool $hidden Whether the blocks that hide the name of the user are copied.
 	 * @param bool $makeUsers Whether a user that is blocked, and has no account, is given one.
 	 * @param callable(int, int): void $onBatch Called after each batch, with how many blocks are done.
@@ -480,6 +490,7 @@ class RemoteUserImporter {
 	}
 
 	/**
+	 * @param RemoteBlock $block
 	 * @param array<int, array{name: string, canonical: string, content: bool}> $namespaces
 	 * @return list<PageRestriction|NamespaceRestriction|ActionRestriction>
 	 */
@@ -545,6 +556,9 @@ class RemoteUserImporter {
 	/**
 	 * Makes an account for each of the users that does not have one.
 	 *
+	 * @param string $apiUrl The address of the API of the imported wiki.
+	 * @param string $source The address that the wiki was asked for with, which its accounts are remembered by.
+	 * @param string $target The database name of the wiki that is imported into.
 	 * @param list<RemoteUser> $remoteUsers
 	 * @param bool $giveGroups Whether the groups that they had are given to the accounts that are made.
 	 * @return array{users: array<int, User>, created: int, suffixed: int, granted: int} The accounts, by the IDs that

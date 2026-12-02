@@ -140,7 +140,9 @@ class RemoteGroupGranter {
 	/**
 	 * Gives the groups that can be given, and writes each to the rights log with the wiki that it is from.
 	 *
+	 * @param User $user
 	 * @param list<string> $groups Groups of the imported wiki.
+	 * @param string $apiUrl The address of the API of the imported wiki.
 	 * @return list<string> The groups that were given.
 	 */
 	public function grant( User $user, array $groups, string $apiUrl ): array {

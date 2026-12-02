@@ -215,6 +215,8 @@ class ClaimService {
 	/**
 	 * Gives the account a password, and a name if the one that it has is taken by a global account.
 	 *
+	 * @param ClaimTarget $target
+	 * @param string $password
 	 * @param string $newName The name that the account gets, which is only used if it needs a new one.
 	 * @return StatusValue With the name of the account as value if it is good.
 	 */

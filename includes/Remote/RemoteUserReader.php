@@ -28,6 +28,7 @@ class RemoteUserReader {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl The address of the API to read.
 	 * @param list<string> $names
 	 * @return array<string, RemoteUser> By the name that the wiki gives them. A name that is not of a user, or that is
 	 *  hidden, is left out.
@@ -56,6 +57,7 @@ class RemoteUserReader {
 
 	/**
 	 * @param RemoteFetcher $fetcher What to read the wiki with, which is logged in if that is needed.
+	 * @param string $apiUrl The address of the API to read.
 	 * @param list<int> $ids
 	 * @return array<int, string> The names that the users have now, by their IDs. An ID that is not of a user is left
 	 *  out.

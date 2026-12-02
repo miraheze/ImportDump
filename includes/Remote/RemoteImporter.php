@@ -655,11 +655,9 @@ class RemoteImporter {
 
 	/**
 	 * @param list<string> &$notices
-	 * @param ?array{
-	 *  created: int, converted: int, kept: int, missing: int, conflicts: int, renamed: int, granted: int,
-	 *  suffixed: int
-	 * } $accounts
-	 * @param ?array{added: int, skipped: int, created: int} $blocks
+	 * @param ?array<string, int> $accounts How many accounts were made, converted, kept and so on, by the name of the
+	 *  count.
+	 * @param ?array<string, int> $blocks How many blocks were added and skipped, and accounts made for them.
 	 */
 	private function addAccountNotice( array &$notices, ?array $accounts, ?array $blocks ): void {
 		if ( $accounts !== null ) {
@@ -680,10 +678,8 @@ class RemoteImporter {
 
 	/**
 	 * @param list<string> &$notices
-	 * @param array{
-	 *  created: int, converted: int, kept: int, missing: int, conflicts: int, renamed: int, granted: int,
-	 *  suffixed: int
-	 * } $accounts
+	 * @param array<string, int> $accounts How many accounts were made, converted, kept and so on, by the name of the
+	 *  count.
 	 */
 	private function addAccountCounts( array &$notices, array $accounts ): void {
 		$notices[] = number_format( $accounts['created'] ) . ' accounts were made for the users, and what ' .
