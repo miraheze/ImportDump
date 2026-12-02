@@ -1252,6 +1252,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $this->newPages(), [ 'stubusers' => true ], 3, [] );
 
 		$user = $this->getServiceContainer()->getUserFactory()->newFromName( 'RemoteWriter' );
+		$this->assertNotNull( $user );
 		$this->assertTrue( $user->isRegistered() );
 		$this->assertSame( 42, $user->getEditCount() );
 		$this->assertSame(
