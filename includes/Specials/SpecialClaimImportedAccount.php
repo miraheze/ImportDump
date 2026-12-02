@@ -31,21 +31,6 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		parent::__construct( 'ClaimImportedAccount' );
 	}
 
-	/** @inheritDoc */
-	public function isListed(): bool {
-		return $this->claimService->hasClaimable();
-	}
-
-	/** @inheritDoc */
-	public function doesWrites(): bool {
-		return true;
-	}
-
-	/** @inheritDoc */
-	protected function getGroupName(): string {
-		return 'login';
-	}
-
 	/**
 	 * @param ?string $subPage The name to fill in, if the link has one.
 	 * @throws ErrorPageError
@@ -60,7 +45,7 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		$out->disallowUserJs();
 
 		$user = $this->getUser();
-		if ( $user->isRegistered() && !$user->isTemp() ) {
+		if ( $user->isNamed() ) {
 			throw new ErrorPageError( 'claimimportedaccount', 'requestimport-claim-error-loggedin' );
 		}
 
@@ -144,7 +129,7 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		], $this->getContext() )
 			->setFormIdentifier( 'token' )
 			->setSubmitTextMsg( 'requestimport-claim-token-button' )
-			->setSubmitCallback( static fn (): bool => false )
+			->setSubmitCallback( static fn (): false => false )
 			->show();
 	}
 
@@ -174,7 +159,10 @@ class SpecialClaimImportedAccount extends SpecialPage {
 
 		$form = HTMLForm::factory( 'ooui', $fields, $this->getContext() )
 			->setFormIdentifier( 'claim' )
-			->setSubmitCallback( fn ( array $data ) => $this->claim( $target, $data ) );
+			->setSubmitCallback(
+				fn ( array $data ): Status|string|bool =>
+					$this->claim( $target, $data )
+			);
 
 		// The form checks the token of the edit before it takes over the account.
 		$result = $form->show();
@@ -201,5 +189,20 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		);
 
 		return $result->isGood() ? Status::newGood( $result->getValue() ) : Status::wrap( $result );
+	}
+
+	/** @inheritDoc */
+	public function isListed(): bool {
+		return $this->claimService->hasClaimable();
+	}
+
+	/** @inheritDoc */
+	public function doesWrites(): true {
+		return true;
+	}
+
+	/** @inheritDoc */
+	protected function getGroupName(): string {
+		return 'login';
 	}
 }
