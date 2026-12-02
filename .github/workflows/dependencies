@@ -1,6 +1,9 @@
 AbuseFilter:
   branch: auto
   repo: auto
+CentralAuth:
+  branch: auto
+  repo: auto
 Echo:
   branch: auto
   repo: auto
