@@ -140,15 +140,15 @@
 
 	// The files that have a field for them. The archive of images is not always there.
 	function getFields() {
-		const names = [ { name: 'UploadFile', type: config.type } ];
+		const names = [ { name: 'UploadFile', key: 'UploadFileKey', type: config.type } ];
 		if ( config.images ) {
-			names.push( { name: 'UploadImages', type: 'images' } );
+			names.push( { name: 'UploadImages', key: 'UploadImagesFileKey', type: 'images' } );
 		}
 
 		return names.map( ( field ) => ( {
 			type: field.type,
 			$file: $( 'input[name="wp' + field.name + '"]' ),
-			$key: $( 'input[name="wp' + field.name + 'FileKey"]' )
+			$key: $( 'input[name="wp' + field.key + '"]' )
 		} ) ).filter( ( field ) => field.$file.length && field.$key.length );
 	}
 
