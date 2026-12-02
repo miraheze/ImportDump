@@ -67,6 +67,19 @@
 			],
 			"needsPage": false
 		},
+		"ImportRemoteJob": {
+			"class": "Miraheze\\RequestImport\\Jobs\\ImportRemoteJob",
+			"services": [
+				"ConnectionProvider",
+				"RequestImport.Config",
+				"RequestImport.Heartbeat",
+				"RequestImport.RemoteImporter",
+				"RequestImport.RequestManager",
+				"JobQueueGroupFactory",
+				"LinkCache"
+			],
+			"needsPage": false
+		},
 		"ImportXmlJob": {
 			"class": "Miraheze\\RequestImport\\Jobs\\ImportXmlJob",
 			"services": [
@@ -74,10 +87,8 @@
 				"RequestImport.Config",
 				"RequestImport.Heartbeat",
 				"RequestImport.HookRunner",
-				"RequestImport.RemoteImporter",
 				"RequestImport.RequestManager",
 				"JobQueueGroupFactory",
-				"LinkCache",
 				"WikiImporterFactory"
 			],
 			"needsPage": false

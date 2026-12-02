@@ -8,23 +8,17 @@ use InvalidArgumentException;
 use MediaWiki\CommentStore\CommentStore;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\FileRepo\RepoGroup;
-use MediaWiki\MainConfigNames;
-use MediaWiki\Upload\UploadVerification;
 use MediaWiki\User\ActorNormalization;
 use MediaWiki\User\ExternalUserNames;
-use MediaWiki\Utils\MWFileProps;
 use Miraheze\RequestImport\ConfigNames;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
-use Wikimedia\Mime\MimeAnalyzer;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Timestamp\TimestampFormat;
-use function array_map;
 use function array_values;
 use function dirname;
 use function hash_equals;
 use function html_entity_decode;
 use function http_build_query;
-use function in_array;
 use function is_int;
 use function is_string;
 use function ltrim;
@@ -60,26 +54,20 @@ class RemoteDeletedFileImporter {
 
 	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::RemoteMaxFileSize,
-		MainConfigNames::FileExtensions,
-		MainConfigNames::ProhibitedFileExtensions,
 	];
-
-	private readonly MWFileProps $fileProps;
 
 	public function __construct(
 		private readonly ActorNormalization $actorNormalization,
 		private readonly CommentStore $commentStore,
 		private readonly IConnectionProvider $connectionProvider,
-		MimeAnalyzer $mimeAnalyzer,
 		private readonly RemoteFileReader $reader,
+		private readonly RemoteFileVerifier $fileVerifier,
 		private readonly RemoteUserResolver $userResolver,
 		private readonly RepoGroup $repoGroup,
 		private readonly ServiceOptions $options,
 		private readonly TempFSFileFactory $tempFSFileFactory,
-		private readonly UploadVerification $uploadVerification,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
-		$this->fileProps = new MWFileProps( $mimeAnalyzer );
 	}
 
 	/**
@@ -386,12 +374,7 @@ class RemoteDeletedFileImporter {
 
 		// A file that is kept here can be restored, which makes it a file of the wiki, so it must pass what an
 		// upload has to pass.
-		$props = $this->fileProps->getPropsFromPath( $tempFile->getPath(), $extension );
-		if (
-			!$this->isAllowedExtension( $extension ) ||
-			$this->uploadVerification->detectVirus( $tempFile->getPath() ) ||
-			$this->uploadVerification->verifyFile( $tempFile->getPath(), $extension, $props ) !== true
-		) {
+		if ( $this->fileVerifier->verify( $tempFile->getPath(), $extension ) === null ) {
 			return false;
 		}
 
@@ -399,17 +382,6 @@ class RemoteDeletedFileImporter {
 		$repo->getBackend()->prepare( [ 'dir' => dirname( $path ), 'noAccess' => true, 'noListing' => true ] );
 
 		return $repo->quickImport( $tempFile->getPath(), $path )->isOK();
-	}
-
-	private function isAllowedExtension( string $extension ): bool {
-		if ( $extension === '' ) {
-			return false;
-		}
-
-		$allowed = array_map( strtolower( ... ), $this->options->get( MainConfigNames::FileExtensions ) );
-		$prohibited = array_map( strtolower( ... ), $this->options->get( MainConfigNames::ProhibitedFileExtensions ) );
-
-		return in_array( $extension, $allowed, true ) && !in_array( $extension, $prohibited, true );
 	}
 
 	/** The address of a deleted file in the folder of images, where the first three letters of its key are folders. */

@@ -6,12 +6,9 @@ namespace Miraheze\RequestImport\Remote;
 
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\FileRepo\RepoGroup;
-use MediaWiki\MainConfigNames;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
-use MediaWiki\Upload\UploadVerification;
 use MediaWiki\User\ExternalUserNames;
-use MediaWiki\Utils\MWFileProps;
 use Miraheze\RequestImport\ConfigNames;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use Wikimedia\Mime\MimeAnalyzer;
@@ -19,7 +16,6 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_map;
 use function hash_equals;
-use function in_array;
 use function intval;
 use function max;
 use function pathinfo;
@@ -41,25 +37,20 @@ class RemoteFileImporter {
 
 	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::RemoteMaxFileSize,
-		MainConfigNames::FileExtensions,
-		MainConfigNames::ProhibitedFileExtensions,
 	];
-
-	private readonly MWFileProps $fileProps;
 
 	public function __construct(
 		private readonly IConnectionProvider $connectionProvider,
 		private readonly MimeAnalyzer $mimeAnalyzer,
 		private readonly RemoteFileReader $reader,
+		private readonly RemoteFileVerifier $fileVerifier,
 		private readonly RemoteUserResolver $userResolver,
 		private readonly RepoGroup $repoGroup,
 		private readonly ServiceOptions $options,
 		private readonly TempFSFileFactory $tempFSFileFactory,
 		private readonly TitleFactory $titleFactory,
-		private readonly UploadVerification $uploadVerification,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
-		$this->fileProps = new MWFileProps( $mimeAnalyzer );
 	}
 
 	/**
@@ -156,7 +147,7 @@ class RemoteFileImporter {
 		}
 
 		$extension = strtolower( pathinfo( $version->name, PATHINFO_EXTENSION ) );
-		if ( !$this->isAllowedExtension( $extension ) ) {
+		if ( !$this->fileVerifier->isAllowedExtension( $extension ) ) {
 			return false;
 		}
 
@@ -192,12 +183,8 @@ class RemoteFileImporter {
 			return false;
 		}
 
-		if ( $this->uploadVerification->detectVirus( $path ) ) {
-			return false;
-		}
-
-		$props = $this->fileProps->getPropsFromPath( $path, $extension );
-		if ( $this->uploadVerification->verifyFile( $path, $extension, $props ) !== true ) {
+		$props = $this->fileVerifier->verify( $path, $extension );
+		if ( $props === null ) {
 			return false;
 		}
 
@@ -290,16 +277,5 @@ class RemoteFileImporter {
 	private function hasHash( string $path, string $sha1 ): bool {
 		$actual = sha1_file( $path );
 		return $actual !== false && hash_equals( $actual, str_pad( strtolower( $sha1 ), 40, '0', STR_PAD_LEFT ) );
-	}
-
-	private function isAllowedExtension( string $extension ): bool {
-		if ( $extension === '' ) {
-			return false;
-		}
-
-		$allowed = array_map( strtolower( ... ), $this->options->get( MainConfigNames::FileExtensions ) );
-		$prohibited = array_map( strtolower( ... ), $this->options->get( MainConfigNames::ProhibitedFileExtensions ) );
-
-		return in_array( $extension, $allowed, true ) && !in_array( $extension, $prohibited, true );
 	}
 }

@@ -27,6 +27,7 @@ use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Hooks\HookRunner;
 use Miraheze\RequestImport\Jobs\ImportImagesJob;
+use Miraheze\RequestImport\Jobs\ImportRemoteJob;
 use Miraheze\RequestImport\Jobs\ImportXmlJob;
 use Miraheze\RequestImport\Jobs\ProcessUploadJob;
 use Miraheze\RequestImport\Notifications\RequestNotification;
@@ -1582,7 +1583,11 @@ class RequestManager {
 	}
 
 	public function executeJob( string $username ): void {
-		$jobName = $this->getType() === RequestType::Images ? ImportImagesJob::JOB_NAME : ImportXmlJob::JOB_NAME;
+		$jobName = match ( $this->getType() ) {
+			RequestType::Images => ImportImagesJob::JOB_NAME,
+			RequestType::Remote => ImportRemoteJob::JOB_NAME,
+			default => ImportXmlJob::JOB_NAME,
+		};
 		$this->jobQueueGroupFactory->makeJobQueueGroup( $this->getTarget() )->push(
 			new JobSpecification(
 				$jobName,

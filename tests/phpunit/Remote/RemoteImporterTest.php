@@ -57,6 +57,7 @@ use const NS_MAIN;
  * @covers \Miraheze\RequestImport\Remote\RemoteExtrasChecker
  * @covers \Miraheze\RequestImport\Remote\RemoteFileChecker
  * @covers \Miraheze\RequestImport\Remote\RemoteFileReader
+ * @covers \Miraheze\RequestImport\Remote\RemoteFileVerifier
  * @covers \Miraheze\RequestImport\Remote\RemoteInterwikiWriter
  * @covers \Miraheze\RequestImport\Remote\RemoteRevisionChecker
  * @covers \Miraheze\RequestImport\Remote\RemoteRevisionReader
@@ -679,6 +680,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		[ $result ] = $this->import( $pages, [], 3, [] );
 
 		$this->assertGreaterThan( 0, $result->skipped );
+		$this->assertCount( 1, $result->notices );
+		$this->assertStringContainsString( 'were left out (1)', $result->notices[0] );
+		$this->assertStringContainsString( 'Remote import page (edit 900)', $result->notices[0] );
 		$this->assertSame( 'Second text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote import page' ) ) );
 	}
 

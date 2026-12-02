@@ -19,9 +19,11 @@ use function array_keys;
 use function array_map;
 use function array_values;
 use function count;
+use function implode;
 use function in_array;
 use function max;
 use function min;
+use function number_format;
 use function str_contains;
 use function wfTimestamp;
 
@@ -34,6 +36,9 @@ class RemoteImporter {
 	public const array CONSTRUCTOR_OPTIONS = [
 		ConfigNames::AssignKnownUsers,
 	];
+
+	/** How many of the edits that are too big are named in the report. */
+	private const int TOO_LARGE_EXAMPLES = 10;
 
 	/** @param Closure(int): void $sleep Waits for as many milliseconds as it is given. */
 	public function __construct(
@@ -162,6 +167,7 @@ class RemoteImporter {
 		$latest = '';
 		$unsupported = [];
 		$notices = [];
+		$tooLarge = [ 'count' => 0, 'examples' => [] ];
 
 		$pageIds = $remote->options->pageIds ? array_flip( $remote->options->pageIds ) : null;
 
@@ -207,6 +213,12 @@ class RemoteImporter {
 					$title = $this->titleMapper->map( $revision->namespace, $revision->title, $info->namespaces );
 					if ( $title instanceof Title ) {
 						$this->countUnsupported( $unsupported, $title, $revision );
+					}
+
+					if ( $title instanceof Title && $this->writer->isTooLarge( $revision ) ) {
+						$this->countTooLarge( $tooLarge, $title, $revision );
+						$skipped++;
+						continue;
 					}
 
 					$written = $title instanceof Title ?
@@ -267,9 +279,12 @@ class RemoteImporter {
 				$userNames,
 				$onBatch,
 				$unsupported,
+				$tooLarge,
 				$notices
 			) :
 			[ 0, 0 ];
+
+		$this->addTooLargeNotice( $notices, $tooLarge );
 
 		$logsAdded = 0;
 		$logsSkipped = 0;
@@ -461,6 +476,7 @@ class RemoteImporter {
 	 * @param ExternalUserNames $userNames
 	 * @param callable(int, int): void $onBatch
 	 * @param array<string, int> &$unsupported What cannot be kept, by name, which this adds to.
+	 * @param array{count: int, examples: list<string>} &$tooLarge The edits that are too big, which this adds to.
 	 * @param list<string> &$notices What was left out, which this adds to.
 	 * @return array{int, int} How many edits were put in the archive, and how many could not be.
 	 */
@@ -473,6 +489,7 @@ class RemoteImporter {
 		ExternalUserNames $userNames,
 		callable $onBatch,
 		array &$unsupported,
+		array &$tooLarge,
 		array &$notices
 	): array {
 		$added = 0;
@@ -508,6 +525,12 @@ class RemoteImporter {
 						$this->countUnsupported( $unsupported, $title, $revision );
 					}
 
+					if ( $title instanceof Title && $this->writer->isTooLarge( $revision ) ) {
+						$this->countTooLarge( $tooLarge, $title, $revision );
+						$skipped++;
+						continue;
+					}
+
 					$written = $title instanceof Title ?
 						$this->writer->writeDeleted( $title, $revision, $preserveIds, $userNames ) :
 						null;
@@ -536,6 +559,33 @@ class RemoteImporter {
 		}
 
 		return [ $added, $skipped ];
+	}
+
+	/** @param array{count: int, examples: list<string>} &$tooLarge */
+	private function countTooLarge( array &$tooLarge, Title $title, RemoteRevision $revision ): void {
+		$tooLarge['count']++;
+		if ( count( $tooLarge['examples'] ) < self::TOO_LARGE_EXAMPLES ) {
+			$tooLarge['examples'][] = $title->getPrefixedText() . ' (edit ' . $revision->id . ')';
+		}
+	}
+
+	/**
+	 * @param list<string> &$notices
+	 * @param array{count: int, examples: list<string>} $tooLarge
+	 */
+	private function addTooLargeNotice( array &$notices, array $tooLarge ): void {
+		if ( $tooLarge['count'] === 0 ) {
+			return;
+		}
+
+		$names = implode( ', ', $tooLarge['examples'] );
+		$more = $tooLarge['count'] - count( $tooLarge['examples'] );
+		if ( $more > 0 ) {
+			$names .= ', and ' . number_format( $more ) . ' more';
+		}
+
+		$notices[] = 'Edits bigger than the ' . number_format( $this->writer->getMaxBytes() / 1024 ) .
+			' KB that a page can be here were left out (' . number_format( $tooLarge['count'] ) . "): $names.";
 	}
 
 	/** @param array<string, int> &$unsupported */

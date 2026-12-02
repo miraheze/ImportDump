@@ -8,7 +8,7 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\ConfigNames;
-use Miraheze\RequestImport\Jobs\ImportXmlJob;
+use Miraheze\RequestImport\Jobs\ImportRemoteJob;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Request\RequestStatus;
@@ -97,9 +97,9 @@ class RequestManagerRemoteTest extends MediaWikiIntegrationTestCase {
 		$manager = $this->addRequest( RequestType::Remote, 0 );
 		$manager->executeJob( 'Importer' );
 
-		$job = $this->getServiceContainer()->getJobQueueGroup()->get( ImportXmlJob::JOB_NAME )->pop();
+		$job = $this->getServiceContainer()->getJobQueueGroup()->get( ImportRemoteJob::JOB_NAME )->pop();
 
-		$this->assertInstanceOf( ImportXmlJob::class, $job );
+		$this->assertInstanceOf( ImportRemoteJob::class, $job );
 		$this->assertSame( 'Importer', $job->getParams()['username'] );
 	}
 

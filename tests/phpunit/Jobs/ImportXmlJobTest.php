@@ -30,6 +30,7 @@ use function wfTempDir;
  * @group RequestImport
  * @group Database
  * @group medium
+ * @covers \Miraheze\RequestImport\Jobs\ImportJob
  * @covers \Miraheze\RequestImport\Jobs\ImportXmlJob
  */
 class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
@@ -234,10 +235,8 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 			$config,
 			$heartbeat,
 			$hookRunner,
-			$services->getService( 'RequestImport.RemoteImporter' ),
 			$this->getRequestManager( $id ),
 			$services->getJobQueueGroupFactory(),
-			$services->getLinkCache(),
 			$services->getWikiImporterFactory()
 		);
 
