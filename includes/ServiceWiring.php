@@ -8,9 +8,13 @@ use MediaWiki\Config\Config;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\AbuseFilter\AbuseFilterServices;
+use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
+use Miraheze\RequestImport\Claim\CentralAuthClaimer;
+use Miraheze\RequestImport\Claim\ClaimService;
+use Miraheze\RequestImport\Claim\StubAccounts;
 use Miraheze\RequestImport\Hooks\HookRunner;
 use Miraheze\RequestImport\Notifications\AttentionNotifier;
 use Miraheze\RequestImport\Progress\ImportHeartbeat;
@@ -32,8 +36,10 @@ use Miraheze\RequestImport\Remote\RemoteFileChecker;
 use Miraheze\RequestImport\Remote\RemoteFileImporter;
 use Miraheze\RequestImport\Remote\RemoteFileReader;
 use Miraheze\RequestImport\Remote\RemoteFileVerifier;
+use Miraheze\RequestImport\Remote\RemoteGroupGranter;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteImporter;
+use Miraheze\RequestImport\Remote\RemoteImportLogger;
 use Miraheze\RequestImport\Remote\RemoteInterwikiReader;
 use Miraheze\RequestImport\Remote\RemoteInterwikiWriter;
 use Miraheze\RequestImport\Remote\RemoteLocalPages;
@@ -52,6 +58,9 @@ use Miraheze\RequestImport\Remote\RemoteSyncState;
 use Miraheze\RequestImport\Remote\RemoteTargetPreparer;
 use Miraheze\RequestImport\Remote\RemoteTitleMapper;
 use Miraheze\RequestImport\Remote\RemoteUrlGuard;
+use Miraheze\RequestImport\Remote\RemoteUserChecker;
+use Miraheze\RequestImport\Remote\RemoteUserImporter;
+use Miraheze\RequestImport\Remote\RemoteUserReader;
 use Miraheze\RequestImport\Remote\RemoteUserResolver;
 use Miraheze\RequestImport\Remote\RemoteVerifier;
 use Miraheze\RequestImport\Remote\RemoteWikiCleaner;
@@ -77,6 +86,23 @@ use function wfMkdirParents;
 return [
 	'RequestImport.AttentionNotifier' => static function ( MediaWikiServices $services ): AttentionNotifier {
 		return new AttentionNotifier( $services->getNotificationService() );
+	},
+	'RequestImport.ClaimService' => static function ( MediaWikiServices $services ): ClaimService {
+		return new ClaimService(
+			ExtensionRegistry::getInstance()->isLoaded( 'CentralAuth' ) ? new CentralAuthClaimer() : null,
+			$services->getConnectionProvider(),
+			$services->get( 'RequestImport.RemoteGroupGranter' ),
+			$services->get( 'RequestImport.RemoteIdMap' ),
+			LoggerFactory::getInstance( 'RequestImport' ),
+			$services->get( 'RequestImport.RemoteWikiClient' ),
+			new RemoteUserReader( $services->get( 'RequestImport.RemoteWikiClient' ) ),
+			$services->getRenameUserFactory(),
+			(string)$services->getMainConfig()->get( MainConfigNames::SecretKey ),
+			$services->get( 'RequestImport.StubAccounts' ),
+			$services->getUserFactory(),
+			$services->getUserNameUtils(),
+			$services->getWANObjectCache()
+		);
 	},
 	'RequestImport.Config' => static function ( MediaWikiServices $services ): Config {
 		return $services->getConfigFactory()->makeConfig( 'RequestImport' );
@@ -182,6 +208,18 @@ return [
 			false
 		);
 	},
+	'RequestImport.RemoteGroupGranter' => static function ( MediaWikiServices $services ): RemoteGroupGranter {
+		return new RemoteGroupGranter(
+			$services->getMainConfig(),
+			$services->getGroupPermissionsLookup(),
+			$services->get( 'RequestImport.HookRunner' ),
+			new ServiceOptions(
+				RemoteGroupGranter::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			),
+			$services->getUserGroupManager()
+		);
+	},
 	'RequestImport.RemoteIdMap' => static function ( MediaWikiServices $services ): RemoteIdMap {
 		return new RemoteIdMap( $services->getConnectionProvider() );
 	},
@@ -201,6 +239,21 @@ return [
 		$syncState = new RemoteSyncState( $connectionProvider );
 		$titleMapper = new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() );
 		$userResolver = new RemoteUserResolver( $services->getUserFactory() );
+		$groupGranter = $services->get( 'RequestImport.RemoteGroupGranter' );
+		$userReader = new RemoteUserReader( $client );
+		$stubAccounts = $services->get( 'RequestImport.StubAccounts' );
+		$userImporter = new RemoteUserImporter(
+			$services->getActorStore(),
+			$services->getDatabaseBlockStore(),
+			$connectionProvider,
+			$groupGranter,
+			$idMap,
+			$userReader,
+			$stubAccounts,
+			$titleMapper,
+			$services->getUserFactory(),
+			$userResolver
+		);
 
 		$protectionWriter = new RemoteProtectionWriter(
 			$services->getCommentStore(),
@@ -286,6 +339,7 @@ return [
 				$services->getTitleFactory()
 			),
 			$idMap,
+			new RemoteImportLogger(),
 			$logReader,
 			new RemoteLogWriter( $connectionProvider, $userResolver ),
 			new RemoteReplayer(
@@ -307,6 +361,7 @@ return [
 				$services->getNamespaceInfo()
 			),
 			$titleMapper,
+			$userImporter,
 			new RemoteVerifier(
 				$connectionProvider,
 				new RemoteExtrasChecker(
@@ -332,6 +387,13 @@ return [
 					$syncState,
 					$titleMapper,
 					$services->getSlotRoleStore()
+				),
+				new RemoteUserChecker(
+					$idMap,
+					$userImporter,
+					$userReader,
+					$stubAccounts,
+					$services->getUserFactory()
 				),
 				$client
 			),
@@ -414,6 +476,12 @@ return [
 				RequestStorage::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )
 			)
+		);
+	},
+	'RequestImport.StubAccounts' => static function ( MediaWikiServices $services ): StubAccounts {
+		return new StubAccounts(
+			ExtensionRegistry::getInstance()->isLoaded( 'CentralAuth' ) ? new CentralAuthClaimer() : null,
+			$services->getConnectionProvider()
 		);
 	},
 	'RequestImport.TargetStateProvider' => static function ( MediaWikiServices $services ): TargetStateProvider {

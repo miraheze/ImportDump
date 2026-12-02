@@ -160,4 +160,13 @@ class RemoteImportOptionsTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [], $requested->getEnabled() );
 		$this->assertEquals( $requested, RemoteImportOptions::fromJson( $requested->toJson() ) );
 	}
+
+	public function testAccountsAndBlocksAreOptionsOfTheirOwn(): void {
+		$options = RemoteImportOptions::fromArray( [ 'blocks' => true, 'stubusers' => true ] );
+
+		$this->assertTrue( $options->blocks );
+		$this->assertTrue( $options->stubUsers );
+		$this->assertSame( [ 'blocks', 'stubusers' ], $options->getEnabled() );
+		$this->assertSame( [ 'stubusers' ], $options->limitTo( [ 'stubusers' => true ] )->getEnabled() );
+	}
 }

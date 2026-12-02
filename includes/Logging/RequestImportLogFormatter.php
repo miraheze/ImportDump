@@ -16,6 +16,20 @@ class RequestImportLogFormatter extends LogFormatter {
 	public const string TYPE_REQUEST_STATUS = 'request-status';
 
 	/** @inheritDoc */
+	protected function getMessageKey() {
+		$key = parent::getMessageKey();
+
+		// The entries that were made before the source was kept have no source to show.
+		$parameters = $this->entry->getParameters();
+		if ( $this->entry->getSubtype() === 'started' && ( $parameters['6::requestSource'] ?? '' ) !== '' ) {
+			// Messages: logentry-requestimport-started-source, logentry-requestimportprivate-started-source
+			$key .= '-source';
+		}
+
+		return $key;
+	}
+
+	/** @inheritDoc */
 	protected function formatParameterValue( mixed $type, mixed $value ): mixed {
 		return match ( $type ) {
 			self::TYPE_REQUEST_LINK => $this->formatRequestLink( (int)$value ),

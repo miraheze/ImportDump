@@ -13,4 +13,5 @@ enum RemoteIdType: string {
 	case Log = 'log';
 	case Page = 'page';
 	case Revision = 'revision';
+	case User = 'user';
 }

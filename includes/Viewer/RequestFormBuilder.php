@@ -433,6 +433,7 @@ class RequestFormBuilder {
 
 		// Messages that can be used here:
 		// * requestimport-label-remote-option-abusefilters
+		// * requestimport-label-remote-option-blocks
 		// * requestimport-label-remote-option-clearwiki
 		// * requestimport-label-remote-option-deleted
 		// * requestimport-label-remote-option-interlanguage
@@ -441,6 +442,7 @@ class RequestFormBuilder {
 		// * requestimport-label-remote-option-preserveids
 		// * requestimport-label-remote-option-protections
 		// * requestimport-label-remote-option-skipcomments
+		// * requestimport-label-remote-option-stubusers
 		$options = array_map(
 			fn ( string $name ): string => $this->context->msg( 'requestimport-label-remote-option-' . $name )->text(),
 			$remote->options->getEnabled()

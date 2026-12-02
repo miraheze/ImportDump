@@ -138,18 +138,22 @@
 	],
 	"LogActionsHandlers": {
 		"requestimport/*": "Miraheze\\RequestImport\\Logging\\RequestImportLogFormatter",
+		"requestimportclaim/*": "MediaWiki\\Logging\\LogFormatter",
 		"requestimportprivate/*": "Miraheze\\RequestImport\\Logging\\RequestImportLogFormatter"
 	},
 	"LogHeaders": {
 		"requestimport": "requestimport-log-header",
+		"requestimportclaim": "requestimportclaim-log-header",
 		"requestimportprivate": "requestimportprivate-log-header"
 	},
 	"LogNames": {
 		"requestimport": "requestimport-log-name",
+		"requestimportclaim": "requestimportclaim-log-name",
 		"requestimportprivate": "requestimportprivate-log-name"
 	},
 	"LogTypes": [
 		"requestimport",
+		"requestimportclaim",
 		"requestimportprivate"
 	],
 	"LogRestrictions": {
@@ -170,6 +174,11 @@
 				"statusupdate"
 			]
 		},
+		"requestimportclaim": {
+			"claim": [
+				"claim"
+			]
+		},
 		"requestimportprivate": {
 			"interwiki": [
 				"interwiki"
@@ -186,6 +195,12 @@
 		}
 	},
 	"SpecialPages": {
+		"ClaimImportedAccount": {
+			"class": "Miraheze\\RequestImport\\Specials\\SpecialClaimImportedAccount",
+			"services": [
+				"RequestImport.ClaimService"
+			]
+		},
 		"RequestImport": {
 			"class": "Miraheze\\RequestImport\\Specials\\SpecialRequestImport",
 			"services": [
@@ -240,7 +255,8 @@
 		"Main": {
 			"class": "Miraheze\\RequestImport\\Hooks\\Handlers\\Main",
 			"services": [
-				"ConnectionProvider"
+				"ConnectionProvider",
+				"RequestImport.Config"
 			]
 		},
 		"Notifications": {
@@ -372,6 +388,10 @@
 			"value": null,
 			"description": "Size in bytes from which files are uploaded in chunks. It can only lower the point that PHP's upload limit and $wgMaxUploadSize already set. Leave as null to chunk only the files that are too big to be uploaded at once."
 		},
+		"RequestImportClaimActor": {
+			"value": "Import reclaim",
+			"description": "The name of the system user that renames accounts and gives the groups when a user takes over an account that was made by an import."
+		},
 		"RequestImportDirectory": {
 			"value": "",
 			"description": "String. The directory that the uploaded files of the requests are kept in, if $wgRequestImportFileBackend is not set. It must not be reachable from the web, so it should not be in the upload directory or the document root, because the files can have private content."
@@ -411,6 +431,14 @@
 		"RequestImportFileExpiryDays": {
 			"value": [],
 			"description": "A mapping of 'status => days' for deleting the stored XML file of an import request once it is older than that many days, by running the ExpireFiles maintenance script. Only 'complete', 'declined' and 'failed' can be used. Statuses that are not listed are never expired. Leave empty to disable. Age is counted from when the request was made."
+		},
+		"RequestImportGroups": {
+			"value": [],
+			"description": "Array of the names of the groups that a user of an imported wiki can be given here when they have the same group there, such as ['bot', 'rollbacker']. A group that gives the right to change the rights of users, or to edit the JavaScript, CSS, JSON or interface of the wiki, is never given, whatever is in this list. A group that has a right of RequestImportRestrictedRights is only given if it is in RequestImportPrivilegedGroups and the groups are given when the account is taken over. A group that ManageWiki does not allow, or that has a right that it does not allow, is not given either. A group that does not exist here, or an implicit one, is left out as well. Only groups that the user has without an end date are given."
+		},
+		"RequestImportGroupsMode": {
+			"value": "none",
+			"description": "String. When the groups of RequestImportGroups are given to the accounts that an import made: 'none' never gives them, 'claim' gives them when the user takes the account over, which is the safer choice as the group then goes to someone who proved that they are that user, and 'import' gives them when the account is made, so that the account has them before anyone takes it over. Every group that is given is written to the rights log with the wiki that it came from."
 		},
 		"RequestImportHelpUrl": {
 			"value": "",
@@ -475,6 +503,10 @@
 			"value": null,
 			"description": "Maximum total size in bytes of a file uploaded in chunks. Chunked uploads ignore $wgMaxUploadSize. Leave as null for no limit."
 		},
+		"RequestImportPrivilegedGroups": {
+			"value": [],
+			"description": "Array of the names of groups that have a right of RequestImportRestrictedRights, which can be given anyway when a user takes over an account, if they are also in RequestImportGroups. They are never given when the account is made, whatever RequestImportGroupsMode is."
+		},
 		"RequestImportRemoteCredentialSecret": {
 			"value": "",
 			"description": "String. The secret that the logins of wikis that are imported from their address are encrypted with. Logins cannot be given while this is empty. It must be long and random, and changing it makes the logins that were already given unreadable."
@@ -502,6 +534,7 @@
 		"RequestImportRemoteOptions": {
 			"value": {
 				"abusefilters": false,
+				"blocks": false,
 				"clearwiki": false,
 				"deleted": false,
 				"imagesurl": false,
@@ -513,9 +546,10 @@
 				"pageids": false,
 				"preserveids": false,
 				"protections": false,
-				"skipcomments": false
+				"skipcomments": false,
+				"stubusers": false
 			},
-			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'clearwiki' empties the wiki that is imported into first, of its pages, edits, logs, files and what points at them, which also lets IDs be kept on a wiki that has content and needs the right requestimport-clearwiki, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'imagesurl' lets the requester give the address of the folder of images of the wiki, to take its deleted files from instead of from its page for restoring a file, 'interlanguage' limits the interwiki links to those to other languages of the wiki, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'logtypes' lets the requester name the types of logs to import, 'namespaces' lets the requester name the namespaces to import the pages of, 'pageids' lets the requester name the IDs of the pages to import, with the files that they are the pages of, 'preserveids' keeps the IDs of pages, revisions, logs and abuse filters, which is only possible on a wiki that has none of that content or is emptied first, 'protections' imports the protections of pages, and 'skipcomments' leaves out the pages that Fandom makes for its comments."
+			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'blocks' copies the blocks of users, addresses and ranges, those of users that have no account get one if 'stubusers' is on, 'clearwiki' empties the wiki that is imported into first, of its pages, edits, logs, files and what points at them, which also lets IDs be kept on a wiki that has content and needs the right requestimport-clearwiki, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'imagesurl' lets the requester give the address of the folder of images of the wiki, to take its deleted files from instead of from its page for restoring a file, 'interlanguage' limits the interwiki links to those to other languages of the wiki, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'logtypes' lets the requester name the types of logs to import, 'namespaces' lets the requester name the namespaces to import the pages of, 'pageids' lets the requester name the IDs of the pages to import, with the files that they are the pages of, 'preserveids' keeps the IDs of pages, revisions, logs and abuse filters, which is only possible on a wiki that has none of that content or is emptied first, 'protections' imports the protections of pages, 'skipcomments' leaves out the pages that Fandom makes for its comments, and 'stubusers' makes an account without a password here for each name that did something, with the name that they have there, or @conflict after it if a user here has it, so that they can take it over, also for the users that have a group or a block."
 		},
 		"RequestImportRemoteTimeout": {
 			"value": 20,
@@ -531,6 +565,19 @@
 				"xml": [ "import" ]
 			},
 			"description": "A mapping of 'request type => rights' for the rights that the requester needs on the target wiki. Requests of a type are shown a warning when the requester is missing any of its rights. Only the rights that the RequestImportGetTargetState hook reports are checked. Types that are not listed, or have no rights, are not checked."
+		},
+		"RequestImportRestrictedRights": {
+			"value": [
+				"edituserjs",
+				"edituserjson",
+				"editusercss",
+				"hideuser",
+				"import",
+				"importupload",
+				"siteadmin",
+				"suppressrevision"
+			],
+			"description": "Array of rights that make a group one that is only given when it is in RequestImportPrivilegedGroups. The rights to change the rights of users, or the JavaScript, CSS, JSON or interface of the wiki, are not in this list, as a group with any of them is never given."
 		},
 		"RequestImportStalledImportHours": {
 			"value": null,
@@ -568,6 +615,18 @@
 	},
 	"RateLimits": {
 		"request-import": {
+			"user": [
+				5,
+				60
+			]
+		},
+		"requestimport-claim": {
+			"ip": [
+				5,
+				60
+			]
+		},
+		"requestimport-preflight": {
 			"user": [
 				5,
 				60

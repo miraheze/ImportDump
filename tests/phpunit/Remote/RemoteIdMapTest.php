@@ -10,6 +10,7 @@ use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteIdType;
 use function array_keys;
+use function sort;
 
 /**
  * @group RequestImport
@@ -100,5 +101,44 @@ class RemoteIdMapTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertNull( $map->get( self::SOURCE, 'targetwiki', RemoteIdType::Page, 1 ) );
 		$this->assertSame( 20, $map->get( self::SOURCE, 'otherwiki', RemoteIdType::Page, 1 ) );
+	}
+
+	public function testEverythingOfAKindCanBeListed(): void {
+		$map = $this->getMap();
+		$map->setMany( self::SOURCE, 'targetwiki', RemoteIdType::User, [ 5 => 100, 7 => 101 ] );
+		$map->setMany( 'https://other.example/w/api.php', 'targetwiki', RemoteIdType::User, [ 5 => 200 ] );
+
+		$this->assertEquals(
+			[ 100, 101 ],
+			$this->sorted( $map->getAllLocalIds( self::SOURCE, 'targetwiki', RemoteIdType::User ) )
+		);
+		$this->assertEquals(
+			[ 100, 101, 200 ],
+			$this->sorted( $map->getAllLocalIds( null, 'targetwiki', RemoteIdType::User ) )
+		);
+		$this->assertSame(
+			[ 5 => 100, 7 => 101 ],
+			$map->getAllPairs( self::SOURCE, 'targetwiki', RemoteIdType::User )
+		);
+	}
+
+	public function testWhereAnAccountCameFromIsFound(): void {
+		$map = $this->getMap();
+		$map->setMany( self::SOURCE, 'targetwiki', RemoteIdType::User, [ 5 => 100 ] );
+
+		$this->assertSame(
+			[ 'source' => self::SOURCE, 'remoteId' => 5 ],
+			$map->findSource( 'targetwiki', RemoteIdType::User, 100 )
+		);
+		$this->assertNull( $map->findSource( 'targetwiki', RemoteIdType::User, 999 ) );
+	}
+
+	/**
+	 * @param list<int> $ids
+	 * @return list<int>
+	 */
+	private function sorted( array $ids ): array {
+		sort( $ids );
+		return $ids;
 	}
 }

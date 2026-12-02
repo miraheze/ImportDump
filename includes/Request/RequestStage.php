@@ -21,6 +21,7 @@ enum RequestStage: string {
 	case Extras = 'extras';
 	case Files = 'files';
 	case DeletedFiles = 'deletedfiles';
+	case Users = 'users';
 	case SiteStats = 'sitestats';
 	case TextIndex = 'textindex';
 	case RecentChanges = 'recentchanges';
@@ -36,6 +37,7 @@ enum RequestStage: string {
 		self::Extras,
 		self::Files,
 		self::DeletedFiles,
+		self::Users,
 	];
 
 	/**
