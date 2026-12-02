@@ -50,27 +50,29 @@ class ExtensionNames {
 		$this->messageKeys ??= $this->cache->buildGetWithSetCallback()
 			->globalKey( 'RequestImport', 'extension-names', MW_VERSION )
 			->keepForADay()
-			->callback( /** @return array<string, string> */ function (): array {
-				$paths = array_merge(
-					glob( $this->options->get( MainConfigNames::ExtensionDirectory ) . '/*/extension*.json' ) ?: [],
-					glob( $this->options->get( MainConfigNames::StyleDirectory ) . '/*/skin.json' ) ?: []
-				);
-
-				$processor = new ExtensionProcessor();
-				foreach ( $paths as $path ) {
-					$processor->extractInfoFromFile( $path );
-				}
-
-				$keys = [];
-				foreach ( $processor->getExtractedInfo()['credits'] as $credit ) {
-					if ( isset( $credit['name'] ) && isset( $credit['namemsg'] ) ) {
-						$keys[(string)$credit['name']] = (string)$credit['namemsg'];
+			->callback(
+				/** @return array<string, string> */
+				function (): array {
+					$paths = array_merge(
+						glob( $this->options->get( MainConfigNames::ExtensionDirectory ) . '/*/extension*.json' ) ?: [],
+						glob( $this->options->get( MainConfigNames::StyleDirectory ) . '/*/skin.json' ) ?: []
+					);
+	
+					$processor = new ExtensionProcessor();
+					foreach ( $paths as $path ) {
+						$processor->extractInfoFromFile( $path );
 					}
-				}
 
-				return $keys;
-			} )
-			->fetch();
+					$keys = [];
+					foreach ( $processor->getExtractedInfo()['credits'] as $credit ) {
+						if ( isset( $credit['name'] ) && isset( $credit['namemsg'] ) ) {
+							$keys[(string)$credit['name']] = (string)$credit['namemsg'];
+						}
+					}
+
+					return $keys;
+				}
+			)->fetch();
 
 		return $this->messageKeys;
 	}
