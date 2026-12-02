@@ -71,10 +71,10 @@ class ClaimService {
 		$target = WikiMap::getCurrentWikiId();
 		$fname = __METHOD__;
 
-		return (bool)$this->cache->getWithSetCallback(
-			$this->cache->makeKey( 'requestimport', 'claimable', $target ),
-			300,
-			function () use ( $target, $fname ): int {
+		return (bool)$this->cache->buildGetWithSetCallback()
+			->key( 'requestimport', 'claimable', $target )
+			->lifetime( 300 )
+			->callback( function () use ( $target, $fname ): int {
 				$ids = $this->idMap->getAllLocalIds( null, $target, RemoteIdType::User );
 				$dbr = $this->connectionProvider->getReplicaDatabase();
 				foreach ( array_chunk( $ids, 500 ) as $chunk ) {
@@ -91,8 +91,8 @@ class ClaimService {
 				}
 
 				return 0;
-			}
-		);
+			} )
+			->fetch();
 	}
 
 	/**
@@ -147,7 +147,7 @@ class ClaimService {
 			md5( $target->user->getName() . "\n" . $target->source . "\n" . $token )
 		);
 
-		if ( $this->cache->get( $key ) ) {
+		if ( $this->cache->getWithInfo( $key )->exists() ) {
 			return StatusValue::newGood();
 		}
 
