@@ -8,7 +8,7 @@ use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Registration\ExtensionProcessor;
-use Wikimedia\ObjectCache\BagOStuff;
+use Wikimedia\ObjectCache\WANObjectCache;
 use function array_merge;
 use function glob;
 use const MW_VERSION;
@@ -28,7 +28,7 @@ class ExtensionNames {
 	private ?array $messageKeys = null;
 
 	public function __construct(
-		private readonly BagOStuff $cache,
+		private readonly WANObjectCache $cache,
 		private readonly ServiceOptions $options,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
@@ -47,11 +47,10 @@ class ExtensionNames {
 
 	/** @return array<string, string> The keys of the name messages, by the name of the extension. */
 	private function getMessageKeys(): array {
-		$this->messageKeys ??= $this->cache->getWithSetCallback(
-			$this->cache->makeGlobalKey( 'RequestImport', 'extension-names', MW_VERSION ),
-			BagOStuff::TTL_DAY,
-			/** @return array<string, string> */
-			function (): array {
+		$this->messageKeys ??= $this->cache->buildGetWithSetCallback()
+			->globalKey( 'RequestImport', 'extension-names', MW_VERSION )
+			->keepForADay()
+			->callback( /** @return array<string, string> */ function (): array {
 				$paths = array_merge(
 					glob( $this->options->get( MainConfigNames::ExtensionDirectory ) . '/*/extension*.json' ) ?: [],
 					glob( $this->options->get( MainConfigNames::StyleDirectory ) . '/*/skin.json' ) ?: []
@@ -70,8 +69,8 @@ class ExtensionNames {
 				}
 
 				return $keys;
-			}
-		);
+			} )
+			->fetch();
 
 		return $this->messageKeys;
 	}
