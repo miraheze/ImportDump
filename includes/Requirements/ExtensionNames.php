@@ -57,7 +57,7 @@ class ExtensionNames {
 						glob( $this->options->get( MainConfigNames::ExtensionDirectory ) . '/*/extension*.json' ) ?: [],
 						glob( $this->options->get( MainConfigNames::StyleDirectory ) . '/*/skin.json' ) ?: []
 					);
-	
+
 					$processor = new ExtensionProcessor();
 					foreach ( $paths as $path ) {
 						$processor->extractInfoFromFile( $path );
