@@ -51,6 +51,8 @@ enum RequestStage: string {
 		return array_values( array_filter(
 			self::cases(),
 			static fn ( self $stage ): bool => $stage !== self::Images &&
+				// A wiki that is imported from its address has no file to download.
+				( $stage !== self::Download || $type !== RequestType::Remote ) &&
 				( !in_array( $stage, self::REMOTE_ONLY, true ) || $type === RequestType::Remote )
 		) );
 	}

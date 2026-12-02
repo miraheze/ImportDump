@@ -77,11 +77,6 @@ class ImportRemoteJob extends ImportJob {
 		$this->deadline = $limit > 0 ? time() + $limit : 0;
 		$this->memoryLimit = wfShorthandToInteger( (string)ini_get( 'memory_limit' ), 0 );
 
-		// A wiki that is imported from its address has no file, as its pages are read when they are added.
-		if ( !$this->startStage->hasImported() ) {
-			$this->enterStage( RequestStage::Download );
-		}
-
 		$this->queueNotification( RequestStatus::InProgress, '' );
 
 		if ( !$this->startStage->hasImported() ) {
