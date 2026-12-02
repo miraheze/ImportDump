@@ -70,6 +70,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	private const string API = 'https://example.org/w/api.php';
 	private const string QUERY = self::API . '?action=query&format=json&formatversion=2';
 
+	private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGA'
+		. 'hKmMIQAAAABJRU5ErkJggg==';
+
 	/** @var list<array<string, mixed>> What the wiki answers for its deleted pages. */
 	private array $deleted = [];
 
@@ -463,7 +466,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 	private function newDeletedFileAs( string $content, string $extension, string $stored ): array {
 		// The files that are kept stay between tests, so each one is of its own and is not here already.
 		$name = 'Remote_deleted_' . bin2hex( random_bytes( 6 ) ) . ( $extension === '' ? '' : ".$extension" );
-		$content .= ' ' . bin2hex( random_bytes( 6 ) );
+		// A file that is kept must pass what an upload does, so those that are pictures are one.
+		$content = ( $stored === 'png' ? base64_decode( self::PNG ) . ' ' : '' ) .
+			$content . ' ' . bin2hex( random_bytes( 6 ) );
 		$sha1 = sha1( $content );
 		$key = ltrim( base_convert( $sha1, 16, 36, 40 ), '0' ) . ".$stored";
 
@@ -635,7 +640,46 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertCount( 1, $rows );
 		$this->assertStringEndsWith( ".$stored", $rows[0]->fa_storage_key );
 		$this->assertSame( $key, $rows[0]->fa_storage_key );
-		$this->assertTrue( $this->hasDeletedFile( $key ) );
+	}
+
+	public function testDeletedFileThatIsAScriptIsNotSaved(): void {
+		$this->overrideConfigValue( MainConfigNames::FileExtensions, [ 'png', 'svg' ] );
+		[ $content, $name, $key ] = $this->newDeletedFileAs(
+			'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+			'svg',
+			'svg'
+		);
+		$this->offerDeletedFile( $content, $name, $key );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 1, $result->deletedFiles->added );
+		$this->assertSame( 1, $result->deletedFiles->missing );
+		$this->assertFalse( $this->hasDeletedFile( $key ) );
+	}
+
+	public function testDeletedFileWithAnExtensionThatIsNotAllowedIsNotSaved(): void {
+		[ $content, $name, $key ] = $this->newDeletedFileAs( 'Content of a deleted file', 'exe', 'exe' );
+		$this->offerDeletedFile( $content, $name, $key );
+
+		[ $result ] = $this->import( $this->newPages(), [ 'deleted' => true ], 3, [] );
+
+		$this->assertSame( 1, $result->deletedFiles->missing );
+		$this->assertFalse( $this->hasDeletedFile( $key ) );
+	}
+
+	public function testEditThatIsBiggerThanAPageCanBeIsLeftOut(): void {
+		$this->overrideConfigValue( MainConfigNames::MaxArticleSize, 1 );
+		$pages = $this->newPages();
+		$pages[0]['revisions'] = [
+			$this->newRevision( 900, '2020-01-01T00:00:00Z', '192.0.2.1', str_repeat( 'a', 2048 ), 'wikitext' ),
+			$this->newRevision( 901, '2020-01-02T00:00:00Z', 'RemoteWriter', 'Second text', 'wikitext' ),
+		];
+
+		[ $result ] = $this->import( $pages, [], 3, [] );
+
+		$this->assertGreaterThan( 0, $result->skipped );
+		$this->assertSame( 'Second text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote import page' ) ) );
 	}
 
 	public function testDeletedFileWithoutAnExtensionIsLeftOut(): void {

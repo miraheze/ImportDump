@@ -11,6 +11,8 @@ namespace Miraheze\RequestImport;
  */
 class ConfigNames {
 
+	public const string AssignKnownUsers = 'RequestImportAssignKnownUsers';
+
 	public const string ChunkedUploadThreshold = 'RequestImportChunkedUploadThreshold';
 
 	public const string Directory = 'RequestImportDirectory';

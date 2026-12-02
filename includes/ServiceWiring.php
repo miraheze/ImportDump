@@ -215,6 +215,10 @@ return [
 			$services->getContentHandlerFactory(),
 			$userResolver,
 			$services->getRevisionStore(),
+			new ServiceOptions(
+				RemoteRevisionWriter::CONSTRUCTOR_OPTIONS,
+				$services->getMainConfig()
+			),
 			$services->getSlotRoleRegistry(),
 			$services->getWikiPageFactory()
 		);
@@ -238,14 +242,17 @@ return [
 				$services->getActorNormalization(),
 				$services->getCommentStore(),
 				$connectionProvider,
+				$services->getMimeAnalyzer(),
 				$fileReader,
 				$userResolver,
 				$services->getRepoGroup(),
 				new ServiceOptions(
 					RemoteDeletedFileImporter::CONSTRUCTOR_OPTIONS,
-					$services->get( 'RequestImport.Config' )
+					$services->get( 'RequestImport.Config' ),
+					$services->getMainConfig()
 				),
-				$services->get( 'RequestImport.TempFSFileFactory' )
+				$services->get( 'RequestImport.TempFSFileFactory' ),
+				$services->getUploadVerification()
 			),
 			new RemoteExtrasImporter(
 				$abuseFilterReader,

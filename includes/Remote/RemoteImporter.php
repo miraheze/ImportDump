@@ -5,8 +5,10 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use Closure;
+use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Title\Title;
 use MediaWiki\User\ExternalUserNames;
+use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Request\RequestStage;
 use Throwable;
 use Wikimedia\Timestamp\TimestampFormat;
@@ -29,6 +31,10 @@ use function wfTimestamp;
  */
 class RemoteImporter {
 
+	public const array CONSTRUCTOR_OPTIONS = [
+		ConfigNames::AssignKnownUsers,
+	];
+
 	/** @param Closure(int): void $sleep Waits for as many milliseconds as it is given. */
 	public function __construct(
 		private readonly Closure $sleep,
@@ -48,7 +54,9 @@ class RemoteImporter {
 		private readonly RemoteVerifier $verifier,
 		private readonly RemoteWikiCleaner $wikiCleaner,
 		private readonly RemoteWikiClient $client,
+		private readonly ServiceOptions $options,
 	) {
+		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
 	/**
@@ -96,7 +104,7 @@ class RemoteImporter {
 			$this->sleep
 		);
 
-		$userNames = new ExternalUserNames( $userPrefix, true );
+		$userNames = new ExternalUserNames( $userPrefix, (bool)$this->options->get( ConfigNames::AssignKnownUsers ) );
 		// A namespace that was added is only known to a wiki when it starts, so the job starts again to use it.
 		if ( $createNamespaces ) {
 			$created = $this->targetPreparer->createNamespaces( $target, $info->namespaces );

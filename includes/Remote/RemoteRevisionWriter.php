@@ -6,7 +6,9 @@ namespace Miraheze\RequestImport\Remote;
 
 use MediaWiki\ChangeTags\ChangeTagsStore;
 use MediaWiki\CommentStore\CommentStoreComment;
+use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Content\IContentHandlerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionRecord;
@@ -41,15 +43,21 @@ class RemoteRevisionWriter {
 	/** @var array<string, RemotePageState> What is known about the pages that the batch wrote to, by title. */
 	private array $pages = [];
 
+	public const array CONSTRUCTOR_OPTIONS = [
+		MainConfigNames::MaxArticleSize,
+	];
+
 	public function __construct(
 		private readonly ChangeTagsStore $changeTagsStore,
 		private readonly IConnectionProvider $connectionProvider,
 		private readonly IContentHandlerFactory $contentHandlerFactory,
 		private readonly RemoteUserResolver $userResolver,
 		private readonly RevisionStore $revisionStore,
+		private readonly ServiceOptions $options,
 		private readonly SlotRoleRegistry $slotRoleRegistry,
 		private readonly WikiPageFactory $wikiPageFactory,
 	) {
+		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
 	/**
@@ -557,6 +565,15 @@ class RemoteRevisionWriter {
 
 			try {
 				$content = $handler->unserializeContent( $slot['content'], $format );
+				// An edit that is bigger than what the wiki lets a page be is not written, as it is not by a save.
+				if ( $content->getSize() > (int)$this->options->get( MainConfigNames::MaxArticleSize ) * 1024 ) {
+					if ( $role === 'main' ) {
+						return null;
+					}
+
+					continue;
+				}
+
 				if ( !$content->isValid() ) {
 					// Kept as plain text, as an edit that is not valid for its model cannot be saved.
 					$content = $this->contentHandlerFactory

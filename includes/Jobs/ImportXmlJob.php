@@ -287,7 +287,7 @@ class ImportXmlJob extends Job {
 		$importer->setNoUpdates( true );
 		$importer->setUsernamePrefix(
 			$this->requestManager->getInterwikiPrefix(),
-			true
+			(bool)$this->config->get( ConfigNames::AssignKnownUsers )
 		);
 
 		$total = PageCounter::count( $filePath );

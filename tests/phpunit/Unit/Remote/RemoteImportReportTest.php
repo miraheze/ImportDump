@@ -108,7 +108,8 @@ class RemoteImportReportTest extends MediaWikiUnitTestCase {
 
 		$this->assertStringContainsString( 'That one had reached 2020-01-02 03:04:05 UTC.', $report );
 		$this->assertStringContainsString(
-			'Later changes: 3 pages moved, 2 pages deleted, 14 edits restored, 9 edits merged into other pages, 5 protections put on again',
+			'Later changes: 3 pages moved, 2 pages deleted, 14 edits restored, ' .
+				'9 edits merged into other pages, 5 protections put on again',
 			$report
 		);
 	}

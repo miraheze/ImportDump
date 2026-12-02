@@ -353,6 +353,10 @@
 		"remoteExtPath": "RequestImport/modules"
 	},
 	"config": {
+		"RequestImportAssignKnownUsers": {
+			"value": false,
+			"description": "Boolean. Whether the edits, log entries and files of a user of an imported wiki are given to the user of this wiki who has the same name. When false, every user of an imported wiki keeps their name with the prefix of that wiki, so that an imported wiki cannot make its edits look like those of the people of this wiki. Only turn this on for wikis whose users are known to be the same people."
+		},
 		"RequestImportChunkedUploadThreshold": {
 			"value": null,
 			"description": "Size in bytes from which files are uploaded in chunks. It can only lower the point that PHP's upload limit and $wgMaxUploadSize already set. Leave as null to chunk only the files that are too big to be uploaded at once."
