@@ -460,8 +460,12 @@ class RemoteUserImporter {
 	/**
 	 * Makes what was credited to a name with the prefix be credited to the account.
 	 *
+	 * @param int $actorId The actor with the prefix.
+	 * @param string $actorName The name of that actor.
+	 * @param User $user The account that it is credited to from now on.
 	 * @param bool $fresh Whether the account was made just now, so the actor that making it added has nothing
 	 *  credited to it and is replaced by the one that is converted.
+	 * @return bool False if the account has something credited to it already.
 	 */
 	private function convertActor( int $actorId, string $actorName, User $user, bool $fresh ): bool {
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
