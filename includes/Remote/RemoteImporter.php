@@ -48,6 +48,7 @@ class RemoteImporter {
 		private readonly RemoteExtrasImporter $extrasImporter,
 		private readonly RemoteFileImporter $fileImporter,
 		private readonly RemoteIdMap $idMap,
+		private readonly RemoteImportLogger $importLogger,
 		private readonly RemoteLogReader $logReader,
 		private readonly RemoteLogWriter $logWriter,
 		private readonly RemoteReplayer $replayer,
@@ -199,6 +200,8 @@ class RemoteImporter {
 
 			$pages = [];
 			$revisions = [];
+			$titles = [];
+			$counts = [];
 			$this->writer->startBatch(
 				$preserveIds,
 				array_values( array_diff(
@@ -248,6 +251,11 @@ class RemoteImporter {
 					if ( $written->added ) {
 						$added++;
 					}
+
+					if ( $written->added && $title instanceof Title ) {
+						$titles[$written->pageId] = $title;
+						$counts[$written->pageId] = ( $counts[$written->pageId] ?? 0 ) + 1;
+					}
 				}
 			} catch ( Throwable $e ) {
 				// The pages still get what was written to them, but if that cannot be done either, as when the
@@ -263,6 +271,10 @@ class RemoteImporter {
 
 			// The pages are pointed at their newest edit once, here, and not for every edit.
 			$this->writer->finishBatch();
+
+			foreach ( $titles as $pageId => $title ) {
+				$this->importLogger->log( $title, $counts[$pageId], $requestId, $remote->apiUrl );
+			}
 
 			$done += count( $batch['revisions'] ) + $batch['skipped'];
 

@@ -16,7 +16,7 @@ class StubAccounts {
 	}
 
 	/** Whether an account has no password and is not a temporary one, and is not tied to a global account. */
-	public function isUnclaimed( int $userId, string $name, bool $fromPrimary = false ): bool {
+	public function isUnclaimed( int $userId, string $name, bool $fromPrimary ): bool {
 		$db = $fromPrimary ?
 			$this->connectionProvider->getPrimaryDatabase() :
 			$this->connectionProvider->getReplicaDatabase();

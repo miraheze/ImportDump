@@ -22,8 +22,8 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 	private function newGranter(
 		string $mode,
 		array $allowed,
-		array $privileged = [],
-		array $extra = []
+		array $privileged,
+		array $extra
 	): RemoteGroupGranter {
 		$permissions = [
 			'bot' => [ 'bot' ],
@@ -60,7 +60,8 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testOnlyGroupsThatAreAllowedAndSafeAreGiven(): void {
-		$granter = $this->newGranter( 'claim', [ 'bot', 'sysop', 'bureaucrat', 'user', 'missing', 'oversight' ] );
+		$groups = [ 'bot', 'sysop', 'bureaucrat', 'user', 'missing', 'oversight' ];
+		$granter = $this->newGranter( 'claim', $groups, [], [] );
 
 		$this->assertSame(
 			[ 'bot' ],
@@ -73,15 +74,15 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 
 		$this->assertSame(
 			[ 'bot', 'oversight' ],
-			$this->newGranter( 'claim', $groups, [ 'oversight' ] )->filter( $groups )
+			$this->newGranter( 'claim', $groups, [ 'oversight' ], [] )->filter( $groups )
 		);
-		$this->assertSame( [ 'bot' ], $this->newGranter( 'import', $groups, [ 'oversight' ] )->filter( $groups ) );
+		$this->assertSame( [ 'bot' ], $this->newGranter( 'import', $groups, [ 'oversight' ], [] )->filter( $groups ) );
 	}
 
 	public function testGroupThatCanChangeTheSiteCannotBeOptedIn(): void {
 		$groups = [ 'bureaucrat', 'sysop', 'jsadmin' ];
 
-		$this->assertSame( [], $this->newGranter( 'claim', $groups, $groups )->filter( $groups ) );
+		$this->assertSame( [], $this->newGranter( 'claim', $groups, $groups, [] )->filter( $groups ) );
 	}
 
 	public function testGroupsThatManageWikiDoesNotAllowAreLeftOut(): void {
@@ -94,14 +95,14 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testNothingIsGivenWithoutAMode(): void {
-		$granter = $this->newGranter( 'none', [ 'bot' ] );
+		$granter = $this->newGranter( 'none', [ 'bot' ], [], [] );
 
 		$this->assertSame( 'none', $granter->getMode() );
 		$this->assertSame( [], $granter->filter( [ 'bot' ] ) );
 	}
 
 	public function testAModeThatIsNotKnownIsNone(): void {
-		$this->assertSame( 'none', $this->newGranter( 'everything', [ 'bot' ] )->getMode() );
-		$this->assertSame( 'import', $this->newGranter( 'import', [ 'bot' ] )->getMode() );
+		$this->assertSame( 'none', $this->newGranter( 'everything', [ 'bot' ], [], [] )->getMode() );
+		$this->assertSame( 'import', $this->newGranter( 'import', [ 'bot' ], [], [] )->getMode() );
 	}
 }

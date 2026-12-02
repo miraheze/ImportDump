@@ -10,6 +10,7 @@ use function is_array;
 use function is_int;
 use function is_numeric;
 use function is_string;
+use function max;
 use function trim;
 
 /** A user of the wiki that is imported. */
@@ -27,7 +28,7 @@ final readonly class RemoteUser {
 		public string $name,
 		public string $registration,
 		public int $editCount,
-		public array $groups = [],
+		public array $groups,
 	) {
 	}
 

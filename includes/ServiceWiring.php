@@ -39,6 +39,7 @@ use Miraheze\RequestImport\Remote\RemoteFileVerifier;
 use Miraheze\RequestImport\Remote\RemoteGroupGranter;
 use Miraheze\RequestImport\Remote\RemoteIdMap;
 use Miraheze\RequestImport\Remote\RemoteImporter;
+use Miraheze\RequestImport\Remote\RemoteImportLogger;
 use Miraheze\RequestImport\Remote\RemoteInterwikiReader;
 use Miraheze\RequestImport\Remote\RemoteInterwikiWriter;
 use Miraheze\RequestImport\Remote\RemoteLocalPages;
@@ -100,7 +101,7 @@ return [
 			$services->get( 'RequestImport.StubAccounts' ),
 			$services->getUserFactory(),
 			$services->getUserNameUtils(),
-			$services->getMainWANObjectCache()
+			$services->getWANObjectCache()
 		);
 	},
 	'RequestImport.Config' => static function ( MediaWikiServices $services ): Config {
@@ -338,6 +339,7 @@ return [
 				$services->getTitleFactory()
 			),
 			$idMap,
+			new RemoteImportLogger(),
 			$logReader,
 			new RemoteLogWriter( $connectionProvider, $userResolver ),
 			new RemoteReplayer(

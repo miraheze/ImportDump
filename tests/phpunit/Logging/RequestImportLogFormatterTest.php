@@ -61,6 +61,28 @@ class RequestImportLogFormatterTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
+	public function testStartedShowsTheSourceWhenTheEntryHasOne(): void {
+		$formatter = $this->newFormatter( 'requestimport', 'started', [
+			'4::requestTarget' => 'examplewiki',
+			'5:request-link:requestID' => 7,
+			'6::requestSource' => 'https://example.org/w/',
+		] );
+
+		$this->assertStringContainsString(
+			'from https://example.org/w/',
+			html_entity_decode( $formatter->getActionText(), ENT_QUOTES )
+		);
+	}
+
+	public function testStartedWithoutASourceIsShownAsBefore(): void {
+		$formatter = $this->newFormatter( 'requestimport', 'started', [
+			'4::requestTarget' => 'examplewiki',
+			'5:request-link:requestID' => 7,
+		] );
+
+		$this->assertStringNotContainsString( ' from ', $formatter->getActionText() );
+	}
+
 	public function testPlainTextHasNoHtml(): void {
 		$formatter = $this->newFormatter( 'requestimport', 'statusupdate', [
 			'4:request-link:requestID' => 7,

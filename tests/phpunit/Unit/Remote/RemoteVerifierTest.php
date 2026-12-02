@@ -17,6 +17,7 @@ use Miraheze\RequestImport\Remote\RemoteImportOptions;
 use Miraheze\RequestImport\Remote\RemoteRequest;
 use Miraheze\RequestImport\Remote\RemoteRevisionChecker;
 use Miraheze\RequestImport\Remote\RemoteVerification;
+use Miraheze\RequestImport\Remote\RemoteUserChecker;
 use Miraheze\RequestImport\Remote\RemoteVerifier;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
@@ -42,6 +43,8 @@ class RemoteVerifierTest extends MediaWikiUnitTestCase {
 
 	private RemoteRevisionChecker $revisionChecker;
 
+	private RemoteUserChecker $userChecker;
+
 	private RemoteWikiClient $client;
 
 	protected function setUp(): void {
@@ -51,6 +54,7 @@ class RemoteVerifierTest extends MediaWikiUnitTestCase {
 		$this->fileChecker = $this->createMock( RemoteFileChecker::class );
 		$this->idMap = $this->createMock( RemoteIdMap::class );
 		$this->revisionChecker = $this->createMock( RemoteRevisionChecker::class );
+		$this->userChecker = $this->createMock( RemoteUserChecker::class );
 		$this->client = $this->createMock( RemoteWikiClient::class );
 
 		$this->idMap->method( 'count' )->willReturnCallback(
@@ -86,6 +90,7 @@ class RemoteVerifierTest extends MediaWikiUnitTestCase {
 			$this->fileChecker,
 			$this->idMap,
 			$this->revisionChecker,
+			$this->userChecker,
 			$this->client
 		);
 	}

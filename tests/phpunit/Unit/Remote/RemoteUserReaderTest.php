@@ -49,7 +49,7 @@ class RemoteUserReaderTest extends MediaWikiUnitTestCase {
 
 		$this->assertSame( [ 'Alice', 'Bob' ], array_keys( $users ) );
 		$this->assertEquals( new RemoteUser( 5, 'Alice', '2020-01-02T03:04:05Z', 12, [ 'sysop' ] ), $users['Alice'] );
-		$this->assertEquals( new RemoteUser( 6, 'Bob', '', 0 ), $users['Bob'] );
+		$this->assertEquals( new RemoteUser( 6, 'Bob', '', 0, [] ), $users['Bob'] );
 	}
 
 	public function testNamesAreReadByTheirIds(): void {

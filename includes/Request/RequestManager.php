@@ -241,6 +241,7 @@ class RequestManager {
 			[
 				'4::requestTarget' => $this->getTarget(),
 				'5:request-link:requestID' => $this->ID,
+				'6::requestSource' => $this->getSource(),
 			]
 		);
 

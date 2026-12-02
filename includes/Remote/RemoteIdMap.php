@@ -262,7 +262,8 @@ class RemoteIdMap {
 		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
 		$dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'import_remote_map' )
-			->where( [ 'map_target' => $target, $dbw->expr( 'map_type', '!=', RemoteIdType::User->value ) ] )
+			->where( [ 'map_target' => $target ] )
+			->andWhere( $dbw->expr( 'map_type', '!=', RemoteIdType::User->value ) )
 			->caller( __METHOD__ )
 			->execute();
 	}
@@ -275,11 +276,8 @@ class RemoteIdMap {
 		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
 		$dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'import_remote_map' )
-			->where( [
-				'map_source' => $source,
-				'map_target' => $target,
-				$dbw->expr( 'map_type', '!=', RemoteIdType::User->value ),
-			] )
+			->where( [ 'map_source' => $source, 'map_target' => $target ] )
+			->andWhere( $dbw->expr( 'map_type', '!=', RemoteIdType::User->value ) )
 			->caller( __METHOD__ )
 			->execute();
 	}

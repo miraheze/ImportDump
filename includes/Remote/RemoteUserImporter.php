@@ -125,7 +125,7 @@ class RemoteUserImporter {
 
 			$pairs = [];
 			$accounts = [];
-			foreach ( $actors as $actorId => $actorName ) {
+			foreach ( array_keys( $actors ) as $actorId ) {
 				$remoteUser = $remoteUsers[$names[$actorId]] ?? null;
 				if ( $remoteUser === null ) {
 					$result['missing']++;
@@ -189,7 +189,6 @@ class RemoteUserImporter {
 			foreach ( $this->groupGranter->filter( $this->reader->readGroupNames( $fetcher, $apiUrl ) ) as $group ) {
 				foreach ( $this->reader->readGroupMembers( $fetcher, $apiUrl, $group ) as $names ) {
 					$made = $this->makeStubs(
-						$fetcher,
 						$apiUrl,
 						$source,
 						$target,
@@ -261,7 +260,6 @@ class RemoteUserImporter {
 				if ( $names ) {
 					$found = $this->reader->lookupUsers( $fetcher, $apiUrl, array_values( array_unique( $names ) ) );
 					$made = $this->makeStubs(
-						$fetcher,
 						$apiUrl,
 						$source,
 						$target,
@@ -427,11 +425,13 @@ class RemoteUserImporter {
 		$rows = $dbw->newSelectQueryBuilder()
 			->select( [ 'actor_id', 'actor_name' ] )
 			->from( 'actor' )
-			->where( [
-				'actor_user' => null,
-				$dbw->expr( 'actor_id', '>', $after ),
-				$dbw->expr( 'actor_name', IExpression::LIKE, new LikeValue( $userPrefix . '>', $dbw->anyString() ) ),
-			] )
+			->where( [ 'actor_user' => null ] )
+			->andWhere( $dbw->expr( 'actor_id', '>', $after ) )
+			->andWhere( $dbw->expr(
+				'actor_name',
+				IExpression::LIKE,
+				new LikeValue( $userPrefix . '>', $dbw->anyString() )
+			) )
 			->orderBy( 'actor_id' )
 			->limit( self::BATCH_SIZE )
 			->caller( __METHOD__ )
@@ -551,7 +551,6 @@ class RemoteUserImporter {
 	 *  the users have on the imported wiki, whether they were made now or not.
 	 */
 	private function makeStubs(
-		RemoteFetcher $fetcher,
 		string $apiUrl,
 		string $source,
 		string $target,

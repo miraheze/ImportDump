@@ -21,7 +21,6 @@ use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
 use Psr\Log\LoggerInterface;
 use StatusValue;
-use Wikimedia\LightweightObjectStore\ExpirationAwareness;
 use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
@@ -70,10 +69,12 @@ class ClaimService {
 	/** Whether the accounts of any import are left to take over, which is looked up at most every few minutes. */
 	public function hasClaimable(): bool {
 		$target = WikiMap::getCurrentWikiId();
+		$fname = __METHOD__;
+
 		return (bool)$this->cache->getWithSetCallback(
 			$this->cache->makeKey( 'requestimport', 'claimable', $target ),
-			5 * ExpirationAwareness::TTL_MINUTE,
-			function () use ( $target ): int {
+			300,
+			function () use ( $target, $fname ): int {
 				$ids = $this->idMap->getAllLocalIds( null, $target, RemoteIdType::User );
 				$dbr = $this->connectionProvider->getReplicaDatabase();
 				foreach ( array_chunk( $ids, 500 ) as $chunk ) {
@@ -81,7 +82,7 @@ class ClaimService {
 						->select( '1' )
 						->from( 'user' )
 						->where( [ 'user_id' => $chunk, 'user_password' => '', 'user_is_temp' => 0 ] )
-						->caller( __METHOD__ )
+						->caller( $fname )
 						->fetchField();
 
 					if ( $found ) {
@@ -110,7 +111,7 @@ class ClaimService {
 		if (
 			$user === null ||
 			$source === null ||
-			!$this->stubAccounts->isUnclaimed( $user->getId(), $user->getName() )
+			!$this->stubAccounts->isUnclaimed( $user->getId(), $user->getName(), false )
 		) {
 			return StatusValue::newFatal( 'requestimport-claim-error-unavailable' );
 		}
@@ -132,7 +133,7 @@ class ClaimService {
 	/** The address where the user makes the edit that shows who they are. */
 	public function getRemoteUrl( ClaimTarget $target ): string {
 		$base = preg_replace( '/api\.php$/', 'index.php', $target->source );
-		return $base . '?title=User:' . rawurlencode( $target->user->getText() ) . '&action=edit';
+		return $base . '?title=User:' . rawurlencode( $target->user->getName() ) . '&action=edit';
 	}
 
 	/**
@@ -189,15 +190,16 @@ class ClaimService {
 			return StatusValue::newFatal( 'requestimport-claim-token-wrong-account' );
 		}
 
-		$main = $revision['slots']['main'] ?? [];
-		$text = ( is_string( $main['content'] ?? null ) ? $main['content'] : '' ) .
-			( is_string( $revision['comment'] ?? null ) ? $revision['comment'] : '' );
+		$main = $revision['slots']['main'] ?? null;
+		$content = is_array( $main ) && is_string( $main['content'] ?? null ) ? $main['content'] : '';
+		$comment = is_string( $revision['comment'] ?? null ) ? $revision['comment'] : '';
+		$text = $content . $comment;
 
 		if ( $token === '' || !str_contains( $text, $token ) ) {
 			return StatusValue::newFatal( 'requestimport-claim-token-no-token' );
 		}
 
-		$this->cache->set( $key, 1, self::EDIT_MINUTES * ExpirationAwareness::TTL_MINUTE );
+		$this->cache->set( $key, 1, self::EDIT_MINUTES * 60 );
 		return StatusValue::newGood();
 	}
 

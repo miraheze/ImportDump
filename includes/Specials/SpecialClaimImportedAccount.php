@@ -46,7 +46,10 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		return 'login';
 	}
 
-	/** @inheritDoc */
+	/**
+	 * @param ?string $subPage The name to fill in, if the link has one.
+	 * @throws ErrorPageError
+	 */
 	public function execute( $subPage ): void {
 		$this->setHeaders();
 		$this->checkReadOnly();
@@ -73,7 +76,7 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		$request = $this->getRequest();
 		$name = trim( $request->getText( 'wpusername' ) );
 		if ( !$request->wasPosted() || $name === '' ) {
-			$this->showNameForm();
+			$this->showNameForm( (string)$subPage );
 			return;
 		}
 
@@ -85,7 +88,7 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		$found = $this->claimService->findClaim( $name );
 		if ( !$found->isGood() ) {
 			$out->addHTML( Html::errorBox( $this->msg( $found->getMessages()[0] )->parse() ) );
-			$this->showNameForm();
+			$this->showNameForm( $name );
 			return;
 		}
 
@@ -100,12 +103,13 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		$this->showClaimForm( $target );
 	}
 
-	private function showNameForm(): void {
+	private function showNameForm( string $name ): void {
 		HTMLForm::factory( 'ooui', [
 			'username' => [
 				'type' => 'text',
 				'label-message' => 'requestimport-claim-form-username',
 				'help-message' => 'requestimport-claim-form-username-help',
+				'default' => $name,
 				'required' => true,
 			],
 		], $this->getContext() )
@@ -181,10 +185,7 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		}
 	}
 
-	/**
-	 * @param array<string, mixed> $data
-	 * @return Status|string|bool
-	 */
+	/** @param array<string, mixed> $data */
 	private function claim( ClaimTarget $target, array $data ): Status|string|bool {
 		if ( $data['password'] !== $data['confirmpassword'] ) {
 			return 'requestimport-claim-error-password-mismatch';
