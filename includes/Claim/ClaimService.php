@@ -72,7 +72,7 @@ class ClaimService {
 		$fname = __METHOD__;
 
 		return (bool)$this->cache->buildGetWithSetCallback()
-			->key( 'requestimport', 'claimable', $target )
+			->key( 'RequestImport', 'claimable', $target )
 			->lifetime( 300 )
 			->callback( function () use ( $target, $fname ): int {
 				$ids = $this->idMap->getAllLocalIds( null, $target, RemoteIdType::User );
