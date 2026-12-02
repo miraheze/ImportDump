@@ -46,7 +46,6 @@ class ClaimServiceTest extends MediaWikiUnitTestCase {
 	private function newTarget( string $name, string $source ): ClaimTarget {
 		$user = $this->createMock( User::class );
 		$user->method( 'getName' )->willReturn( $name );
-		$user->method( 'getText' )->willReturn( $name );
 
 		return new ClaimTarget( $user, $source, 5 );
 	}

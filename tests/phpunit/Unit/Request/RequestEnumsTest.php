@@ -49,13 +49,13 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertSame(
 			[
 				'download', 'namespaces', 'import', 'deletedpages', 'logs', 'extras', 'files', 'deletedfiles',
-				'sitestats', 'textindex', 'recentchanges', 'refreshlinks', 'counts', 'images',
+				'users', 'sitestats', 'textindex', 'recentchanges', 'refreshlinks', 'counts', 'images',
 			],
 			array_column( RequestStage::cases(), 'value' )
 		);
 
 		$this->assertSame( 0, RequestStage::Download->getPosition() );
-		$this->assertSame( 12, RequestStage::Counts->getPosition() );
+		$this->assertSame( 13, RequestStage::Counts->getPosition() );
 	}
 
 	/** @dataProvider provideHasImported */

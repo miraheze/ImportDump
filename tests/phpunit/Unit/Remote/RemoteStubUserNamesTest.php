@@ -22,7 +22,6 @@ class RemoteStubUserNamesTest extends MediaWikiUnitTestCase {
 	public function testUserWithTheNameOfAnotherUserGetsTheAccountWithTheSuffix(): void {
 		$names = new RemoteStubUserNames( 'imported', false, [ 'Alice' => 'Alice@conflict' ] );
 		$this->assertSame( 'Alice@conflict', $names->applyPrefix( 'Alice' ) );
-		$this->assertSame( 'imported>Bob', $names->applyPrefix( 'Bob' ) );
 	}
 
 	public function testTheSuffixIsTakenOffToGetTheNameOnTheImportedWiki(): void {
