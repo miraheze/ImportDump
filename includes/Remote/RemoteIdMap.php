@@ -7,8 +7,10 @@ namespace Miraheze\RequestImport\Remote;
 use Miraheze\RequestImport\Request\RequestManager;
 use Wikimedia\Rdbms\IConnectionProvider;
 use function array_chunk;
+use function array_map;
 use function count;
 use function intdiv;
+use function intval;
 use function max;
 
 /**
@@ -103,6 +105,65 @@ class RemoteIdMap {
 	}
 
 	/**
+	 * @param ?string $source The wiki that it was imported from, or null for any wiki.
+	 * @return list<int> The IDs on the target wiki of everything of a kind that was imported into it.
+	 */
+	public function getAllLocalIds( ?string $source, string $target, RemoteIdType $type ): array {
+		$where = [ 'map_target' => $target, 'map_type' => $type->value ];
+		if ( $source !== null ) {
+			$where['map_source'] = $source;
+		}
+
+		$ids = $this->connectionProvider->getReplicaDatabase( RequestManager::VIRTUAL_DOMAIN )
+			->newSelectQueryBuilder()
+			->select( 'map_local_id' )
+			->from( 'import_remote_map' )
+			->where( $where )
+			->caller( __METHOD__ )
+			->fetchFieldValues();
+
+		return array_map( intval( ... ), $ids );
+	}
+
+	/**
+	 * @return array<int, int> The IDs on the target wiki of everything of a kind that was imported from a wiki, by
+	 *  the IDs that they have there.
+	 */
+	public function getAllPairs( string $source, string $target, RemoteIdType $type ): array {
+		$rows = $this->connectionProvider->getReplicaDatabase( RequestManager::VIRTUAL_DOMAIN )
+			->newSelectQueryBuilder()
+			->select( [ 'map_remote_id', 'map_local_id' ] )
+			->from( 'import_remote_map' )
+			->where( [ 'map_source' => $source, 'map_target' => $target, 'map_type' => $type->value ] )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		$pairs = [];
+		foreach ( $rows as $row ) {
+			$pairs[(int)$row->map_remote_id] = (int)$row->map_local_id;
+		}
+
+		return $pairs;
+	}
+
+	/**
+	 * Finds where an account on the target wiki came from.
+	 *
+	 * @return ?array{source: string, remoteId: int} Null if the account was not made for an imported user.
+	 */
+	public function findSource( string $target, RemoteIdType $type, int $localId ): ?array {
+		$row = $this->connectionProvider->getReplicaDatabase( RequestManager::VIRTUAL_DOMAIN )
+			->newSelectQueryBuilder()
+			->select( [ 'map_source', 'map_remote_id' ] )
+			->from( 'import_remote_map' )
+			->where( [ 'map_target' => $target, 'map_type' => $type->value, 'map_local_id' => $localId ] )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		return $row ? [ 'source' => (string)$row->map_source, 'remoteId' => (int)$row->map_remote_id ] : null;
+	}
+
+	/**
 	 * Picks IDs that are spread over all of those that were imported, which gives the same ones each time.
 	 *
 	 * @return array<int, int> The IDs on the target wiki, by the ID on the imported wiki.
@@ -193,22 +254,32 @@ class RemoteIdMap {
 		return $this->getMany( $source, $target, $type, [ $remoteId ] )[$remoteId] ?? null;
 	}
 
-	/** Forgets everything that was imported into a target wiki, from any wiki. */
+	/**
+	 * Forgets everything that was imported into a target wiki, from any wiki. The accounts that were made for
+	 * users stay, as they are not emptied with the wiki and may have been taken over.
+	 */
 	public function clearTarget( string $target ): void {
-		$this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN )
-			->newDeleteQueryBuilder()
+		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
+		$dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'import_remote_map' )
-			->where( [ 'map_target' => $target ] )
+			->where( [ 'map_target' => $target, $dbw->expr( 'map_type', '!=', RemoteIdType::User->value ) ] )
 			->caller( __METHOD__ )
 			->execute();
 	}
 
-	/** Forgets everything that was imported from a wiki into a target wiki, for importing it from scratch. */
+	/**
+	 * Forgets everything that was imported from a wiki into a target wiki, for importing it from scratch, except
+	 * for the accounts that were made for users.
+	 */
 	public function clear( string $source, string $target ): void {
-		$this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN )
-			->newDeleteQueryBuilder()
+		$dbw = $this->connectionProvider->getPrimaryDatabase( RequestManager::VIRTUAL_DOMAIN );
+		$dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'import_remote_map' )
-			->where( [ 'map_source' => $source, 'map_target' => $target ] )
+			->where( [
+				'map_source' => $source,
+				'map_target' => $target,
+				$dbw->expr( 'map_type', '!=', RemoteIdType::User->value ),
+			] )
 			->caller( __METHOD__ )
 			->execute();
 	}

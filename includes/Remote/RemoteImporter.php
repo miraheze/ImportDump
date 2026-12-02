@@ -56,6 +56,7 @@ class RemoteImporter {
 		private readonly RemoteSyncState $syncState,
 		private readonly RemoteTargetPreparer $targetPreparer,
 		private readonly RemoteTitleMapper $titleMapper,
+		private readonly RemoteUserImporter $userImporter,
 		private readonly RemoteVerifier $verifier,
 		private readonly RemoteWikiCleaner $wikiCleaner,
 		private readonly RemoteWikiClient $client,
@@ -127,6 +128,19 @@ class RemoteImporter {
 			$this->syncState->markCleared( $remote->requestId, $target );
 		}
 
+		$notices = [];
+
+		// What is credited to a user that has an account here goes to the account, and the rest to the name with the
+		// prefix, which is changed to an account when the import is done.
+		$assignKnownUsers = (bool)$this->options->get( ConfigNames::AssignKnownUsers );
+		if ( $remote->options->stubUsers ) {
+			$userNames = new RemoteStubUserNames(
+				$userPrefix,
+				$assignKnownUsers,
+				$this->userImporter->loadStubs( $source, $target )
+			);
+		}
+
 		$resumedFrom = $this->syncState->get( $source, $target, RemoteSyncKind::Revisions );
 
 		// The IDs would be taken already on a wiki that has content, so they are only kept on one without. An
@@ -166,7 +180,6 @@ class RemoteImporter {
 		$skipped = 0;
 		$latest = '';
 		$unsupported = [];
-		$notices = [];
 		$tooLarge = [ 'count' => 0, 'examples' => [] ];
 
 		$pageIds = $remote->options->pageIds ? array_flip( $remote->options->pageIds ) : null;
@@ -437,6 +450,46 @@ class RemoteImporter {
 			);
 		}
 
+		if ( $remote->options->stubUsers || $remote->options->blocks ) {
+			if ( $onStage !== null ) {
+				$onStage( RequestStage::Users );
+			}
+
+			$accounts = null;
+			if ( $remote->options->stubUsers ) {
+				$accounts = $this->userImporter->importUsers(
+					$fetcher,
+					$info->apiUrl,
+					$source,
+					$target,
+					$userPrefix,
+					$onBatch
+				);
+
+				$userNames = new RemoteStubUserNames(
+					$userPrefix,
+					$assignKnownUsers,
+					$this->userImporter->loadStubs( $source, $target )
+				);
+			}
+
+			$blocks = $remote->options->blocks ?
+				$this->userImporter->importBlocks(
+					$fetcher,
+					$info->apiUrl,
+					$source,
+					$target,
+					$info->namespaces,
+					$userNames,
+					$remote->options->deleted,
+					$remote->options->stubUsers,
+					$onBatch
+				) :
+				null;
+
+			$this->addAccountNotice( $notices, $accounts, $blocks );
+		}
+
 		return new RemoteImportResult(
 			$added,
 			$skipped,
@@ -586,6 +639,72 @@ class RemoteImporter {
 
 		$notices[] = 'Edits bigger than the ' . number_format( $this->writer->getMaxBytes() / 1024 ) .
 			' KB that a page can be here were left out (' . number_format( $tooLarge['count'] ) . "): $names.";
+	}
+
+	/**
+	 * @param list<string> &$notices
+	 * @param ?array{
+	 *  created: int, converted: int, kept: int, missing: int, conflicts: int, renamed: int, granted: int,
+	 *  suffixed: int
+	 * } $accounts
+	 * @param ?array{added: int, skipped: int, created: int} $blocks
+	 */
+	private function addAccountNotice( array &$notices, ?array $accounts, ?array $blocks ): void {
+		if ( $accounts !== null ) {
+			$this->addAccountCounts( $notices, $accounts );
+		}
+
+		if ( $blocks !== null ) {
+			$notices[] = number_format( $blocks['added'] ) . ' blocks were copied and ' .
+				number_format( $blocks['skipped'] ) . ' were left out, as they were over, hid the name of a user ' .
+				'without the deleted things being imported, or were of a user that cannot have an account.';
+
+			if ( $blocks['created'] > 0 ) {
+				$notices[] = number_format( $blocks['created'] ) . ' accounts were made for users that were blocked ' .
+					'and did nothing else.';
+			}
+		}
+	}
+
+	/**
+	 * @param list<string> &$notices
+	 * @param array{
+	 *  created: int, converted: int, kept: int, missing: int, conflicts: int, renamed: int, granted: int,
+	 *  suffixed: int
+	 * } $accounts
+	 */
+	private function addAccountCounts( array &$notices, array $accounts ): void {
+		$notices[] = number_format( $accounts['created'] ) . ' accounts were made for the users, and what ' .
+			number_format( $accounts['converted'] ) . ' names did was credited to them.';
+
+		if ( $accounts['renamed'] > 0 ) {
+			$notices[] = number_format( $accounts['renamed'] ) . ' accounts were renamed to the name that their user ' .
+				'has on the imported wiki now.';
+		}
+
+		if ( $accounts['granted'] > 0 ) {
+			$notices[] = number_format( $accounts['granted'] ) . ' groups were given to the accounts that were made.';
+		}
+
+		if ( $accounts['suffixed'] > 0 ) {
+			$notices[] = number_format( $accounts['suffixed'] ) . ' names are used by a user here, so their accounts ' .
+				'have ' . RemoteUserImporter::CONFLICT_SUFFIX . ' after the name.';
+		}
+
+		if ( $accounts['kept'] > 0 ) {
+			$notices[] = number_format( $accounts['kept'] ) . ' names cannot be used here, so what they did keeps ' .
+				'the prefix.';
+		}
+
+		if ( $accounts['conflicts'] > 0 ) {
+			$notices[] = number_format( $accounts['conflicts'] ) . ' names have an account that has something ' .
+				'credited to it already, so what they did keeps the prefix.';
+		}
+
+		if ( $accounts['missing'] > 0 ) {
+			$notices[] = number_format( $accounts['missing'] ) . ' names are not of a user of the imported wiki ' .
+				'any more, or are hidden, so what they did keeps the prefix.';
+		}
 	}
 
 	/** @param array<string, int> &$unsupported */

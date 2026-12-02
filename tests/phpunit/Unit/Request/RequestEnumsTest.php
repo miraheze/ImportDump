@@ -72,6 +72,7 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		yield 'extras' => [ RequestStage::Extras, false ];
 		yield 'files' => [ RequestStage::Files, false ];
 		yield 'deletedfiles' => [ RequestStage::DeletedFiles, false ];
+		yield 'users' => [ RequestStage::Users, false ];
 		yield 'sitestats' => [ RequestStage::SiteStats, true ];
 		yield 'counts' => [ RequestStage::Counts, true ];
 		yield 'images' => [ RequestStage::Images, false ];
@@ -89,11 +90,13 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertNotContains( RequestStage::Files, $xml );
 
 		$remote = RequestStage::forType( RequestType::Remote );
-		$this->assertCount( 12, $remote );
+		$this->assertCount( 13, $remote );
 		$this->assertNotContains( RequestStage::Download, $remote );
 		$this->assertSame( [ RequestStage::Namespaces, RequestStage::Import ], array_slice( $remote, 0, 2 ) );
+		$this->assertNotContains( RequestStage::Users, $xml );
 		$this->assertContains( RequestStage::Files, $remote );
-		$this->assertSame( RequestStage::SiteStats, $remote[7] );
+		$this->assertSame( RequestStage::SiteStats, $remote[8] );
+		$this->assertSame( RequestStage::Users, $remote[7] );
 		$this->assertSame( RequestStage::DeletedFiles, $remote[6] );
 		$this->assertNotContains( RequestStage::Logs, $xml );
 	}

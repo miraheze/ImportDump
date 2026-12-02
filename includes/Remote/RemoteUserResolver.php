@@ -9,6 +9,8 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\User\ExternalUserNames;
 use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
+use MediaWiki\User\UserRigorOptions;
+use function str_ends_with;
 
 /** Finds the user on this wiki for a user of the wiki that is imported. */
 class RemoteUserResolver {
@@ -29,6 +31,11 @@ class RemoteUserResolver {
 		$name = $userNames->applyPrefix( $name !== '' ? $name : self::HIDDEN_USER );
 
 		$user = $this->userFactory->newFromName( $name );
+		if ( $user === null && str_ends_with( $name, RemoteUserImporter::CONFLICT_SUFFIX ) ) {
+			// The account of a name that a user here has, which cannot pass the check of a name.
+			$user = $this->userFactory->newFromName( $name, UserRigorOptions::RIGOR_NONE );
+		}
+
 		$userId = $user ? $user->getId() : 0;
 		$userText = $user ? $user->getName() : $name;
 

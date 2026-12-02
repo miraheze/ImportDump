@@ -11,6 +11,7 @@ use Miraheze\RequestImport\Request\RequestStatus;
 class HookRunner implements
 	RequestImportCreateNamespacesHook,
 	RequestImportGetTargetStateHook,
+	RequestImportGroupGrantableHook,
 	RequestImportImagesGetFilesHook,
 	RequestImportStatusUpdateHook,
 	RequestImportXmlGetFileHook
@@ -45,6 +46,15 @@ class HookRunner implements
 		$this->container->run(
 			'RequestImportGetTargetState',
 			[ $target, $requesterGroups, &$extensions, &$settings, &$rights ],
+			[ 'abortable' => false ]
+		);
+	}
+
+	/** @inheritDoc */
+	public function onRequestImportGroupGrantable( string $group, bool &$grantable ): void {
+		$this->container->run(
+			'RequestImportGroupGrantable',
+			[ $group, &$grantable ],
 			[ 'abortable' => false ]
 		);
 	}

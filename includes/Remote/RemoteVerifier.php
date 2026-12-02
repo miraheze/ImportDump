@@ -22,6 +22,7 @@ class RemoteVerifier {
 		private readonly RemoteFileChecker $fileChecker,
 		private readonly RemoteIdMap $idMap,
 		private readonly RemoteRevisionChecker $revisionChecker,
+		private readonly RemoteUserChecker $userChecker,
 		private readonly RemoteWikiClient $client,
 	) {
 	}
@@ -109,6 +110,13 @@ class RemoteVerifier {
 					$target,
 					$shouldStop
 				)
+			);
+		}
+
+		if ( $options->stubUsers ) {
+			$checks[] = $this->run(
+				'Account names',
+				fn (): RemoteCheckResult => $this->userChecker->check( $fetcher, $info, $remote, $target )
 			);
 		}
 

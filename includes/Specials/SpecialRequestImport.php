@@ -346,6 +346,7 @@ class SpecialRequestImport extends FormSpecialPage {
 
 			// Messages that can be used here:
 			// * requestimport-help-remote-option-abusefilters
+			// * requestimport-help-remote-option-blocks
 			// * requestimport-help-remote-option-clearwiki
 			// * requestimport-help-remote-option-deleted
 			// * requestimport-help-remote-option-interlanguage
@@ -354,7 +355,9 @@ class SpecialRequestImport extends FormSpecialPage {
 			// * requestimport-help-remote-option-preserveids
 			// * requestimport-help-remote-option-protections
 			// * requestimport-help-remote-option-skipcomments
+			// * requestimport-help-remote-option-stubusers
 			// * requestimport-label-remote-option-abusefilters
+			// * requestimport-label-remote-option-blocks
 			// * requestimport-label-remote-option-clearwiki
 			// * requestimport-label-remote-option-deleted
 			// * requestimport-label-remote-option-interlanguage
@@ -363,6 +366,7 @@ class SpecialRequestImport extends FormSpecialPage {
 			// * requestimport-label-remote-option-preserveids
 			// * requestimport-label-remote-option-protections
 			// * requestimport-label-remote-option-skipcomments
+			// * requestimport-label-remote-option-stubusers
 			$field = [
 				'type' => 'check',
 				'help-message' => "requestimport-help-remote-option-$name",

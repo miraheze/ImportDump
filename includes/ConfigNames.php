@@ -15,6 +15,8 @@ class ConfigNames {
 
 	public const string ChunkedUploadThreshold = 'RequestImportChunkedUploadThreshold';
 
+	public const string ClaimActor = 'RequestImportClaimActor';
+
 	public const string Directory = 'RequestImportDirectory';
 
 	public const string EnableAutomatedJob = 'RequestImportEnableAutomatedJob';
@@ -34,6 +36,10 @@ class ConfigNames {
 	public const string FileBackend = 'RequestImportFileBackend';
 
 	public const string FileExpiryDays = 'RequestImportFileExpiryDays';
+
+	public const string Groups = 'RequestImportGroups';
+
+	public const string GroupsMode = 'RequestImportGroupsMode';
 
 	public const string HelpUrl = 'RequestImportHelpUrl';
 
@@ -57,6 +63,8 @@ class ConfigNames {
 
 	public const string MaxUploadSize = 'RequestImportMaxUploadSize';
 
+	public const string PrivilegedGroups = 'RequestImportPrivilegedGroups';
+
 	public const string RemoteCredentialSecret = 'RequestImportRemoteCredentialSecret';
 
 	public const string RemoteMaxFileSize = 'RequestImportRemoteMaxFileSize';
@@ -76,6 +84,8 @@ class ConfigNames {
 	public const string RemoteUserAgent = 'RequestImportRemoteUserAgent';
 
 	public const string RequiredRights = 'RequestImportRequiredRights';
+
+	public const string RestrictedRights = 'RequestImportRestrictedRights';
 
 	public const string StalledImportHours = 'RequestImportStalledImportHours';
 

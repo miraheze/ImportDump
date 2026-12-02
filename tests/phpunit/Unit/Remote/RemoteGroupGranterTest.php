@@ -1,0 +1,107 @@
+<?php
+
+declare( strict_types = 1 );
+
+namespace Miraheze\RequestImport\Tests\Unit\Remote;
+
+use MediaWiki\Config\HashConfig;
+use MediaWiki\Config\ServiceOptions;
+use MediaWiki\Permissions\GroupPermissionsLookup;
+use MediaWiki\User\UserGroupManager;
+use MediaWikiUnitTestCase;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Hooks\HookRunner;
+use Miraheze\RequestImport\Remote\RemoteGroupGranter;
+use function array_keys;
+use function array_merge;
+
+/** @covers \Miraheze\RequestImport\Remote\RemoteGroupGranter */
+class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
+
+	/** @param array<string, mixed> $extra */
+	private function newGranter(
+		string $mode,
+		array $allowed,
+		array $privileged = [],
+		array $extra = []
+	): RemoteGroupGranter {
+		$permissions = [
+			'bot' => [ 'bot' ],
+			'sysop' => [ 'delete', 'editinterface' ],
+			'bureaucrat' => [ 'userrights' ],
+			'rollbacker' => [ 'rollback' ],
+			'oversight' => [ 'hideuser' ],
+			'importer' => [ 'import' ],
+			'jsadmin' => [ 'editsitejs', 'hideuser' ],
+		];
+
+		$lookup = $this->createMock( GroupPermissionsLookup::class );
+		$lookup->method( 'getGroupPermissions' )->willReturnCallback(
+			static fn ( array $groups ): array => $permissions[$groups[0]] ?? []
+		);
+
+		$manager = $this->createMock( UserGroupManager::class );
+		$manager->method( 'listAllGroups' )->willReturn( array_merge( array_keys( $permissions ), [ 'user' ] ) );
+		$manager->method( 'listAllImplicitGroups' )->willReturn( [ '*', 'user' ] );
+
+		return new RemoteGroupGranter(
+			new HashConfig( $extra ),
+			$lookup,
+			$this->createMock( HookRunner::class ),
+			new ServiceOptions( RemoteGroupGranter::CONSTRUCTOR_OPTIONS, new HashConfig( [
+				ConfigNames::ClaimActor => 'Import reclaim',
+				ConfigNames::Groups => $allowed,
+				ConfigNames::GroupsMode => $mode,
+				ConfigNames::PrivilegedGroups => $privileged,
+				ConfigNames::RestrictedRights => [ 'hideuser', 'import' ],
+			] ) ),
+			$manager
+		);
+	}
+
+	public function testOnlyGroupsThatAreAllowedAndSafeAreGiven(): void {
+		$granter = $this->newGranter( 'claim', [ 'bot', 'sysop', 'bureaucrat', 'user', 'missing', 'oversight' ] );
+
+		$this->assertSame(
+			[ 'bot' ],
+			$granter->filter( [ 'bot', 'sysop', 'bureaucrat', 'user', 'rollbacker', 'oversight', 'x' ] )
+		);
+	}
+
+	public function testGroupWithARestrictedRightNeedsToBeOptedInAndTakenOver(): void {
+		$groups = [ 'bot', 'oversight', 'importer' ];
+
+		$this->assertSame(
+			[ 'bot', 'oversight' ],
+			$this->newGranter( 'claim', $groups, [ 'oversight' ] )->filter( $groups )
+		);
+		$this->assertSame( [ 'bot' ], $this->newGranter( 'import', $groups, [ 'oversight' ] )->filter( $groups ) );
+	}
+
+	public function testGroupThatCanChangeTheSiteCannotBeOptedIn(): void {
+		$groups = [ 'bureaucrat', 'sysop', 'jsadmin' ];
+
+		$this->assertSame( [], $this->newGranter( 'claim', $groups, $groups )->filter( $groups ) );
+	}
+
+	public function testGroupsThatManageWikiDoesNotAllowAreLeftOut(): void {
+		$granter = $this->newGranter( 'claim', [ 'bot', 'rollbacker', 'oversight' ], [ 'oversight' ], [
+			'ManageWikiPermissionsDisallowedGroups' => [ 'bot' ],
+			'ManageWikiPermissionsDisallowedRights' => [ 'hideuser' ],
+		] );
+
+		$this->assertSame( [ 'rollbacker' ], $granter->filter( [ 'bot', 'rollbacker', 'oversight' ] ) );
+	}
+
+	public function testNothingIsGivenWithoutAMode(): void {
+		$granter = $this->newGranter( 'none', [ 'bot' ] );
+
+		$this->assertSame( 'none', $granter->getMode() );
+		$this->assertSame( [], $granter->filter( [ 'bot' ] ) );
+	}
+
+	public function testAModeThatIsNotKnownIsNone(): void {
+		$this->assertSame( 'none', $this->newGranter( 'everything', [ 'bot' ] )->getMode() );
+		$this->assertSame( 'import', $this->newGranter( 'import', [ 'bot' ] )->getMode() );
+	}
+}

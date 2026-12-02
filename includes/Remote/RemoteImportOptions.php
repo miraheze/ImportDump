@@ -25,6 +25,7 @@ final readonly class RemoteImportOptions {
 	/** The names of the options, which are also the keys of the setting that says which are allowed. */
 	public const array NAMES = [
 		'abusefilters',
+		'blocks',
 		'clearwiki',
 		'deleted',
 		'interlanguage',
@@ -33,6 +34,7 @@ final readonly class RemoteImportOptions {
 		'preserveids',
 		'protections',
 		'skipcomments',
+		'stubusers',
 	];
 
 	/** The names of the options that are a list of what to import, which is all of it if the list is empty. */
@@ -52,6 +54,7 @@ final readonly class RemoteImportOptions {
 
 	/**
 	 * @param bool $abuseFilters
+	 * @param bool $blocks Whether the blocks are copied, with an account made for a blocked user if $stubUsers is on.
 	 * @param bool $clearWiki Whether the wiki to import into is emptied first.
 	 * @param bool $deleted
 	 * @param bool $interlanguage
@@ -60,6 +63,7 @@ final readonly class RemoteImportOptions {
 	 * @param bool $preserveIds
 	 * @param bool $protections
 	 * @param bool $skipComments
+	 * @param bool $stubUsers Whether the names that did something get an account here.
 	 * @param list<int> $namespaces The namespaces to import the pages of, or none to import all of them.
 	 * @param list<string> $logTypes The types of logs to import, or none to import all of them.
 	 * @param list<int> $pageIds The IDs that pages have on the imported wiki, to import only those pages and the
@@ -69,6 +73,7 @@ final readonly class RemoteImportOptions {
 	 */
 	public function __construct(
 		public bool $abuseFilters,
+		public bool $blocks,
 		public bool $clearWiki,
 		public bool $deleted,
 		public bool $interlanguage,
@@ -77,6 +82,7 @@ final readonly class RemoteImportOptions {
 		public bool $preserveIds,
 		public bool $protections,
 		public bool $skipComments,
+		public bool $stubUsers,
 		public array $namespaces,
 		public array $logTypes,
 		public array $pageIds,
@@ -86,13 +92,14 @@ final readonly class RemoteImportOptions {
 
 	/** No extra content, which is what a request gets when nothing else is allowed. */
 	public static function none(): self {
-		return new self( false, false, false, false, false, false, false, false, false, [], [], [], '' );
+		return new self( false, false, false, false, false, false, false, false, false, false, false, [], [], [], '' );
 	}
 
 	/** @param array<string, mixed> $values Whether each option is on, by name. A name that is left out is off. */
 	public static function fromArray( array $values ): self {
 		return new self(
 			(bool)( $values['abusefilters'] ?? false ),
+			(bool)( $values['blocks'] ?? false ),
 			(bool)( $values['clearwiki'] ?? false ),
 			(bool)( $values['deleted'] ?? false ),
 			(bool)( $values['interlanguage'] ?? false ),
@@ -101,6 +108,7 @@ final readonly class RemoteImportOptions {
 			(bool)( $values['preserveids'] ?? false ),
 			(bool)( $values['protections'] ?? false ),
 			(bool)( $values['skipcomments'] ?? false ),
+			(bool)( $values['stubusers'] ?? false ),
 			self::readNamespaces( $values['namespaces'] ?? [] ),
 			self::readLogTypes( $values['logtypes'] ?? [] ),
 			self::readPageIds( $values['pageids'] ?? [] ),
@@ -118,6 +126,7 @@ final readonly class RemoteImportOptions {
 	public function toArray(): array {
 		return [
 			'abusefilters' => $this->abuseFilters,
+			'blocks' => $this->blocks,
 			'clearwiki' => $this->clearWiki,
 			'deleted' => $this->deleted,
 			'interlanguage' => $this->interlanguage,
@@ -126,6 +135,7 @@ final readonly class RemoteImportOptions {
 			'preserveids' => $this->preserveIds,
 			'protections' => $this->protections,
 			'skipcomments' => $this->skipComments,
+			'stubusers' => $this->stubUsers,
 			'logtypes' => $this->logTypes,
 			'namespaces' => $this->namespaces,
 			'pageids' => $this->pageIds,
