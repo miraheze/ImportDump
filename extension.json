@@ -619,6 +619,18 @@
 				5,
 				60
 			]
+		},
+		"requestimport-claim": {
+			"ip": [
+				5,
+				60
+			]
+		},
+		"requestimport-preflight": {
+			"user": [
+				5,
+				60
+			]
 		}
 	},
 	"ServiceWiringFiles": [
