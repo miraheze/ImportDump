@@ -213,8 +213,8 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 			$shouldStop,
 			null,
 			0,
-			false
-	,
+			false,
+
 			null
 		);
 	}
