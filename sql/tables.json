@@ -292,12 +292,6 @@
 				"comment": "JSON object of the extra content that was asked for, by option name",
 				"type": "blob",
 				"options": { "notnull": true, "length": 65530 }
-			},
-			{
-				"name": "remote_rights",
-				"comment": "JSON object of the rights that pages of the wiki need to be imported, each with some of those pages",
-				"type": "blob",
-				"options": { "notnull": false, "length": 65530 }
 			}
 		],
 		"indexes": [],

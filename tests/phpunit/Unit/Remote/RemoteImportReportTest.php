@@ -22,7 +22,7 @@ use function strpos;
 class RemoteImportReportTest extends MediaWikiUnitTestCase {
 
 	private function newRemote( RemoteImportOptions $options ): RemoteRequest {
-		return new RemoteRequest( 1, 'https://example.org/w/api.php', 'Example', '', '', 10, 50, 2, $options, [] );
+		return new RemoteRequest( 1, 'https://example.org/w/api.php', 'Example', '', '', 10, 50, 2, $options );
 	}
 
 	/**

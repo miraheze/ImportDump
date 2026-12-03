@@ -76,8 +76,7 @@
 				"RequestImport.RemoteImporter",
 				"RequestImport.RequestManager",
 				"JobQueueGroupFactory",
-				"LinkCache",
-				"UserFactory"
+				"LinkCache"
 			],
 			"needsPage": false
 		},

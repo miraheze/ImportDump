@@ -13,7 +13,6 @@ use Miraheze\RequestImport\Remote\PreflightProblem;
 use Miraheze\RequestImport\Remote\PreflightProblemKind;
 use Miraheze\RequestImport\Remote\PreflightResult;
 use Miraheze\RequestImport\Remote\RemoteCredentials;
-use Miraheze\RequestImport\Remote\RemoteRightsChecker;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
 use Miraheze\RequestImport\Remote\RemoteWikiInfo;
@@ -81,18 +80,13 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		$provider->method( 'getGroups' )->willReturn( $groups );
 		$provider->method( 'getState' )->willReturn( $state );
 
-		return new PreflightChecker(
-			$this->createMock( RemoteRightsChecker::class ),
-			$client,
-			new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, [
-				ConfigNames::LicenseCompatibility => $map,
-				ConfigNames::RemoteMaxFiles => 100,
-				ConfigNames::RemoteMaxPages => 1000,
-				ConfigNames::RemoteMaxRevisions => 5000,
-				MainConfigNames::LocalDatabases => [ 'targetwiki' ],
-			] ),
-			$provider
-		);
+		return new PreflightChecker( $client, new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, [
+			ConfigNames::LicenseCompatibility => $map,
+			ConfigNames::RemoteMaxFiles => 100,
+			ConfigNames::RemoteMaxPages => 1000,
+			ConfigNames::RemoteMaxRevisions => 5000,
+			MainConfigNames::LocalDatabases => [ 'targetwiki' ],
+		] ), $provider );
 	}
 
 	private function check(
@@ -276,18 +270,13 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		$client = $this->createMock( RemoteWikiClient::class );
 		$client->expects( $this->never() )->method( 'connect' );
 
-		$checker = new PreflightChecker(
-			$this->createMock( RemoteRightsChecker::class ),
-			$client,
-			new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, [
-				ConfigNames::LicenseCompatibility => self::MAP,
-				ConfigNames::RemoteMaxFiles => 100,
-				ConfigNames::RemoteMaxPages => 1000,
-				ConfigNames::RemoteMaxRevisions => 5000,
-				MainConfigNames::LocalDatabases => [ 'targetwiki' ],
-			] ),
-			$this->createMock( TargetStateProvider::class )
-		);
+		$checker = new PreflightChecker( $client, new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, [
+			ConfigNames::LicenseCompatibility => self::MAP,
+			ConfigNames::RemoteMaxFiles => 100,
+			ConfigNames::RemoteMaxPages => 1000,
+			ConfigNames::RemoteMaxRevisions => 5000,
+			MainConfigNames::LocalDatabases => [ 'targetwiki' ],
+		] ), $this->createMock( TargetStateProvider::class ) );
 
 		$result = $checker->check( 'https://example.org', 'otherwiki', 'Requester', null );
 
@@ -316,18 +305,13 @@ class PreflightCheckerTest extends MediaWikiUnitTestCase {
 		$provider = $this->createMock( TargetStateProvider::class );
 		$provider->method( 'getGroups' )->willReturn( [] );
 
-		$checker = new PreflightChecker(
-			$this->createMock( RemoteRightsChecker::class ),
-			$client,
-			new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, [
-				ConfigNames::LicenseCompatibility => self::MAP,
-				ConfigNames::RemoteMaxFiles => 100,
-				ConfigNames::RemoteMaxPages => 1000,
-				ConfigNames::RemoteMaxRevisions => 5000,
-				MainConfigNames::LocalDatabases => [ 'targetwiki' ],
-			] ),
-			$provider
-		);
+		$checker = new PreflightChecker( $client, new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, [
+			ConfigNames::LicenseCompatibility => self::MAP,
+			ConfigNames::RemoteMaxFiles => 100,
+			ConfigNames::RemoteMaxPages => 1000,
+			ConfigNames::RemoteMaxRevisions => 5000,
+			MainConfigNames::LocalDatabases => [ 'targetwiki' ],
+		] ), $provider );
 
 		$result = $checker->check( 'https://example.org', 'targetwiki', 'Requester', $credentials );
 

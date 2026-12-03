@@ -30,7 +30,6 @@ use Miraheze\RequestImport\Notifications\RequestNotification;
 use Miraheze\RequestImport\Remote\PreflightChecker;
 use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
-use Miraheze\RequestImport\Remote\RemoteRightsChecker;
 use Miraheze\RequestImport\Remote\RemoteTargetPreparer;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Request\RequestManager;
@@ -1398,7 +1397,6 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 		$submitter = new RemoteRequestSubmitter(
 			$services->getConnectionProvider(),
 			new PreflightChecker(
-				$this->createMock( RemoteRightsChecker::class ),
 				new RemoteWikiClient( $fetcher ),
 				new ServiceOptions( PreflightChecker::CONSTRUCTOR_OPTIONS, $config ),
 				$services->getService( 'RequestImport.TargetStateProvider' )

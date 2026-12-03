@@ -35,15 +35,6 @@ class Installer implements LoadExtensionSchemaUpdatesHook {
 
 		$updater->addExtensionUpdateOnVirtualDomain( [
 			RequestManager::VIRTUAL_DOMAIN,
-			'addField',
-			'import_request_remote',
-			'remote_rights',
-			"$dir/$dbType/patch-import_request_remote-remote_rights.sql",
-			true,
-		] );
-
-		$updater->addExtensionUpdateOnVirtualDomain( [
-			RequestManager::VIRTUAL_DOMAIN,
 			'addTable',
 			'import_remote_map',
 			"$dir/$dbType/patch-import_remote_map.sql",

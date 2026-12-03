@@ -28,7 +28,6 @@ class PreflightChecker {
 	];
 
 	public function __construct(
-		private readonly RemoteRightsChecker $rightsChecker,
 		private readonly RemoteWikiClient $client,
 		private readonly ServiceOptions $options,
 		private readonly TargetStateProvider $targetStateProvider,
@@ -53,7 +52,7 @@ class PreflightChecker {
 	): PreflightResult {
 		$targetExists = in_array( $target, $this->options->get( MainConfigNames::LocalDatabases ), true );
 		if ( !$targetExists || $this->targetStateProvider->getGroups( $target, $userName ) === null ) {
-			return new PreflightResult( null, [ new PreflightProblem( PreflightProblemKind::InvalidTarget, [] ) ], [] );
+			return new PreflightResult( null, [ new PreflightProblem( PreflightProblemKind::InvalidTarget, [] ) ] );
 		}
 
 		try {
@@ -65,7 +64,7 @@ class PreflightChecker {
 				[ 'url' => $url, 'kind' => $e->kind->value, 'reason' => $e->getMessage() ]
 			);
 
-			return new PreflightResult( null, [ new PreflightProblem( $e->kind, [] ) ], [] );
+			return new PreflightResult( null, [ new PreflightProblem( $e->kind, [] ) ] );
 		}
 
 		$problems = [];
@@ -88,10 +87,7 @@ class PreflightChecker {
 			$problems[] = $license;
 		}
 
-		// Nothing is imported if there is a problem, so the pages are only read when there is none.
-		$rights = $problems === [] ? $this->rightsChecker->find( $info, $credentials ) : [];
-
-		return new PreflightResult( $info, $problems, $rights );
+		return new PreflightResult( $info, $problems );
 	}
 
 	private function checkLicense( RemoteWikiInfo $info, ?string $targetLicense ): ?PreflightProblem {

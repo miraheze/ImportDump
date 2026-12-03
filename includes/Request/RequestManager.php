@@ -58,9 +58,7 @@ use Wikimedia\Timestamp\TimestampFormat;
 use function array_chunk;
 use function array_column;
 use function array_diff;
-use function array_diff_key;
 use function array_filter;
-use function array_flip;
 use function array_map;
 use function array_merge;
 use function array_slice;
@@ -541,23 +539,6 @@ class RequestManager {
 		}
 
 		return array_values( array_diff( $this->getRequiredTargetRights(), $rights ) );
-	}
-
-	/**
-	 * The rights that pages of the imported wiki need to be imported, which the requester does not have on the
-	 * target wiki as the RequestImportGetTargetState hook reports them. The requester can get them before the
-	 * import. This is null when there are no such pages, or when the rights of the requester are not known.
-	 *
-	 * @return ?array<string, list<string>> The rights that are missing, each with some of the pages that need it.
-	 */
-	public function getMissingRemoteRights(): ?array {
-		$needed = $this->getRemoteRequest()?->rights;
-		if ( !$needed || !$this->targetExists() || $this->getRequesterGroupsOnTarget() === null ) {
-			return null;
-		}
-
-		$rights = $this->getTargetState()->rights;
-		return $rights === [] ? null : array_diff_key( $needed, array_flip( $rights ) );
 	}
 
 	/** @return ?string[] The groups of the requester on the target wiki, or null without an account there. */
@@ -1099,22 +1080,6 @@ class RequestManager {
 
 	public function getRequester(): User {
 		return $this->userFactory->newFromActorId( (int)$this->row->request_actor );
-	}
-
-	/**
-	 * The name of the requester, which is looked up where the request is kept. getRequester() looks the actor up on
-	 * the wiki that this runs on, which is the wrong one for a job that runs on the target.
-	 */
-	public function getRequesterName(): ?string {
-		$name = $this->connectionProvider->getReplicaDatabase( self::VIRTUAL_DOMAIN )
-			->newSelectQueryBuilder()
-			->select( 'actor_name' )
-			->from( 'actor' )
-			->where( [ 'actor_id' => (int)$this->row->request_actor ] )
-			->caller( __METHOD__ )
-			->fetchField();
-
-		return is_string( $name ) ? $name : null;
 	}
 
 	public function getSource(): string {

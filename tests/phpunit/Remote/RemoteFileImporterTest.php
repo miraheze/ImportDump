@@ -111,8 +111,7 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 			0,
 			0,
 			1,
-			RemoteImportOptions::fromArray( $this->options ),
-			[]
+			RemoteImportOptions::fromArray( $this->options )
 		);
 
 		return $importer->import(
@@ -127,8 +126,7 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 			null,
 			null,
 			0,
-			false,
-			null
+			false
 		);
 	}
 

@@ -69,7 +69,6 @@ CREATE TABLE /*_*/import_request_remote (
   remote_revisions BIGINT UNSIGNED NOT NULL,
   remote_files INTEGER UNSIGNED NOT NULL,
   remote_options BLOB NOT NULL,
-  remote_rights BLOB DEFAULT NULL,
   PRIMARY KEY(request_id)
 );
 

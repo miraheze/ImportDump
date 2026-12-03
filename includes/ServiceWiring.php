@@ -45,7 +45,6 @@ use Miraheze\RequestImport\Remote\RemoteLocalPages;
 use Miraheze\RequestImport\Remote\RemoteLogReader;
 use Miraheze\RequestImport\Remote\RemoteLogWriter;
 use Miraheze\RequestImport\Remote\RemotePageReader;
-use Miraheze\RequestImport\Remote\RemotePageRights;
 use Miraheze\RequestImport\Remote\RemoteProtectionReader;
 use Miraheze\RequestImport\Remote\RemoteProtectionWriter;
 use Miraheze\RequestImport\Remote\RemoteReplayer;
@@ -54,7 +53,6 @@ use Miraheze\RequestImport\Remote\RemoteRequestSubmitter;
 use Miraheze\RequestImport\Remote\RemoteRevisionChecker;
 use Miraheze\RequestImport\Remote\RemoteRevisionReader;
 use Miraheze\RequestImport\Remote\RemoteRevisionWriter;
-use Miraheze\RequestImport\Remote\RemoteRightsChecker;
 use Miraheze\RequestImport\Remote\RemoteSyncState;
 use Miraheze\RequestImport\Remote\RemoteTargetPreparer;
 use Miraheze\RequestImport\Remote\RemoteTitleMapper;
@@ -178,15 +176,8 @@ return [
 		return new ImportProgress( $services->getMainObjectStash() );
 	},
 	'RequestImport.PreflightChecker' => static function ( MediaWikiServices $services ): PreflightChecker {
-		$client = $services->get( 'RequestImport.RemoteWikiClient' );
-
 		return new PreflightChecker(
-			new RemoteRightsChecker(
-				$client,
-				$services->get( 'RequestImport.RemotePageRights' ),
-				new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() )
-			),
-			$client,
+			$services->get( 'RequestImport.RemoteWikiClient' ),
 			new ServiceOptions(
 				PreflightChecker::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )
@@ -245,7 +236,6 @@ return [
 		);
 		$idMap = $services->get( 'RequestImport.RemoteIdMap' );
 		$syncState = new RemoteSyncState( $connectionProvider );
-		$pageRights = $services->get( 'RequestImport.RemotePageRights' );
 		$titleMapper = new RemoteTitleMapper( $services->getNamespaceInfo(), $services->getTitleFactory() );
 		$userResolver = new RemoteUserResolver( $services->getUserFactory() );
 		$groupGranter = $services->get( 'RequestImport.RemoteGroupGranter' );
@@ -284,7 +274,6 @@ return [
 			$services->getChangeTagsStore(),
 			$connectionProvider,
 			$services->getContentHandlerFactory(),
-			$pageRights,
 			$userResolver,
 			$services->getRevisionStore(),
 			new ServiceOptions(
@@ -413,11 +402,6 @@ return [
 				RemoteImporter::CONSTRUCTOR_OPTIONS,
 				$services->get( 'RequestImport.Config' )
 			)
-		);
-	},
-	'RequestImport.RemotePageRights' => static function ( MediaWikiServices $services ): RemotePageRights {
-		return new RemotePageRights(
-			new ServiceOptions( RemotePageRights::CONSTRUCTOR_OPTIONS, $services->getMainConfig() )
 		);
 	},
 	'RequestImport.RemoteRequestStore' => static function ( MediaWikiServices $services ): RemoteRequestStore {

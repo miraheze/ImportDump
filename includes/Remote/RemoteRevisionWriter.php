@@ -10,7 +10,6 @@ use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Content\IContentHandlerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Page\WikiPageFactory;
-use MediaWiki\Permissions\Authority;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionStore;
@@ -22,14 +21,8 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\TimestampFormat;
-use function array_filter;
-use function array_keys;
-use function array_map;
-use function array_values;
-use function implode;
 use function max;
 use function strlen;
-use function strval;
 use function wfTimestamp;
 use const CONTENT_MODEL_TEXT;
 
@@ -51,12 +44,6 @@ class RemoteRevisionWriter {
 	/** @var array<string, RemotePageState> What is known about the pages that the batch wrote to, by title. */
 	private array $pages = [];
 
-	/** @var ?Authority Who the edits are written for, or null if nothing is held back for their rights. */
-	private ?Authority $requester = null;
-
-	/** @var array<string, array<string, true>> The titles that were left out for their rights, by the rights. */
-	private array $withheld = [];
-
 	public const array CONSTRUCTOR_OPTIONS = [
 		MainConfigNames::MaxArticleSize,
 	];
@@ -65,7 +52,6 @@ class RemoteRevisionWriter {
 		private readonly ChangeTagsStore $changeTagsStore,
 		private readonly IConnectionProvider $connectionProvider,
 		private readonly IContentHandlerFactory $contentHandlerFactory,
-		private readonly RemotePageRights $pageRights,
 		private readonly RemoteUserResolver $userResolver,
 		private readonly RevisionStore $revisionStore,
 		private readonly ServiceOptions $options,
@@ -73,41 +59,6 @@ class RemoteRevisionWriter {
 		private readonly WikiPageFactory $wikiPageFactory,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
-	}
-
-	/**
-	 * Sets who the edits are written for. Pages that need rights that they lack are left out, and are kept to tell
-	 * which when the import is done.
-	 */
-	public function setRequester( ?Authority $requester ): void {
-		$this->requester = $requester;
-		$this->withheld = [];
-	}
-
-	/** Whether the requester has the rights that are needed to edit the title, which are those of its kind of page. */
-	public function mayWrite( Title $title ): bool {
-		return !$this->getMissingRights( $title );
-	}
-
-	/** @return array<string, list<string>> The pages that were left out for their rights, by the rights that lacked. */
-	public function getWithheld(): array {
-		return array_map(
-			static fn ( array $titles ): array => array_map( strval( ... ), array_keys( $titles ) ),
-			$this->withheld
-		);
-	}
-
-	/** @return list<string> The rights that are needed to edit the title that the requester does not have. */
-	private function getMissingRights( Title $title ): array {
-		$requester = $this->requester;
-		if ( $requester === null ) {
-			return [];
-		}
-
-		return array_values( array_filter(
-			$this->pageRights->getRequiredRights( $title ),
-			static fn ( string $right ): bool => !$requester->isAllowed( $right )
-		) );
 	}
 
 	/**
@@ -598,12 +549,6 @@ class RemoteRevisionWriter {
 		RemoteRevision $revision,
 		ExternalUserNames $userNames
 	): ?MutableRevisionRecord {
-		$missing = $this->getMissingRights( $title );
-		if ( $missing ) {
-			$this->withheld[implode( ', ', $missing )][$title->getPrefixedText()] = true;
-			return null;
-		}
-
 		$revisionRecord = new MutableRevisionRecord( $title );
 
 		foreach ( $revision->slots as $role => $slot ) {

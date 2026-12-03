@@ -98,8 +98,7 @@ class RemoteExtrasCheckerTest extends MediaWikiUnitTestCase {
 			0,
 			0,
 			0,
-			RemoteImportOptions::fromArray( $options ),
-			[]
+			RemoteImportOptions::fromArray( $options )
 		);
 	}
 

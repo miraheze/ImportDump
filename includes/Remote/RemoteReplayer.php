@@ -195,13 +195,7 @@ class RemoteReplayer {
 			$knownId = $this->idMap->get( $run->remote->apiUrl, $run->target, RemoteIdType::Page, $page->pageId );
 			$current = $knownId === null ? null : $this->localPages->getTitle( $knownId );
 			if ( $knownId !== null && $current !== null && !$current->equals( $title ) ) {
-				// A page is not moved onto a title that the requester could not have written to.
-				if ( $this->revisionWriter->mayWrite( $title ) ) {
-					$this->move( $run, $knownId, $title );
-				} else {
-					$this->archive( $run, $knownId, $current );
-					$current = null;
-				}
+				$this->move( $run, $knownId, $title );
 			}
 
 			if ( $full || $current === null ) {
@@ -279,7 +273,7 @@ class RemoteReplayer {
 	 */
 	private function clear( RemoteReplayRun $run, int $pageId, Title $at, array $chain, array &$parked ): void {
 		$destination = $this->findDestination( $run, $pageId );
-		if ( $destination === null || !$this->revisionWriter->mayWrite( $destination ) ) {
+		if ( $destination === null ) {
 			// The wiki does not have the page any more, or this page was never from it.
 			$this->archive( $run, $pageId, $at );
 			return;

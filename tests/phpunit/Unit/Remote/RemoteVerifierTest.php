@@ -110,8 +110,7 @@ class RemoteVerifierTest extends MediaWikiUnitTestCase {
 			9,
 			8,
 			7,
-			RemoteImportOptions::fromArray( $options ),
-			[]
+			RemoteImportOptions::fromArray( $options )
 		);
 	}
 
