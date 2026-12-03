@@ -11,7 +11,6 @@ use MediaWiki\Extension\AbuseFilter\AbuseFilterServices;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
-use MediaWiki\Registration\ExtensionRegistry;
 use Miraheze\RequestImport\Claim\CentralAuthClaimer;
 use Miraheze\RequestImport\Claim\ClaimService;
 use Miraheze\RequestImport\Claim\StubAccounts;
@@ -89,7 +88,7 @@ return [
 	},
 	'RequestImport.ClaimService' => static function ( MediaWikiServices $services ): ClaimService {
 		return new ClaimService(
-			ExtensionRegistry::getInstance()->isLoaded( 'CentralAuth' ) ? new CentralAuthClaimer() : null,
+			$services->getExtensionRegistry()->isLoaded( 'CentralAuth' ) ? new CentralAuthClaimer() : null,
 			$services->getConnectionProvider(),
 			$services->get( 'RequestImport.RemoteGroupGranter' ),
 			$services->get( 'RequestImport.RemoteIdMap' ),
@@ -286,7 +285,7 @@ return [
 		);
 
 		// Filters can only be added to a wiki that has the extension for them.
-		$hasAbuseFilter = ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' );
+		$hasAbuseFilter = $services->getExtensionRegistry()->isLoaded( 'Abuse Filter' );
 		$abuseFilterWriter = $hasAbuseFilter ?
 			new RemoteAbuseFilterWriter(
 				$services->getActorNormalization(),
@@ -480,7 +479,7 @@ return [
 	},
 	'RequestImport.StubAccounts' => static function ( MediaWikiServices $services ): StubAccounts {
 		return new StubAccounts(
-			ExtensionRegistry::getInstance()->isLoaded( 'CentralAuth' ) ? new CentralAuthClaimer() : null,
+			$services->getExtensionRegistry()->isLoaded( 'CentralAuth' ) ? new CentralAuthClaimer() : null,
 			$services->getConnectionProvider()
 		);
 	},
