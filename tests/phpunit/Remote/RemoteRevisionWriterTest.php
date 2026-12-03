@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Tests\Remote;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Permissions\Authority;
+use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\Remote\RemotePageRights;
@@ -22,6 +23,8 @@ use const NS_HELP;
  * @covers \Miraheze\RequestImport\Remote\RemotePageRights
  */
 class RemoteRevisionWriterTest extends MediaWikiIntegrationTestCase {
+
+	use MockAuthorityTrait;
 
 	private function newWriter( ?Authority $requester ): RemoteRevisionWriter {
 		$services = $this->getServiceContainer();

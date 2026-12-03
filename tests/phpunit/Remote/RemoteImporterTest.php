@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Tests\Remote;
 use MediaWiki\Content\TextContent;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Permissions\Authority;
+use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
@@ -82,6 +83,7 @@ use const NS_MEDIAWIKI;
  */
 class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
+	use MockAuthorityTrait;
 	use TempUserTestTrait;
 
 	private const string API = 'https://example.org/w/api.php';

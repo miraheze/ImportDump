@@ -92,6 +92,7 @@ class ClaimServiceTest extends MediaWikiUnitTestCase {
 		);
 		$client->method( 'openReader' )->willReturn( $this->createNoopMock( RemoteFetcher::class ) );
 		$client->method( 'query' )->willReturnCallback(
+			// @phan-suppress-next-line PhanUnusedClosureParameter
 			static function ( RemoteFetcher $fetcher, string $url, array $params ) use (
 				$revisions,
 				$extra,
@@ -350,6 +351,7 @@ class ClaimServiceTest extends MediaWikiUnitTestCase {
 		$target = $this->newTarget( 'Alice', 'https://a.example/w/api.php' );
 
 		$this->assertTrue( $service->verify( $target, $this->newSession( 'one' ) )->isGood() );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement
 		$this->assertTrue( $service->verify( $target, $this->newSession( 'one' ) )->isGood() );
 		$this->assertCount( 1, $asked );
 

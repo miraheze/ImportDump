@@ -113,6 +113,8 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 			null,
 			0,
 			false
+	,
+			null
 		);
 	}
 

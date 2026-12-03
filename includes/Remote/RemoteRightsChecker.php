@@ -5,6 +5,7 @@ declare( strict_types = 1 );
 namespace Miraheze\RequestImport\Remote;
 
 use MediaWiki\Title\Title;
+use function array_keys;
 use function count;
 use function in_array;
 use function is_array;
@@ -57,7 +58,7 @@ class RemoteRightsChecker {
 			}
 
 			// Any page of a namespace that is protected needs its rights, so one is enough to know.
-			foreach ( $this->pageRights->getProtectedNamespaces() as $namespace => $rights ) {
+			foreach ( array_keys( $this->pageRights->getProtectedNamespaces() ) as $namespace ) {
 				if ( $namespace !== NS_MEDIAWIKI && isset( $info->namespaces[$namespace] ) ) {
 					$this->scan( $fetcher, $info, $namespace, 1, 1, $found );
 				}

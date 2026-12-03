@@ -128,6 +128,8 @@ class RemoteFileImporterTest extends MediaWikiIntegrationTestCase {
 			null,
 			0,
 			false
+	,
+			null
 		);
 	}
 

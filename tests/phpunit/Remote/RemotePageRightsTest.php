@@ -8,6 +8,8 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\Remote\RemotePageRights;
+use function array_unique;
+use function array_values;
 use const NS_HELP;
 
 /**

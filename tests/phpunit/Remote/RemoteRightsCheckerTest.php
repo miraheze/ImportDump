@@ -14,6 +14,9 @@ use Miraheze\RequestImport\Remote\RemoteTitleMapper;
 use Miraheze\RequestImport\Remote\RemoteWikiClient;
 use Miraheze\RequestImport\Remote\RemoteWikiException;
 use Miraheze\RequestImport\Remote\RemoteWikiInfo;
+use function array_filter;
+use function array_keys;
+use function array_values;
 use const NS_HELP;
 use const NS_MEDIAWIKI;
 use const NS_USER;
@@ -27,13 +30,14 @@ class RemoteRightsCheckerTest extends MediaWikiIntegrationTestCase {
 	private const string API = 'https://example.org/w/api.php';
 
 	/**
-	 * @param callable(array<string, mixed>): array<string, mixed> $answer What the wiki answers to a query.
+	 * @param callable $answer Gets the parameters of a query and gives what the wiki answers to it.
 	 * @param list<array<string, mixed>> &$asked Gets the parameters of each query that was made.
 	 */
 	private function newChecker( callable $answer, array &$asked ): RemoteRightsChecker {
 		$client = $this->createMock( RemoteWikiClient::class );
 		$client->method( 'openReader' )->willReturn( $this->createNoopMock( RemoteFetcher::class ) );
 		$client->method( 'query' )->willReturnCallback(
+			// @phan-suppress-next-line PhanUnusedClosureParameter
 			static function ( RemoteFetcher $fetcher, string $url, array $params ) use ( $answer, &$asked ): array {
 				$asked[] = $params;
 				return $answer( $params );
@@ -164,7 +168,7 @@ class RemoteRightsCheckerTest extends MediaWikiIntegrationTestCase {
 	public function testWikiThatCannotBeReadIsNotAProblem(): void {
 		$asked = [];
 		$found = $this->newChecker(
-			static function (): array {
+			static function (): never {
 				throw new RemoteWikiException( PreflightProblemKind::RateLimited, 'Slow down' );
 			},
 			$asked

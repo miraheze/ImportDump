@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Remote;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Title\Title;
+use function array_keys;
 use function array_map;
 use function array_unique;
 use function array_values;
@@ -68,7 +69,7 @@ class RemotePageRights {
 	/** @return array<int, list<string>> The rights that the namespaces that are protected need, by namespace. */
 	public function getProtectedNamespaces(): array {
 		$protected = [];
-		foreach ( (array)$this->options->get( MainConfigNames::NamespaceProtection ) as $namespace => $rights ) {
+		foreach ( array_keys( (array)$this->options->get( MainConfigNames::NamespaceProtection ) ) as $namespace ) {
 			$rights = $this->getNamespaceRights( (int)$namespace );
 			if ( $rights ) {
 				$protected[(int)$namespace] = $rights;
