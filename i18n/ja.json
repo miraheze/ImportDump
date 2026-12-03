@@ -217,7 +217,6 @@
 	"requestimport-section-editing": "申請を編集",
 	"requestimport-section-handling": "申請を処理",
 	"requestimport-section-output": "スクリプト出力",
-	"requestimport-stage-afterimport": "取り込み後フックを実行中",
 	"requestimport-stage-counts": "編集と記事のカウントを更新中",
 	"requestimport-stage-download": "ファイルをダウンロード中",
 	"requestimport-stage-images": "画像を取り込み中",

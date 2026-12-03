@@ -46,7 +46,7 @@
 	"requestimport-help-reason": "Beschrijf in detail de reden waarom u deze importaanvraag indient.",
 	"requestimport-help-source": "Voer de volledige URL in van de bronwiki (van waaruit u importeert).",
 	"requestimport-help-target": "Dit moet een geldige databasenaam zijn.",
-	"requestimport-help-upload-xml": "Alleen vanuit MediaWiki geëxporteerde XML-bestanden zijn toegestaan. U kunt ook een ZIP-, TAR-, GZIP- of BZIP2-archief uploaden dat precies één XML-bestand bevat. Een TAR-bestand kan worden gecomprimeerd met GZIP of BZIP2, bijvoorbeeld .tar.gz, .tgz en .tar.bz2. De export moet de volledige versiegeschiedenis van de pagina’s omvatten.",
+	"requestimport-help-upload-xml": "Upload een MediaWiki XML-exportbestand, of een archief met XML-exportbestanden. De XML-bestanden in een archief worden samengevoegd in de volgorde van hun bestandsnamen.",
 	"requestimport-help-upload-xml-url": "Alleen ongecomprimeerde XML-bestanden zijn toegestaan.",
 	"requestimport-import-started": "Het importeren is begonnen.",
 	"requestimport-info-command": "'''Opdracht voor deze import:''' <code>$1</code>",
