@@ -1082,6 +1082,22 @@ class RequestManager {
 		return $this->userFactory->newFromActorId( (int)$this->row->request_actor );
 	}
 
+	/**
+	 * The name of the requester, which is looked up where the request is kept. getRequester() looks the actor up on
+	 * the wiki that this runs on, which is the wrong one for a job that runs on the target.
+	 */
+	public function getRequesterName(): ?string {
+		$name = $this->connectionProvider->getReplicaDatabase( self::VIRTUAL_DOMAIN )
+			->newSelectQueryBuilder()
+			->select( 'actor_name' )
+			->from( 'actor' )
+			->where( [ 'actor_id' => (int)$this->row->request_actor ] )
+			->caller( __METHOD__ )
+			->fetchField();
+
+		return is_string( $name ) ? $name : null;
+	}
+
 	public function getSource(): string {
 		return $this->row->request_source;
 	}

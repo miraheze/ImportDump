@@ -10,6 +10,7 @@ use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Content\IContentHandlerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Page\WikiPageFactory;
+use MediaWiki\Permissions\Authority;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionStore;
@@ -21,10 +22,13 @@ use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\TimestampFormat;
+use function array_unique;
+use function array_values;
 use function max;
 use function strlen;
 use function wfTimestamp;
 use const CONTENT_MODEL_TEXT;
+use const NS_MEDIAWIKI;
 
 /**
  * Puts an edit of the wiki that is imported into this wiki, as a page and an edit of it.
@@ -44,8 +48,12 @@ class RemoteRevisionWriter {
 	/** @var array<string, RemotePageState> What is known about the pages that the batch wrote to, by title. */
 	private array $pages = [];
 
+	/** @var ?Authority Who the edits are written for, or null if nothing is held back for their rights. */
+	private ?Authority $requester = null;
+
 	public const array CONSTRUCTOR_OPTIONS = [
 		MainConfigNames::MaxArticleSize,
+		MainConfigNames::NamespaceProtection,
 	];
 
 	public function __construct(
@@ -59,6 +67,54 @@ class RemoteRevisionWriter {
 		private readonly WikiPageFactory $wikiPageFactory,
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
+	}
+
+	/** Sets who the edits are written for. Pages that need rights that they lack are left out. */
+	public function setRequester( ?Authority $requester ): void {
+		$this->requester = $requester;
+	}
+
+	/** Whether the requester has the rights that are needed to edit the title, which are those of its kind of page. */
+	public function mayWrite( Title $title ): bool {
+		if ( $this->requester === null ) {
+			return true;
+		}
+
+		$rights = [];
+		if ( $title->getNamespace() === NS_MEDIAWIKI ) {
+			$rights[] = 'editinterface';
+		}
+
+		if ( $title->isSiteJsConfigPage() ) {
+			$rights[] = 'editsitejs';
+		}
+
+		if ( $title->isSiteCssConfigPage() ) {
+			$rights[] = 'editsitecss';
+		}
+
+		if ( $title->isSiteJsonConfigPage() ) {
+			$rights[] = 'editsitejson';
+		}
+
+		if ( $title->isUserJsConfigPage() ) {
+			$rights[] = 'edituserjs';
+		}
+
+		if ( $title->isUserCssConfigPage() ) {
+			$rights[] = 'editusercss';
+		}
+
+		if ( $title->isUserJsonConfigPage() ) {
+			$rights[] = 'edituserjson';
+		}
+
+		$protection = $this->options->get( MainConfigNames::NamespaceProtection )[$title->getNamespace()] ?? [];
+		foreach ( (array)$protection as $right ) {
+			$rights[] = $right;
+		}
+
+		return !$rights || $this->requester->isAllowedAll( ...array_values( array_unique( $rights ) ) );
 	}
 
 	/**
@@ -549,6 +605,10 @@ class RemoteRevisionWriter {
 		RemoteRevision $revision,
 		ExternalUserNames $userNames
 	): ?MutableRevisionRecord {
+		if ( !$this->mayWrite( $title ) ) {
+			return null;
+		}
+
 		$revisionRecord = new MutableRevisionRecord( $title );
 
 		foreach ( $revision->slots as $role => $slot ) {

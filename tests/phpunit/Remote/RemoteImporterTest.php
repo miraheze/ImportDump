@@ -265,7 +265,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			$shouldStop,
 			$onStage,
 			0,
-			$pagesDone
+			$pagesDone,
+			null
 		);
 
 		$this->assertInstanceOf( RemoteImportResult::class, $result );

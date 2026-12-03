@@ -20,10 +20,13 @@ use MediaWiki\Status\Status;
 use Miraheze\RequestImport\Claim\ClaimService;
 use Miraheze\RequestImport\Claim\ClaimTarget;
 use StatusValue;
+use function is_string;
 use function trim;
 
 /** Lets a user take over the account that an import made for them. */
 class SpecialClaimImportedAccount extends SpecialPage {
+
+	private const string TOKEN_SALT = 'requestimport-claim';
 
 	public function __construct(
 		private readonly ClaimService $claimService,
@@ -78,10 +81,14 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		}
 
 		$target = $found->getValue();
-		$token = $this->claimService->generateToken( $target, $session );
-		$verified = $this->claimService->verify( $target, $token );
+		$verified = $this->claimService->verify( $target, $session );
 		if ( !$verified->isGood() ) {
-			$this->showTokenInstructions( $target, $token, $verified );
+			$this->showTokenInstructions(
+				$target,
+				$this->claimService->getCurrentToken( $target, $session ),
+				$verified
+			);
+
 			return;
 		}
 
@@ -115,7 +122,7 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		$out->addHTML(
 			Html::rawElement( 'div', [ 'class' => 'mw-requestimport-claim-token' ],
 				Html::rawElement( 'h3', [], $this->msg( 'requestimport-claim-token-title' )
-					->params( $target->user->getName() )
+					->params( $this->claimService->getRemoteName( $target ) )
 					->rawParams( Html::element( 'code', [], $token ) )
 					->parse() ) .
 				$this->msg( 'requestimport-claim-token-help' )
@@ -125,7 +132,7 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		);
 
 		HTMLForm::factory( 'ooui', [
-			'username' => [ 'class' => 'HTMLHiddenField', 'default' => $target->user->getName() ],
+			'username' => [ 'type' => 'hidden', 'default' => $this->claimService->getRemoteName( $target ) ],
 		], $this->getContext() )
 			->setFormIdentifier( 'token' )
 			->setSubmitTextMsg( 'requestimport-claim-token-button' )
@@ -135,7 +142,11 @@ class SpecialClaimImportedAccount extends SpecialPage {
 
 	private function showClaimForm( ClaimTarget $target ): void {
 		$fields = [
-			'username' => [ 'class' => 'HTMLHiddenField', 'default' => $target->user->getName() ],
+			'username' => [ 'type' => 'hidden', 'default' => $this->claimService->getRemoteName( $target ) ],
+			'claimtoken' => [
+				'type' => 'hidden',
+				'default' => $this->getRequest()->getSession()->getToken( self::TOKEN_SALT )->toString(),
+			],
 			'password' => [
 				'type' => 'password',
 				'label-message' => 'requestimport-claim-form-password',
@@ -152,21 +163,21 @@ class SpecialClaimImportedAccount extends SpecialPage {
 			$fields['newusername'] = [
 				'type' => 'text',
 				'label-message' => 'requestimport-claim-form-newusername',
-				'help-message' => [ 'requestimport-claim-form-newusername-help', $target->user->getName() ],
+				'help-message' => [
+					'requestimport-claim-form-newusername-help',
+					$this->claimService->getRemoteName( $target ),
+				],
 				'required' => true,
 			];
 		}
 
 		$form = HTMLForm::factory( 'ooui', $fields, $this->getContext() )
 			->setFormIdentifier( 'claim' )
-			->setSubmitCallback(
-				fn ( array $data ): Status|string|bool =>
-					$this->claim( $target, $data )
-			);
+			->setSubmitCallback( fn ( array $data ): Status => $this->claim( $target, $data ) );
 
 		// The form checks the token of the edit before it takes over the account.
 		$result = $form->show();
-		if ( $result === true || ( $result instanceof Status && $result->isGood() ) ) {
+		if ( $result instanceof Status && $result->isGood() ) {
 			$this->getOutput()->addHTML( Html::successBox(
 				$this->msg( 'requestimport-claim-success' )->params( $result->value ?? '' )->parse()
 			) );
@@ -177,9 +188,17 @@ class SpecialClaimImportedAccount extends SpecialPage {
 	 * @param ClaimTarget $target
 	 * @param array<string, mixed> $data
 	 */
-	private function claim( ClaimTarget $target, array $data ): Status|string|bool {
+	private function claim( ClaimTarget $target, array $data ): Status {
+		// The form is not checked with an edit token as visitors that are logged out have none that is secret. A
+		// hidden field is given its default when the request leaves it out, so the token is read from the request.
+		$sent = $this->getRequest()->getRawVal( 'wpclaimtoken' );
+		$token = $this->getRequest()->getSession()->getToken( self::TOKEN_SALT );
+		if ( !is_string( $sent ) || !$token->match( $sent ) ) {
+			return Status::newFatal( 'sessionfailure' );
+		}
+
 		if ( $data['password'] !== $data['confirmpassword'] ) {
-			return 'requestimport-claim-error-password-mismatch';
+			return Status::newFatal( 'requestimport-claim-error-password-mismatch' );
 		}
 
 		$result = $this->claimService->claim(

@@ -10,6 +10,8 @@ use MediaWiki\JobQueue\JobQueueGroupFactory;
 use MediaWiki\JobQueue\JobSpecification;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Title\Title;
+use MediaWiki\User\User;
+use MediaWiki\User\UserFactory;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Progress\ImportHeartbeat;
 use Miraheze\RequestImport\Remote\RemoteImporter;
@@ -59,6 +61,7 @@ class ImportRemoteJob extends ImportJob {
 		RequestManager $requestManager,
 		JobQueueGroupFactory $jobQueueGroupFactory,
 		private readonly LinkCache $linkCache,
+		private readonly UserFactory $userFactory,
 	) {
 		parent::__construct(
 			self::JOB_NAME,
@@ -143,11 +146,20 @@ class ImportRemoteJob extends ImportJob {
 			},
 			(int)( $this->params['filesDone'] ?? 0 ),
 			// The pages are done when an import stopped during the files.
-			$this->startStage->getPosition() >= RequestStage::Files->getPosition()
+			$this->startStage->getPosition() >= RequestStage::Files->getPosition(),
+			$this->getRequesterOnTarget()
 		);
 
 		$this->storeReport( RemoteImportReport::format( $remote, $result ) );
 		$this->beat( force: true );
+	}
+
+	/** The requester with the rights that they have on this wiki, or without any if they have no account here. */
+	private function getRequesterOnTarget(): User {
+		$name = $this->requestManager->getRequesterName();
+		$user = $name === null ? null : $this->userFactory->newFromName( $name );
+
+		return $user !== null && $user->isRegistered() ? $user : $this->userFactory->newAnonymous();
 	}
 
 	/** The seconds that a job can run before it hands over to a new one, or 0 if it can run as long as it needs. */

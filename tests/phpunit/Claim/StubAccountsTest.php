@@ -4,6 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Tests\Claim;
 
+use MediaWiki\MainConfigNames;
 use MediaWikiIntegrationTestCase;
 use Miraheze\RequestImport\Claim\StubAccounts;
 
@@ -16,7 +17,8 @@ use Miraheze\RequestImport\Claim\StubAccounts;
 class StubAccountsTest extends MediaWikiIntegrationTestCase {
 
 	private function newStubAccounts(): StubAccounts {
-		return new StubAccounts( null, $this->getServiceContainer()->getConnectionProvider() );
+		$services = $this->getServiceContainer();
+		return new StubAccounts( null, $services->getConnectionProvider(), $services->getUserNameUtils() );
 	}
 
 	private function setPassword( int $userId, string $password ): void {
@@ -46,5 +48,19 @@ class StubAccountsTest extends MediaWikiIntegrationTestCase {
 
 	public function testAccountThatDoesNotExistIsNotUnclaimed(): void {
 		$this->assertFalse( $this->newStubAccounts()->isUnclaimed( 999999999, 'Nobody here', false ) );
+	}
+
+	public function testNameThatCanBeUsedCanBeTaken(): void {
+		$this->assertTrue( $this->newStubAccounts()->canTakeName( 'Some imported user' ) );
+	}
+
+	public function testNameThatIsReservedCannotBeTaken(): void {
+		$this->overrideConfigValue( MainConfigNames::ReservedUsernames, [ 'Reserved name' ] );
+
+		$this->assertFalse( $this->newStubAccounts()->canTakeName( 'Reserved name' ) );
+	}
+
+	public function testNameThatCannotBeUsedCannotBeTaken(): void {
+		$this->assertFalse( $this->newStubAccounts()->canTakeName( 'Name#with#hashes' ) );
 	}
 }

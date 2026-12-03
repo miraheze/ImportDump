@@ -15,8 +15,6 @@ class ConfigNames {
 
 	public const string ChunkedUploadThreshold = 'RequestImportChunkedUploadThreshold';
 
-	public const string ClaimActor = 'RequestImportClaimActor';
-
 	public const string Directory = 'RequestImportDirectory';
 
 	public const string EnableAutomatedJob = 'RequestImportEnableAutomatedJob';

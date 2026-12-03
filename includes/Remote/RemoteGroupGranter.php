@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Remote;
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Logging\ManualLogEntry;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Message\Message;
 use MediaWiki\Permissions\GroupPermissionsLookup;
 use MediaWiki\User\User;
@@ -35,7 +36,6 @@ use const PHP_URL_HOST;
 class RemoteGroupGranter {
 
 	public const array CONSTRUCTOR_OPTIONS = [
-		ConfigNames::ClaimActor,
 		ConfigNames::Groups,
 		ConfigNames::GroupsMode,
 		ConfigNames::PrivilegedGroups,
@@ -55,7 +55,17 @@ class RemoteGroupGranter {
 		'editsitecss',
 		'editsitejs',
 		'editsitejson',
+		'gadgets-definition-edit',
+		'gadgets-edit',
+		'managewiki-permissions',
 		'userrights',
+	];
+
+	/** A group with entries in one of these settings can change which groups users have, so it is never given. */
+	private const array GROUP_CHANGE_SETTINGS = [
+		MainConfigNames::AddGroups,
+		MainConfigNames::GroupsAddToSelf,
+		MainConfigNames::RemoveGroups,
 	];
 
 	public function __construct(
@@ -101,6 +111,12 @@ class RemoteGroupGranter {
 			return false;
 		}
 
+		foreach ( self::GROUP_CHANGE_SETTINGS as $setting ) {
+			if ( $this->changesGroups( $setting, $group ) ) {
+				return false;
+			}
+		}
+
 		// These are the groups and rights that ManageWiki does not manage, if it is installed.
 		if ( in_array( $group, $this->getList( 'ManageWikiPermissionsDisallowedGroups' ), true ) ||
 			array_intersect( $rights, $this->getList( 'ManageWikiPermissionsDisallowedRights' ) )
@@ -121,20 +137,31 @@ class RemoteGroupGranter {
 		return $grantable;
 	}
 
+	/** Whether a group has entries in a setting of which groups it can give or take. */
+	private function changesGroups( string $setting, string $group ): bool {
+		$value = $this->mainConfig->has( $setting ) ? $this->mainConfig->get( $setting ) : [];
+		return is_array( $value ) && !empty( $value[$group] );
+	}
+
 	/** @return list<string> */
 	private function getList( string $name ): array {
 		$value = $this->mainConfig->has( $name ) ? $this->mainConfig->get( $name ) : [];
 		return is_array( $value ) ? array_values( array_map( strval( ... ), $value ) ) : [];
 	}
 
+	/** The name of the user that gives the groups, which is the one that core reserves from the same message. */
+	public static function getActorName(): string {
+		return Message::newFromKey( 'requestimport-claim-actor' )->inContentLanguage()->text();
+	}
+
 	/**
 	 * The user that the groups are given by, which is made if it does not exist.
 	 *
-	 * @return ?User Null if a user that is not a system user has the name.
+	 * @return ?User Null if a user that is not a system user has the name, or the name is not one that can be made.
 	 */
 	public function getActor(): ?User {
-		$name = $this->options->get( ConfigNames::ClaimActor );
-		return is_string( $name ) && $name !== '' ? User::newSystemUser( $name, [ 'steal' => false ] ) : null;
+		$name = self::getActorName();
+		return $name !== '' ? User::newSystemUser( $name, [ 'steal' => false ] ) : null;
 	}
 
 	/**

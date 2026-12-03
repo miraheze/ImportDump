@@ -38,6 +38,12 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 			'oversight' => [ 'hideuser' ],
 			'importer' => [ 'import' ],
 			'jsadmin' => [ 'editsitejs', 'hideuser' ],
+			'gadgeteer' => [ 'gadgets-edit' ],
+			'gadgetdefiner' => [ 'gadgets-definition-edit' ],
+			'wikimanager' => [ 'managewiki-permissions' ],
+			'groupadder' => [ 'rollback' ],
+			'selfadder' => [ 'rollback' ],
+			'groupremover' => [ 'rollback' ],
 		];
 
 		$lookup = $this->createMock( GroupPermissionsLookup::class );
@@ -54,7 +60,6 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 			$lookup,
 			$this->createMock( HookRunner::class ),
 			new ServiceOptions( RemoteGroupGranter::CONSTRUCTOR_OPTIONS, new HashConfig( [
-				ConfigNames::ClaimActor => 'Import reclaim',
 				ConfigNames::Groups => $allowed,
 				ConfigNames::GroupsMode => $mode,
 				ConfigNames::PrivilegedGroups => $privileged,
@@ -88,6 +93,30 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 		$groups = [ 'bureaucrat', 'sysop', 'jsadmin' ];
 
 		$this->assertSame( [], $this->newGranter( 'claim', $groups, $groups, [] )->filter( $groups ) );
+	}
+
+	public function testGroupThatCanWriteScriptsOrChangeWhatGroupsHaveIsNeverGiven(): void {
+		$groups = [ 'gadgeteer', 'gadgetdefiner', 'wikimanager', 'rollbacker' ];
+		$granter = $this->newGranter( 'import', $groups, [], [] );
+
+		$this->assertSame(
+			[ 'rollbacker' ],
+			$granter->filter( [ 'gadgeteer', 'gadgetdefiner', 'wikimanager', 'rollbacker' ] )
+		);
+	}
+
+	public function testGroupThatCanGiveOrTakeGroupsIsNeverGiven(): void {
+		$groups = [ 'groupadder', 'selfadder', 'groupremover', 'rollbacker' ];
+		$granter = $this->newGranter( 'import', $groups, [], [
+			'AddGroups' => [ 'groupadder' => [ 'rollbacker' ] ],
+			'GroupsAddToSelf' => [ 'selfadder' => [ 'bot' ] ],
+			'RemoveGroups' => [ 'groupremover' => [ 'rollbacker' ], 'rollbacker' => [] ],
+		] );
+
+		$this->assertSame(
+			[ 'rollbacker' ],
+			$granter->filter( [ 'groupadder', 'selfadder', 'groupremover', 'rollbacker' ] )
+		);
 	}
 
 	public function testGroupsThatManageWikiDoesNotAllowAreLeftOut(): void {

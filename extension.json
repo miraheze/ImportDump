@@ -76,7 +76,8 @@
 				"RequestImport.RemoteImporter",
 				"RequestImport.RequestManager",
 				"JobQueueGroupFactory",
-				"LinkCache"
+				"LinkCache",
+				"UserFactory"
 			],
 			"needsPage": false
 		},
@@ -255,8 +256,7 @@
 		"Main": {
 			"class": "Miraheze\\RequestImport\\Hooks\\Handlers\\Main",
 			"services": [
-				"ConnectionProvider",
-				"RequestImport.Config"
+				"ConnectionProvider"
 			]
 		},
 		"Notifications": {
@@ -387,10 +387,6 @@
 		"RequestImportChunkedUploadThreshold": {
 			"value": null,
 			"description": "Size in bytes from which files are uploaded in chunks. It can only lower the point that PHP's upload limit and $wgMaxUploadSize already set. Leave as null to chunk only the files that are too big to be uploaded at once."
-		},
-		"RequestImportClaimActor": {
-			"value": "Import reclaim",
-			"description": "The name of the system user that renames accounts and gives the groups when a user takes over an account that was made by an import."
 		},
 		"RequestImportDirectory": {
 			"value": "",

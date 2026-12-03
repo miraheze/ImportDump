@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Remote;
 
 use Closure;
 use MediaWiki\Config\ServiceOptions;
+use MediaWiki\Permissions\Authority;
 use MediaWiki\Title\Title;
 use MediaWiki\User\ExternalUserNames;
 use Miraheze\RequestImport\ConfigNames;
@@ -80,6 +81,8 @@ class RemoteImporter {
 	 * @param ?callable(RequestStage): void $onStage Called when a part of the import starts that has a stage.
 	 * @param int $filesDone How many files an import that stopped had done, so that the count carries on.
 	 * @param bool $pagesDone Whether the pages are done already, as the import stopped while it did the files.
+	 * @param ?Authority $requester Who asked for the import, as pages that need rights are left out unless they
+	 *  have them. Nothing is left out if it is null.
 	 * @throws RemoteNamespacesCreated If namespaces were added, as the import then has to start again.
 	 * @throws RemoteTimeLimitReached If the time is used before the import is done. It can be started again.
 	 * @throws RemoteWikiException If the wiki cannot be read.
@@ -94,8 +97,10 @@ class RemoteImporter {
 		?callable $shouldStop,
 		?callable $onStage,
 		int $filesDone,
-		bool $pagesDone
+		bool $pagesDone,
+		?Authority $requester
 	): RemoteImportResult {
+		$this->writer->setRequester( $requester );
 		$credentials = $this->credentialStore->get( $requestId );
 		if ( $credentials === null && $this->credentialStore->getUsername( $requestId ) !== null ) {
 			throw new RemoteWikiException(
