@@ -122,7 +122,7 @@ class RemoteRequestSubmitter {
 			->execute();
 
 		$requestId = $dbw->insertId();
-		$this->store->insert( $dbw, $requestId, $info, $options );
+		$this->store->insert( $dbw, $requestId, $info, $options, $result->rights );
 		if ( $credentials !== null ) {
 			$this->credentialStore->insert( $dbw, $requestId, $credentials );
 		}

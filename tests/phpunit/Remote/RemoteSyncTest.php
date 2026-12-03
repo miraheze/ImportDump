@@ -98,7 +98,7 @@ class RemoteSyncTest extends MediaWikiIntegrationTestCase {
 		'@phan-var RemoteImporter $importer';
 
 		$count = count( $revisions );
-		$remote = new RemoteRequest( 0, self::API, 'Example', '', '', 1, $count, 0, RemoteImportOptions::none() );
+		$remote = new RemoteRequest( 0, self::API, 'Example', '', '', 1, $count, 0, RemoteImportOptions::none(), [] );
 
 		return $importer->import(
 			0,

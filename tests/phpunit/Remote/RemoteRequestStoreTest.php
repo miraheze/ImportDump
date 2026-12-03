@@ -74,7 +74,8 @@ class RemoteRequestStoreTest extends MediaWikiIntegrationTestCase {
 			$this->getDb(),
 			$id,
 			$this->newInfo( 'Example', 'https://creativecommons.org/licenses/by-sa/4.0/' ),
-			$options
+			$options,
+			[ 'editinterface' => [ 'MediaWiki:Sidebar' ], 'editsitejs' => [ 'MediaWiki:Common.js' ] ]
 		);
 
 		$remote = $this->getStore()->get( $id );
@@ -88,6 +89,23 @@ class RemoteRequestStoreTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 340, $remote->revisions );
 		$this->assertSame( 5, $remote->files );
 		$this->assertEquals( $options, $remote->options );
+		$this->assertSame(
+			[ 'editinterface' => [ 'MediaWiki:Sidebar' ], 'editsitejs' => [ 'MediaWiki:Common.js' ] ],
+			$remote->rights
+		);
+	}
+
+	public function testRequestWithoutRightsHasNone(): void {
+		$id = $this->addRequest();
+		$this->getStore()->insert(
+			$this->getDb(),
+			$id,
+			$this->newInfo( 'Example', 'https://example.org/' ),
+			RemoteImportOptions::none(),
+			[]
+		);
+
+		$this->assertSame( [], $this->getStore()->get( $id )?->rights );
 	}
 
 	public function testRequestWithoutAWikiIsNull(): void {
@@ -100,7 +118,8 @@ class RemoteRequestStoreTest extends MediaWikiIntegrationTestCase {
 			$this->getDb(),
 			$id,
 			$this->newInfo( str_repeat( 'é', 200 ), 'https://example.org/' . str_repeat( 'a', 300 ) ),
-			RemoteImportOptions::none()
+			RemoteImportOptions::none(),
+			[]
 		);
 
 		$remote = $this->getStore()->get( $id );

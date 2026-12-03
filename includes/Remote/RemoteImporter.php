@@ -18,6 +18,7 @@ use function array_filter;
 use function array_flip;
 use function array_keys;
 use function array_map;
+use function array_slice;
 use function array_values;
 use function count;
 use function implode;
@@ -315,6 +316,7 @@ class RemoteImporter {
 			[ 0, 0 ];
 
 		$this->addTooLargeNotice( $notices, $tooLarge );
+		$this->addWithheldNotices( $notices );
 
 		$logsAdded = 0;
 		$logsSkipped = 0;
@@ -636,6 +638,14 @@ class RemoteImporter {
 		$tooLarge['count']++;
 		if ( count( $tooLarge['examples'] ) < self::TOO_LARGE_EXAMPLES ) {
 			$tooLarge['examples'][] = $title->getPrefixedText() . ' (edit ' . $revision->id . ')';
+		}
+	}
+
+	/** @param list<string> &$notices */
+	private function addWithheldNotices( array &$notices ): void {
+		foreach ( $this->writer->getWithheld() as $rights => $titles ) {
+			$notices[] = number_format( count( $titles ) ) . ' pages were left out, as the requester does not have ' .
+				"the rights $rights here, such as " . implode( ', ', array_slice( $titles, 0, 5 ) ) . '.';
 		}
 	}
 

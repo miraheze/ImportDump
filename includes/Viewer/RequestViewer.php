@@ -22,6 +22,7 @@ use Miraheze\RequestImport\Notices\NoticeRole;
 use Miraheze\RequestImport\Notices\PartialHistoryNotices;
 use Miraheze\RequestImport\Notices\RequesterNotices;
 use Miraheze\RequestImport\Notices\RequestNotice;
+use Miraheze\RequestImport\Notices\RemoteRightsNotices;
 use Miraheze\RequestImport\Notices\RequiredRightsNotices;
 use Miraheze\RequestImport\Notices\RequirementNotices;
 use Miraheze\RequestImport\Notices\SkippedImageNotices;
@@ -241,6 +242,7 @@ class RequestViewer {
 			new PartialHistoryNotices(),
 			new SkippedImageNotices(),
 			new RequiredRightsNotices(),
+			new RemoteRightsNotices(),
 			new LockedNotices(),
 			new LinkedNotices(),
 			$this->outcomes,

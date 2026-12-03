@@ -9,6 +9,7 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
+use Miraheze\RequestImport\Remote\RemotePageRights;
 use Miraheze\RequestImport\Remote\RemoteRevisionWriter;
 use Miraheze\RequestImport\Remote\RemoteUserResolver;
 use const NS_HELP;
@@ -18,15 +19,20 @@ use const NS_HELP;
  * @group Database
  * @group medium
  * @covers \Miraheze\RequestImport\Remote\RemoteRevisionWriter
+ * @covers \Miraheze\RequestImport\Remote\RemotePageRights
  */
 class RemoteRevisionWriterTest extends MediaWikiIntegrationTestCase {
 
 	private function newWriter( ?Authority $requester ): RemoteRevisionWriter {
 		$services = $this->getServiceContainer();
+		$pageRights = $services->getService( 'RequestImport.RemotePageRights' );
+		'@phan-var RemotePageRights $pageRights';
+
 		$writer = new RemoteRevisionWriter(
 			$services->getChangeTagsStore(),
 			$services->getConnectionProvider(),
 			$services->getContentHandlerFactory(),
+			$pageRights,
 			new RemoteUserResolver( $services->getUserFactory() ),
 			$services->getRevisionStore(),
 			new ServiceOptions( RemoteRevisionWriter::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),

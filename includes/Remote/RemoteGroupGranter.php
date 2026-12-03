@@ -31,7 +31,8 @@ use const PHP_URL_HOST;
 
 /**
  * Gives the accounts of imported users the groups that they had on the imported wiki, but only the groups that
- * the wiki that is imported into has said to give, and never one that could be used to take over the wiki.
+ * the wiki that is imported into has said to give. A group with a right that is restricted is only given when the
+ * account is taken over, and only if the wiki has said so for that group.
  */
 class RemoteGroupGranter {
 
@@ -46,22 +47,7 @@ class RemoteGroupGranter {
 	public const string MODE_CLAIM = 'claim';
 	public const string MODE_IMPORT = 'import';
 
-	/**
-	 * A group with one of these rights is never given, and no setting can change that, as it could be used to
-	 * give itself more or to run code on the wiki.
-	 */
-	public const array FORBIDDEN_RIGHTS = [
-		'editinterface',
-		'editsitecss',
-		'editsitejs',
-		'editsitejson',
-		'gadgets-definition-edit',
-		'gadgets-edit',
-		'managewiki-permissions',
-		'userrights',
-	];
-
-	/** A group with entries in one of these settings can change which groups users have, so it is never given. */
+	/** A group with entries in one of these settings can change which groups users have, so it is restricted. */
 	private const array GROUP_CHANGE_SETTINGS = [
 		MainConfigNames::AddGroups,
 		MainConfigNames::GroupsAddToSelf,
@@ -107,16 +93,6 @@ class RemoteGroupGranter {
 
 	private function isGrantable( string $group ): bool {
 		$rights = $this->groupPermissionsLookup->getGroupPermissions( [ $group ] );
-		if ( array_intersect( $rights, self::FORBIDDEN_RIGHTS ) ) {
-			return false;
-		}
-
-		foreach ( self::GROUP_CHANGE_SETTINGS as $setting ) {
-			if ( $this->changesGroups( $setting, $group ) ) {
-				return false;
-			}
-		}
-
 		// These are the groups and rights that ManageWiki does not manage, if it is installed.
 		if ( in_array( $group, $this->getList( 'ManageWikiPermissionsDisallowedGroups' ), true ) ||
 			array_intersect( $rights, $this->getList( 'ManageWikiPermissionsDisallowedRights' ) )
@@ -126,7 +102,7 @@ class RemoteGroupGranter {
 
 		$restricted = array_map( strval( ... ), (array)$this->options->get( ConfigNames::RestrictedRights ) );
 		$privileged = (array)$this->options->get( ConfigNames::PrivilegedGroups );
-		if ( array_intersect( $rights, $restricted ) &&
+		if ( ( array_intersect( $rights, $restricted ) || $this->canChangeGroups( $group ) ) &&
 			( $this->getMode() !== self::MODE_CLAIM || !in_array( $group, $privileged, true ) )
 		) {
 			return false;
@@ -137,10 +113,19 @@ class RemoteGroupGranter {
 		return $grantable;
 	}
 
-	/** Whether a group has entries in a setting of which groups it can give or take. */
-	private function changesGroups( string $setting, string $group ): bool {
-		$value = $this->mainConfig->has( $setting ) ? $this->mainConfig->get( $setting ) : [];
-		return is_array( $value ) && !empty( $value[$group] );
+	/**
+	 * Whether a group can give or take groups. On a wiki where no group has userrights, as on Miraheze, that is
+	 * done by entries in these settings.
+	 */
+	private function canChangeGroups( string $group ): bool {
+		foreach ( self::GROUP_CHANGE_SETTINGS as $setting ) {
+			$value = $this->mainConfig->has( $setting ) ? $this->mainConfig->get( $setting ) : [];
+			if ( is_array( $value ) && !empty( $value[$group] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/** @return list<string> */

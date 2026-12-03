@@ -197,7 +197,8 @@ class RemoteReplayerTest extends MediaWikiIntegrationTestCase {
 			2,
 			3,
 			0,
-			RemoteImportOptions::fromArray( $options )
+			RemoteImportOptions::fromArray( $options ),
+			[]
 		);
 
 		return $importer->import(

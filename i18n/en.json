@@ -165,6 +165,7 @@
 	"requestimport-info-linked-images": "The image files for this request are in request $1, which is $2.",
 	"requestimport-info-linked-xml": "This request is for the image files of request $1, which is $2.",
 	"requestimport-info-missing-rights": "$1 is missing the following {{PLURAL:$4|right|rights}} on $2: $3.",
+	"requestimport-info-remote-missing-rights": "$1 is missing the following {{PLURAL:$4|right|rights}} on $2: $3. The wiki has pages that need {{PLURAL:$4|it|them}}, such as $5, and they are left out of the import. Ask for {{PLURAL:$4|it|them}} before the import is started.",
 	"requestimport-info-no-file-found": "No file was found at $1. It may have already been deleted.",
 	"requestimport-info-no-interwiki-prefix": "No interwiki prefix exists on the target wiki ($1), which is pointing to the source wiki ($2). It is recommended that you add one before continuing.",
 	"requestimport-info-remaining-commands": "If you prefer to finish this manually, run these commands in order: $1",

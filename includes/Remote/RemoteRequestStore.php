@@ -8,7 +8,16 @@ use Miraheze\RequestImport\Request\RequestManager;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\Platform\ISQLPlatform;
+use function array_filter;
+use function array_map;
+use function array_values;
+use function is_array;
+use function is_string;
+use function json_decode;
+use function json_encode;
 use function mb_strcut;
+use function strval;
+use const JSON_THROW_ON_ERROR;
 
 /** Keeps what is known about the wiki of a request that imports a wiki from its address. */
 class RemoteRequestStore {
@@ -22,7 +31,20 @@ class RemoteRequestStore {
 	}
 
 	/** Adds the wiki to a request that was just made, in the same transaction as the request. */
-	public function insert( IDatabase $dbw, int $requestId, RemoteWikiInfo $info, RemoteImportOptions $options ): void {
+	/**
+	 * @param IDatabase $dbw
+	 * @param int $requestId
+	 * @param RemoteWikiInfo $info
+	 * @param RemoteImportOptions $options
+	 * @param array<string, list<string>> $rights The rights that pages of the wiki need, each with some of those pages.
+	 */
+	public function insert(
+		IDatabase $dbw,
+		int $requestId,
+		RemoteWikiInfo $info,
+		RemoteImportOptions $options,
+		array $rights
+	): void {
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'import_request_remote' )
 			->row( [
@@ -35,6 +57,7 @@ class RemoteRequestStore {
 				'remote_revisions' => $info->revisions,
 				'remote_files' => $info->files,
 				'remote_options' => $options->toJson(),
+				'remote_rights' => $rights === [] ? null : json_encode( $rights, JSON_THROW_ON_ERROR ),
 			] )
 			->caller( __METHOD__ )
 			->execute();
@@ -62,7 +85,26 @@ class RemoteRequestStore {
 			(int)$row->remote_pages,
 			(int)$row->remote_revisions,
 			(int)$row->remote_files,
-			RemoteImportOptions::fromJson( $row->remote_options )
+			RemoteImportOptions::fromJson( $row->remote_options ),
+			$this->decodeRights( $row->remote_rights )
 		);
+	}
+
+	/** @return array<string, list<string>> */
+	private function decodeRights( mixed $json ): array {
+		$data = is_string( $json ) ? json_decode( $json, true ) : null;
+		if ( !is_array( $data ) ) {
+			return [];
+		}
+
+		$rights = [];
+		foreach ( $data as $right => $titles ) {
+			$rights[(string)$right] = array_values( array_filter(
+				array_map( strval( ... ), (array)$titles ),
+				static fn ( string $title ): bool => $title !== ''
+			) );
+		}
+
+		return $rights;
 	}
 }

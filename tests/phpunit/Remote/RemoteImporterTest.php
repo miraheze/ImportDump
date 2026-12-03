@@ -6,6 +6,7 @@ namespace Miraheze\RequestImport\Tests\Remote;
 
 use MediaWiki\Content\TextContent;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Permissions\Authority;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
@@ -42,6 +43,7 @@ use function unserialize;
 use function Wikimedia\base_convert;
 use const NS_FILE;
 use const NS_MAIN;
+use const NS_MEDIAWIKI;
 
 /**
  * @group RequestImport
@@ -96,6 +98,9 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 
 	/** @var array<string, string> What addresses answer with in place of what they do, by what they start with. */
 	private array $overrides = [];
+
+	/** @var ?Authority Who the import is for, or null if no page is left out for the rights that they lack. */
+	private ?Authority $requester = null;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -249,7 +254,8 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			2,
 			$revisions,
 			0,
-			RemoteImportOptions::fromArray( $options )
+			RemoteImportOptions::fromArray( $options ),
+			[]
 		);
 
 		$calls = [];
@@ -266,7 +272,7 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 			$onStage,
 			0,
 			$pagesDone,
-			null
+			$this->requester
 		);
 
 		$this->assertInstanceOf( RemoteImportResult::class, $result );
@@ -310,6 +316,54 @@ class RemoteImporterTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'Second text', $this->getText( $title ) );
 		$this->assertSame( [ '192.0.2.1', 'remote>RemoteWriter' ], $this->getRevisionUsers( $title ) );
 		$this->assertSame( 'Other text', $this->getText( Title::makeTitle( NS_MAIN, 'Remote other page' ) ) );
+	}
+
+	/** @return list<array<string, mixed>> */
+	private function newPagesWithAScript(): array {
+		$this->overrides[self::QUERY . '&meta=siteinfo'] = json_encode( [
+			'query' => [
+				'general' => [ 'sitename' => 'Example', 'generator' => 'MediaWiki 1.43.0', 'lang' => 'en' ],
+				'namespaces' => [
+					'0' => [ 'name' => '', 'canonical' => '', 'content' => true ],
+					'8' => [ 'name' => 'MediaWiki', 'canonical' => 'MediaWiki', 'content' => false ],
+				],
+				'statistics' => [ 'pages' => 3, 'edits' => 4, 'images' => 0 ],
+			],
+		] );
+
+		return [
+			...$this->newPages(),
+			[
+				'pageid' => 779,
+				'ns' => 8,
+				'title' => 'MediaWiki:Common.js',
+				'revisions' => [
+					$this->newRevision( 903, '2020-01-04T00:00:00Z', 'RemoteWriter', 'alert( 1 );', 'javascript' ),
+				],
+			],
+		];
+	}
+
+	public function testPagesThatNeedRightsTheRequesterLacksAreLeftOutAndSaid(): void {
+		$this->requester = $this->mockAnonNullAuthority();
+		[ $result ] = $this->import( $this->newPagesWithAScript(), [], 4, [] );
+
+		$this->assertSame( 3, $result->added );
+		$this->assertFalse( Title::makeTitle( NS_MEDIAWIKI, 'Common.js' )->exists() );
+		$this->assertTrue( Title::makeTitle( NS_MAIN, 'Remote import page' )->exists() );
+
+		$notices = implode( "\n", $result->notices );
+		$this->assertStringContainsString( 'the rights editinterface, editsitejs here', $notices );
+		$this->assertStringContainsString( 'MediaWiki:Common.js', $notices );
+	}
+
+	public function testPagesThatNeedRightsAreImportedForARequesterWithThem(): void {
+		$this->requester = $this->mockAnonAuthorityWithPermissions( [ 'editinterface', 'editsitejs' ] );
+		[ $result ] = $this->import( $this->newPagesWithAScript(), [], 4, [] );
+
+		$this->assertSame( 4, $result->added );
+		$this->assertTrue( Title::makeTitle( NS_MEDIAWIKI, 'Common.js' )->exists() );
+		$this->assertStringNotContainsString( 'were left out, as the requester', implode( "\n", $result->notices ) );
 	}
 
 	public function testImportStopsWhenTheTimeIsUsedAndCarriesOnLater(): void {

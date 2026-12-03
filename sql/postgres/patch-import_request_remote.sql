@@ -8,5 +8,6 @@ CREATE TABLE import_request_remote (
   remote_revisions BIGINT NOT NULL,
   remote_files INT NOT NULL,
   remote_options TEXT NOT NULL,
+  remote_rights TEXT DEFAULT NULL,
   PRIMARY KEY(request_id)
 );

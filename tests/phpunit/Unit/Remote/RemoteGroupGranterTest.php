@@ -63,7 +63,16 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 				ConfigNames::Groups => $allowed,
 				ConfigNames::GroupsMode => $mode,
 				ConfigNames::PrivilegedGroups => $privileged,
-				ConfigNames::RestrictedRights => [ 'hideuser', 'import' ],
+				ConfigNames::RestrictedRights => [
+					'editinterface',
+					'editsitejs',
+					'gadgets-definition-edit',
+					'gadgets-edit',
+					'hideuser',
+					'import',
+					'managewiki-permissions',
+					'userrights',
+				],
 			] ) ),
 			$manager
 		);
@@ -89,33 +98,30 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [ 'bot' ], $this->newGranter( 'import', $groups, [ 'oversight' ], [] )->filter( $groups ) );
 	}
 
-	public function testGroupThatCanChangeTheSiteCannotBeOptedIn(): void {
-		$groups = [ 'bureaucrat', 'sysop', 'jsadmin' ];
+	public function testGroupThatCanChangeTheSiteNeedsToBeOptedInAndTakenOver(): void {
+		$groups = [ 'bureaucrat', 'sysop', 'jsadmin', 'gadgeteer', 'gadgetdefiner', 'wikimanager' ];
 
-		$this->assertSame( [], $this->newGranter( 'claim', $groups, $groups, [] )->filter( $groups ) );
+		$this->assertSame( [], $this->newGranter( 'claim', $groups, [], [] )->filter( $groups ) );
+		$this->assertSame( [], $this->newGranter( 'import', $groups, $groups, [] )->filter( $groups ) );
+		$this->assertSame( $groups, $this->newGranter( 'claim', $groups, $groups, [] )->filter( $groups ) );
 	}
 
-	public function testGroupThatCanWriteScriptsOrChangeWhatGroupsHaveIsNeverGiven(): void {
-		$groups = [ 'gadgeteer', 'gadgetdefiner', 'wikimanager', 'rollbacker' ];
-		$granter = $this->newGranter( 'import', $groups, [], [] );
-
-		$this->assertSame(
-			[ 'rollbacker' ],
-			$granter->filter( [ 'gadgeteer', 'gadgetdefiner', 'wikimanager', 'rollbacker' ] )
-		);
-	}
-
-	public function testGroupThatCanGiveOrTakeGroupsIsNeverGiven(): void {
+	public function testGroupThatCanGiveOrTakeGroupsNeedsToBeOptedInAndTakenOver(): void {
 		$groups = [ 'groupadder', 'selfadder', 'groupremover', 'rollbacker' ];
-		$granter = $this->newGranter( 'import', $groups, [], [
+		$extra = [
 			'AddGroups' => [ 'groupadder' => [ 'rollbacker' ] ],
 			'GroupsAddToSelf' => [ 'selfadder' => [ 'bot' ] ],
 			'RemoveGroups' => [ 'groupremover' => [ 'rollbacker' ], 'rollbacker' => [] ],
-		] );
+		];
 
+		$this->assertSame( [ 'rollbacker' ], $this->newGranter( 'claim', $groups, [], $extra )->filter( $groups ) );
 		$this->assertSame(
 			[ 'rollbacker' ],
-			$granter->filter( [ 'groupadder', 'selfadder', 'groupremover', 'rollbacker' ] )
+			$this->newGranter( 'import', $groups, $groups, $extra )->filter( $groups )
+		);
+		$this->assertSame(
+			[ 'groupadder', 'rollbacker' ],
+			$this->newGranter( 'claim', $groups, [ 'groupadder' ], $extra )->filter( $groups )
 		);
 	}
 

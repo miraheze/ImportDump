@@ -764,6 +764,11 @@ class SpecialRequestImport extends FormSpecialPage {
 
 		$requestID = (string)$submitted->getValue();
 		$this->logRequest( $dbw, $data, $requestID );
+
+		// The requester is told now if they need rights for the pages of the wiki, so that they can get them first.
+		$this->requestManager->loadFromID( (int)$requestID );
+		$this->attentionNotifier->notify( $this->requestManager );
+
 		$this->showSuccess( (int)$requestID, 0, 0 );
 
 		if ( $this->getConfig()->get( ConfigNames::UsersNotifiedOnAllRequests ) ) {
