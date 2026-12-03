@@ -31,6 +31,7 @@ class RemoteRequestStore {
 	}
 
 	/** Adds the wiki to a request that was just made, in the same transaction as the request. */
+
 	/**
 	 * @param IDatabase $dbw
 	 * @param int $requestId
