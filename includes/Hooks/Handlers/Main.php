@@ -41,8 +41,6 @@ class Main implements
 	public function onUserGetReservedNames( &$reservedUsernames ) {
 		$reservedUsernames[] = RequestManager::EXTENSION_USER;
 		$reservedUsernames[] = RequestManager::STATUS_UPDATE_USER;
-
-		// The name of the user that gives the groups, which core reads from the message.
 		$reservedUsernames[] = 'msg:requestimport-claim-actor';
 	}
 }
