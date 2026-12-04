@@ -4,6 +4,7 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Claim;
 
+use MediaWiki\User\User;
 use MediaWiki\User\UserNameUtils;
 use MediaWiki\User\UserRigorOptions;
 use Wikimedia\Rdbms\IConnectionProvider;
@@ -28,7 +29,10 @@ class StubAccounts {
 			( $this->centralAuth === null || $this->centralAuth->isNameFree( $name ) );
 	}
 
-	/** Whether an account has no password and is not a temporary one, and is not tied to a global account. */
+	/**
+	 * Whether an account has no password and is not a temporary one, and no global account that it is tied to has
+	 * one either.
+	 */
 	public function isUnclaimed( int $userId, string $name, bool $fromPrimary ): bool {
 		$db = $fromPrimary ?
 			$this->connectionProvider->getPrimaryDatabase() :
@@ -41,6 +45,14 @@ class StubAccounts {
 			->caller( __METHOD__ )
 			->fetchField();
 
-		return (bool)$found && ( $this->centralAuth === null || !$this->centralAuth->isAttached( $name ) );
+		return (bool)$found && ( $this->centralAuth === null || $this->centralAuth->isUnclaimed( $name ) );
+	}
+
+	/**
+	 * Makes the global account of a stub, so that the name is kept for the user while nobody has taken it over.
+	 * Without CentralAuth there is nothing to make.
+	 */
+	public function registerGlobally( User $user ): bool {
+		return $this->centralAuth === null || $this->centralAuth->registerStub( $user );
 	}
 }

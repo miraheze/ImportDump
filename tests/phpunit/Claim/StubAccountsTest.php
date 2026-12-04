@@ -63,4 +63,10 @@ class StubAccountsTest extends MediaWikiIntegrationTestCase {
 	public function testNameThatCannotBeUsedCannotBeTaken(): void {
 		$this->assertFalse( $this->newStubAccounts()->canTakeName( 'Name#with#hashes' ) );
 	}
+
+	public function testNothingIsMadeGloballyWithoutCentralAuth(): void {
+		$user = $this->getMutableTestUser()->getUser();
+
+		$this->assertTrue( $this->newStubAccounts()->registerGlobally( $user ) );
+	}
 }
