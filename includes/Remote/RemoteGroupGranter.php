@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Remote;
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Logging\ManualLogEntry;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Message\Message;
 use MediaWiki\Permissions\GroupPermissionsLookup;
 use MediaWiki\User\User;
@@ -30,12 +31,12 @@ use const PHP_URL_HOST;
 
 /**
  * Gives the accounts of imported users the groups that they had on the imported wiki, but only the groups that
- * the wiki that is imported into has said to give, and never one that could be used to take over the wiki.
+ * the wiki that is imported into has said to give. A group with a right that is restricted is only given when the
+ * account is taken over, and only if the wiki has said so for that group.
  */
 class RemoteGroupGranter {
 
 	public const array CONSTRUCTOR_OPTIONS = [
-		ConfigNames::ClaimActor,
 		ConfigNames::Groups,
 		ConfigNames::GroupsMode,
 		ConfigNames::PrivilegedGroups,
@@ -46,16 +47,11 @@ class RemoteGroupGranter {
 	public const string MODE_CLAIM = 'claim';
 	public const string MODE_IMPORT = 'import';
 
-	/**
-	 * A group with one of these rights is never given, and no setting can change that, as it could be used to
-	 * give itself more or to run code on the wiki.
-	 */
-	public const array FORBIDDEN_RIGHTS = [
-		'editinterface',
-		'editsitecss',
-		'editsitejs',
-		'editsitejson',
-		'userrights',
+	/** A group with entries in one of these settings can change which groups users have, so it is restricted. */
+	private const array GROUP_CHANGE_SETTINGS = [
+		MainConfigNames::AddGroups,
+		MainConfigNames::GroupsAddToSelf,
+		MainConfigNames::RemoveGroups,
 	];
 
 	public function __construct(
@@ -97,10 +93,6 @@ class RemoteGroupGranter {
 
 	private function isGrantable( string $group ): bool {
 		$rights = $this->groupPermissionsLookup->getGroupPermissions( [ $group ] );
-		if ( array_intersect( $rights, self::FORBIDDEN_RIGHTS ) ) {
-			return false;
-		}
-
 		// These are the groups and rights that ManageWiki does not manage, if it is installed.
 		if ( in_array( $group, $this->getList( 'ManageWikiPermissionsDisallowedGroups' ), true ) ||
 			array_intersect( $rights, $this->getList( 'ManageWikiPermissionsDisallowedRights' ) )
@@ -110,7 +102,7 @@ class RemoteGroupGranter {
 
 		$restricted = array_map( strval( ... ), (array)$this->options->get( ConfigNames::RestrictedRights ) );
 		$privileged = (array)$this->options->get( ConfigNames::PrivilegedGroups );
-		if ( array_intersect( $rights, $restricted ) &&
+		if ( ( array_intersect( $rights, $restricted ) || $this->canChangeGroups( $group ) ) &&
 			( $this->getMode() !== self::MODE_CLAIM || !in_array( $group, $privileged, true ) )
 		) {
 			return false;
@@ -121,20 +113,40 @@ class RemoteGroupGranter {
 		return $grantable;
 	}
 
+	/**
+	 * Whether a group can give or take groups. On a wiki where no group has userrights, as on Miraheze, that is
+	 * done by entries in these settings.
+	 */
+	private function canChangeGroups( string $group ): bool {
+		foreach ( self::GROUP_CHANGE_SETTINGS as $setting ) {
+			$value = $this->mainConfig->has( $setting ) ? $this->mainConfig->get( $setting ) : [];
+			if ( is_array( $value ) && !empty( $value[$group] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	/** @return list<string> */
 	private function getList( string $name ): array {
 		$value = $this->mainConfig->has( $name ) ? $this->mainConfig->get( $name ) : [];
 		return is_array( $value ) ? array_values( array_map( strval( ... ), $value ) ) : [];
 	}
 
+	/** The name of the user that gives the groups, which is the one that core reserves from the same message. */
+	public static function getActorName(): string {
+		return Message::newFromKey( 'requestimport-claim-actor' )->inContentLanguage()->text();
+	}
+
 	/**
 	 * The user that the groups are given by, which is made if it does not exist.
 	 *
-	 * @return ?User Null if a user that is not a system user has the name.
+	 * @return ?User Null if a user that is not a system user has the name, or the name is not one that can be made.
 	 */
 	public function getActor(): ?User {
-		$name = $this->options->get( ConfigNames::ClaimActor );
-		return is_string( $name ) && $name !== '' ? User::newSystemUser( $name, [ 'steal' => false ] ) : null;
+		$name = self::getActorName();
+		return $name !== '' ? User::newSystemUser( $name, [ 'steal' => false ] ) : null;
 	}
 
 	/**

@@ -38,6 +38,12 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 			'oversight' => [ 'hideuser' ],
 			'importer' => [ 'import' ],
 			'jsadmin' => [ 'editsitejs', 'hideuser' ],
+			'gadgeteer' => [ 'gadgets-edit' ],
+			'gadgetdefiner' => [ 'gadgets-definition-edit' ],
+			'wikimanager' => [ 'managewiki-permissions' ],
+			'groupadder' => [ 'rollback' ],
+			'selfadder' => [ 'rollback' ],
+			'groupremover' => [ 'rollback' ],
 		];
 
 		$lookup = $this->createMock( GroupPermissionsLookup::class );
@@ -54,11 +60,19 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 			$lookup,
 			$this->createMock( HookRunner::class ),
 			new ServiceOptions( RemoteGroupGranter::CONSTRUCTOR_OPTIONS, new HashConfig( [
-				ConfigNames::ClaimActor => 'Import reclaim',
 				ConfigNames::Groups => $allowed,
 				ConfigNames::GroupsMode => $mode,
 				ConfigNames::PrivilegedGroups => $privileged,
-				ConfigNames::RestrictedRights => [ 'hideuser', 'import' ],
+				ConfigNames::RestrictedRights => [
+					'editinterface',
+					'editsitejs',
+					'gadgets-definition-edit',
+					'gadgets-edit',
+					'hideuser',
+					'import',
+					'managewiki-permissions',
+					'userrights',
+				],
 			] ) ),
 			$manager
 		);
@@ -84,10 +98,31 @@ class RemoteGroupGranterTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [ 'bot' ], $this->newGranter( 'import', $groups, [ 'oversight' ], [] )->filter( $groups ) );
 	}
 
-	public function testGroupThatCanChangeTheSiteCannotBeOptedIn(): void {
-		$groups = [ 'bureaucrat', 'sysop', 'jsadmin' ];
+	public function testGroupThatCanChangeTheSiteNeedsToBeOptedInAndTakenOver(): void {
+		$groups = [ 'bureaucrat', 'sysop', 'jsadmin', 'gadgeteer', 'gadgetdefiner', 'wikimanager' ];
 
-		$this->assertSame( [], $this->newGranter( 'claim', $groups, $groups, [] )->filter( $groups ) );
+		$this->assertSame( [], $this->newGranter( 'claim', $groups, [], [] )->filter( $groups ) );
+		$this->assertSame( [], $this->newGranter( 'import', $groups, $groups, [] )->filter( $groups ) );
+		$this->assertSame( $groups, $this->newGranter( 'claim', $groups, $groups, [] )->filter( $groups ) );
+	}
+
+	public function testGroupThatCanGiveOrTakeGroupsNeedsToBeOptedInAndTakenOver(): void {
+		$groups = [ 'groupadder', 'selfadder', 'groupremover', 'rollbacker' ];
+		$extra = [
+			'AddGroups' => [ 'groupadder' => [ 'rollbacker' ] ],
+			'GroupsAddToSelf' => [ 'selfadder' => [ 'bot' ] ],
+			'RemoveGroups' => [ 'groupremover' => [ 'rollbacker' ], 'rollbacker' => [] ],
+		];
+
+		$this->assertSame( [ 'rollbacker' ], $this->newGranter( 'claim', $groups, [], $extra )->filter( $groups ) );
+		$this->assertSame(
+			[ 'rollbacker' ],
+			$this->newGranter( 'import', $groups, $groups, $extra )->filter( $groups )
+		);
+		$this->assertSame(
+			[ 'groupadder', 'rollbacker' ],
+			$this->newGranter( 'claim', $groups, [ 'groupadder' ], $extra )->filter( $groups )
+		);
 	}
 
 	public function testGroupsThatManageWikiDoesNotAllowAreLeftOut(): void {

@@ -403,7 +403,11 @@ class RemoteUserImporter {
 			->caller( __METHOD__ )
 			->fetchField();
 
-		if ( $taken || $actor || $this->userFactory->newFromName( $newName ) === null ) {
+		if ( $taken ||
+			$actor ||
+			$this->userFactory->newFromName( $newName ) === null ||
+			!$this->stubAccounts->canTakeName( $newName )
+		) {
 			return false;
 		}
 
@@ -541,8 +545,8 @@ class RemoteUserImporter {
 	}
 
 	/**
-	 * Makes the account of a user. A name that a user here has gets the suffix, as the grabbers do, and a name that
-	 * cannot be used here is not given an account.
+	 * Makes the account of a user. A name that a user here has, that is reserved or that a global account has gets the
+	 * suffix, as the grabbers do, and a name that cannot be used here is not given an account.
 	 *
 	 * @return ?User Null if the name cannot be used, or the name with the suffix is taken too.
 	 */
@@ -552,7 +556,7 @@ class RemoteUserImporter {
 			return null;
 		}
 
-		if ( $user->isRegistered() ) {
+		if ( $user->isRegistered() || !$this->stubAccounts->canTakeName( $user->getName() ) ) {
 			// The suffix is not allowed in a name, so the name is not checked.
 			$user = $this->userFactory->newFromName(
 				$user->getName() . self::CONFLICT_SUFFIX,
