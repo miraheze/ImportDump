@@ -62,7 +62,7 @@ class StubAccounts {
 		}
 
 		if ( $this->extensionRegistry->isLoaded( 'AntiSpoof' ) ) {
-			( new SpoofUser( $user->getName() ) )->record();
+			new SpoofUser( $user->getName() )->record();
 		}
 
 		return true;
