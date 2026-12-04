@@ -7,9 +7,9 @@ namespace Miraheze\RequestImport\Claim;
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\User\User;
-use Wikimedia\Rdbms\IDBAccessObject;
 use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\NormalizedException\NormalizedException;
+use Wikimedia\Rdbms\IDBAccessObject;
 use function array_diff;
 
 /** What taking over an account needs of CentralAuth. This is only made when CentralAuth is loaded. */
