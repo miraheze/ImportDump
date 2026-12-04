@@ -274,6 +274,7 @@ module.exports = exports = defineComponent( {
 		border-radius: 50%;
 
 		.cdx-icon {
+			color: inherit;
 			width: 14px;
 			min-width: 14px;
 			height: 14px;
