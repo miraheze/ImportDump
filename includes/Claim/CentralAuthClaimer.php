@@ -46,7 +46,8 @@ class CentralAuthClaimer {
 	/**
 	 * Whether a global account is what a stub left behind: it has no password, is not locked or hidden, and no
 	 * account is tied to it. An account that is tied to a wiki could be the stub of another user of that name, so
-	 * it is not taken. A record of the name here that nothing is tied to is the stub that was left, so it does not count.
+	 * it is not taken. A record of the name here that nothing is tied to is the stub that was left, so it does not
+	 * count.
 	 */
 	private function isLeftover( CentralAuthUser $centralUser ): bool {
 		return $centralUser->exists() &&
