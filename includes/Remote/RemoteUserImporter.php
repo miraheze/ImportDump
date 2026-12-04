@@ -577,7 +577,7 @@ class RemoteUserImporter {
 		// A name with the suffix cannot be a global one. If the global account cannot be made, which is only so if
 		// someone just made one of the name, the stub is left as it is and the claim makes it take another name.
 		if ( !$suffixed ) {
-			$this->stubAccounts->registerGlobally( $user );
+			$this->stubAccounts->protectName( $user );
 		}
 
 		$this->setDetails( $user->getId(), $remoteUser );

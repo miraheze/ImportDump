@@ -4,6 +4,8 @@ declare( strict_types = 1 );
 
 namespace Miraheze\RequestImport\Claim;
 
+use MediaWiki\Extension\AntiSpoof\SpoofUser;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\User\User;
 use MediaWiki\User\UserNameUtils;
 use MediaWiki\User\UserRigorOptions;
@@ -14,6 +16,7 @@ class StubAccounts {
 
 	public function __construct(
 		private readonly ?CentralAuthClaimer $centralAuth,
+		private readonly ExtensionRegistry $extensionRegistry,
 		private readonly IConnectionProvider $connectionProvider,
 		private readonly UserNameUtils $userNameUtils,
 	) {
@@ -49,10 +52,19 @@ class StubAccounts {
 	}
 
 	/**
-	 * Makes the global account of a stub, so that the name is kept for the user while nobody has taken it over.
-	 * Without CentralAuth there is nothing to make.
+	 * Keeps the name of a stub for the user while nobody has taken it over. With CentralAuth that is a global account
+	 * that the stub is tied to, and its name is recorded for AntiSpoof. Without it only the name is recorded, if
+	 * AntiSpoof is loaded, as the accounts that are made the usual way are.
 	 */
-	public function registerGlobally( User $user ): bool {
-		return $this->centralAuth === null || $this->centralAuth->registerStub( $user );
+	public function protectName( User $user ): bool {
+		if ( $this->centralAuth !== null ) {
+			return $this->centralAuth->registerStub( $user );
+		}
+
+		if ( $this->extensionRegistry->isLoaded( 'AntiSpoof' ) ) {
+			( new SpoofUser( $user->getName() ) )->record();
+		}
+
+		return true;
 	}
 }

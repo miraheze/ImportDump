@@ -47,6 +47,9 @@ class CentralAuthClaimer {
 
 		$centralUser->attach( WikiMap::getCurrentWikiId(), 'new', false );
 		$centralUser->addLocalName( WikiMap::getCurrentWikiId() );
+
+		// Without this a name that looks like the one of the stub could be made.
+		CentralAuthServices::getAntiSpoofManager()->getSpoofUser( $user->getName() )->record();
 		return true;
 	}
 

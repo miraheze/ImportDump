@@ -18,7 +18,12 @@ class StubAccountsTest extends MediaWikiIntegrationTestCase {
 
 	private function newStubAccounts(): StubAccounts {
 		$services = $this->getServiceContainer();
-		return new StubAccounts( null, $services->getConnectionProvider(), $services->getUserNameUtils() );
+		return new StubAccounts(
+			null,
+			$services->getExtensionRegistry(),
+			$services->getConnectionProvider(),
+			$services->getUserNameUtils()
+		);
 	}
 
 	private function setPassword( int $userId, string $password ): void {
@@ -64,9 +69,9 @@ class StubAccountsTest extends MediaWikiIntegrationTestCase {
 		$this->assertFalse( $this->newStubAccounts()->canTakeName( 'Name#with#hashes' ) );
 	}
 
-	public function testNothingIsMadeGloballyWithoutCentralAuth(): void {
+	public function testNameIsProtectedWithoutCentralAuth(): void {
 		$user = $this->getMutableTestUser()->getUser();
 
-		$this->assertTrue( $this->newStubAccounts()->registerGlobally( $user ) );
+		$this->assertTrue( $this->newStubAccounts()->protectName( $user ) );
 	}
 }
