@@ -556,7 +556,9 @@ class RemoteUserImporter {
 			return null;
 		}
 
+		$suffixed = false;
 		if ( $user->isRegistered() || !$this->stubAccounts->canTakeName( $user->getName() ) ) {
+			$suffixed = true;
 			// The suffix is not allowed in a name, so the name is not checked.
 			$user = $this->userFactory->newFromName(
 				$user->getName() . self::CONFLICT_SUFFIX,
@@ -571,6 +573,10 @@ class RemoteUserImporter {
 		if ( !$user->isRegistered() ) {
 			return null;
 		}
+
+		// If the global account cannot be made, which is only so if someone just made one of the name, the stub is left
+		// as it is and the claim makes it take another name.
+		$this->stubAccounts->protectName( $user, $suffixed );
 
 		$this->setDetails( $user->getId(), $remoteUser );
 

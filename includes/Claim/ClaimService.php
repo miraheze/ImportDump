@@ -370,6 +370,7 @@ class ClaimService {
 		}
 
 		$rename = $this->needsNewName( $target );
+		$newUser = $user;
 		if ( $rename ) {
 			$newUser = $this->userFactory->newFromName( trim( $newName ), UserRigorOptions::RIGOR_CREATABLE );
 			if (
@@ -383,6 +384,20 @@ class ClaimService {
 			$actor = $this->groupGranter->getActor();
 			if ( $actor === null ) {
 				return StatusValue::newFatal( 'requestimport-claim-error-failed' );
+			}
+
+			// The global account is renamed as one is, which renames the account here when its job is run.
+			if ( $this->centralAuth !== null && $this->centralAuth->isTied( $oldName ) ) {
+				if ( !$this->centralAuth->renameStub( $user, $newUser, $actor, $password ) ) {
+					$this->logger->error( 'Could not rename the global account of {user} when it was taken over', [
+						'user' => $oldName,
+					] );
+
+					return StatusValue::newFatal( 'requestimport-claim-error-failed' );
+				}
+
+				$this->finish( $target, $user, $newUser );
+				return StatusValue::newGood( $newUser->getName() );
 			}
 
 			$renamed = $this->renameUserFactory->newRenameUser(
@@ -401,6 +416,8 @@ class ClaimService {
 			if ( $user === null ) {
 				return StatusValue::newFatal( 'requestimport-claim-error-failed' );
 			}
+
+			$newUser = $user;
 		}
 
 		$done = $this->centralAuth !== null ?
@@ -419,11 +436,20 @@ class ClaimService {
 			return StatusValue::newFatal( 'requestimport-claim-error-failed' );
 		}
 
-		$this->cache->delete( $this->cache->makeKey( 'RequestImport', 'claimable', WikiMap::getCurrentWikiId() ) );
-		$this->log( $user, $target->source );
-		$this->giveGroups( $target, $user );
+		$this->finish( $target, $user, $newUser );
 
 		return StatusValue::newGood( $user->getName() );
+	}
+
+	/** Whether the account is being given its new name, which is done by a job after a global account is renamed. */
+	public function isRenaming( string $name ): bool {
+		return $this->centralAuth !== null && $this->centralAuth->isBeingRenamed( $name );
+	}
+
+	private function finish( ClaimTarget $target, User $user, User $named ): void {
+		$this->cache->delete( $this->cache->makeKey( 'RequestImport', 'claimable', WikiMap::getCurrentWikiId() ) );
+		$this->log( $user, $named, $target->source );
+		$this->giveGroups( $target, $user );
 	}
 
 	private function renameBack( User $user, string $oldName ): void {
@@ -441,11 +467,11 @@ class ClaimService {
 		)->renameUnsafe();
 	}
 
-	private function log( User $user, string $source ): void {
+	private function log( User $user, User $named, string $source ): void {
 		$host = parse_url( $source, PHP_URL_HOST );
 		$entry = new ManualLogEntry( 'requestimportclaim', 'claim' );
 		$entry->setPerformer( $user );
-		$entry->setTarget( $user->getUserPage() );
+		$entry->setTarget( $named->getUserPage() );
 		$entry->setParameters( [ '4::wiki' => is_string( $host ) ? $host : $source ] );
 		$entry->publish( $entry->insert() );
 	}

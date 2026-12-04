@@ -480,6 +480,7 @@ return [
 	'RequestImport.StubAccounts' => static function ( MediaWikiServices $services ): StubAccounts {
 		return new StubAccounts(
 			$services->getExtensionRegistry()->isLoaded( 'CentralAuth' ) ? new CentralAuthClaimer() : null,
+			$services->getExtensionRegistry(),
 			$services->getConnectionProvider(),
 			$services->getUserNameUtils()
 		);

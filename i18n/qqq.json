@@ -95,6 +95,7 @@
 	"requestimport-claim-form-username-help": "Help text of the field for the name when taking over an account.",
 	"requestimport-claim-help": "Introduction of [[Special:ClaimImportedAccount]].",
 	"requestimport-claim-success": "Message after an imported account was taken over. Parameters:\n* $1 - The name of the account.",
+	"requestimport-claim-success-renaming": "Message after an imported account was taken over and is being renamed by a job. Parameters:\n* $1 - The new name of the account.",
 	"requestimport-claim-token-button": "Label of the button to say that the edit on the imported wiki was made.",
 	"requestimport-claim-token-help": "Explains how to show who a user is by an edit on the imported wiki. Parameters:\n* $1 - The address of the edit page of the user page on the imported wiki.",
 	"requestimport-claim-token-no-recent-edit": "Error when the edit of the user page on the imported wiki that has the code is too old.",
