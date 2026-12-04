@@ -292,7 +292,12 @@
 			],
 			"codexComponents": [
 				"CdxButton",
+				"CdxIcon",
 				"CdxProgressBar"
+			],
+			"codexIcons": [
+				"cdxIconCheck",
+				"cdxIconClose"
 			],
 			"messages": [
 				"requestimport-panel-count",

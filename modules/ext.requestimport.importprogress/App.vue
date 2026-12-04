@@ -16,7 +16,18 @@
 				class="ext-requestimport-step"
 				:class="'ext-requestimport-step--' + step.state"
 			>
-				<span class="ext-requestimport-step-icon" aria-hidden="true"></span>
+				<span class="ext-requestimport-step-icon" aria-hidden="true">
+					<cdx-icon
+						v-if="step.state === 'done'"
+						:icon="cdxIconCheck"
+						size="small"
+					></cdx-icon>
+					<cdx-icon
+						v-else-if="step.state === 'stopped'"
+						:icon="cdxIconClose"
+						size="small"
+					></cdx-icon>
+				</span>
 				<span class="ext-requestimport-step-label">{{ step.label }}</span>
 				<span class="ext-requestimport-step-state">{{ step.text }}</span>
 				<template v-if="step.state === 'active' && step.percent !== null">
@@ -53,7 +64,8 @@
 
 <script>
 const { defineComponent } = require( 'vue' );
-const { CdxButton, CdxProgressBar } = require( '../codex.js' );
+const { CdxButton, CdxIcon, CdxProgressBar } = require( '../codex.js' );
+const { cdxIconCheck, cdxIconClose } = require( '../icons.json' );
 
 const POLL_INTERVAL = 3000;
 const MAX_FAILURES = 5;
@@ -61,7 +73,7 @@ const MAX_FAILURES = 5;
 // @vue/component
 module.exports = exports = defineComponent( {
 	name: 'App',
-	components: { CdxButton, CdxProgressBar },
+	components: { CdxButton, CdxIcon, CdxProgressBar },
 	props: {
 		/** What the server knew when it made the page: the request, its stages and progress. */
 		config: {
@@ -71,6 +83,8 @@ module.exports = exports = defineComponent( {
 	},
 	data() {
 		return {
+			cdxIconCheck,
+			cdxIconClose,
 			status: this.config.status,
 			statusLabel: this.config.statusLabel,
 			stage: this.config.stage,
@@ -250,11 +264,20 @@ module.exports = exports = defineComponent( {
 	margin: 0 0 12px;
 
 	&-icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		box-sizing: border-box;
 		width: 22px;
 		height: 22px;
 		border: 2px solid #a2a9b1;
 		border-radius: 50%;
+
+		.cdx-icon {
+			width: 14px;
+			min-width: 14px;
+			height: 14px;
+		}
 	}
 
 	&-state,
@@ -270,14 +293,29 @@ module.exports = exports = defineComponent( {
 	&--done &-icon {
 		border-color: #14866d;
 		background: #14866d;
+		color: #fff;
 	}
 
 	&--active &-icon {
 		border-color: #36c transparent #36c #36c;
+		animation: ext-requestimport-spin 0.9s linear infinite;
 	}
 
 	&--stopped &-icon {
 		border-color: #d33;
+		color: #d33;
+	}
+}
+
+@keyframes ext-requestimport-spin {
+	to {
+		transform: rotate( 360deg );
+	}
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.ext-requestimport-step--active .ext-requestimport-step-icon {
+		animation: none;
 	}
 }
 
