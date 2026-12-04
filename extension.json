@@ -282,7 +282,15 @@
 			"class": "MediaWiki\\ResourceLoader\\CodexModule",
 			"packageFiles": [
 				"ext.requestimport.importprogress/index.js",
-				"ext.requestimport.importprogress/App.vue"
+				"ext.requestimport.importprogress/App.vue",
+				{
+					"name": "icons.json",
+					"callback": "MediaWiki\\ResourceLoader\\CodexModule::getIcons",
+					"callbackParam": [
+						"cdxIconCheck",
+						"cdxIconClose"
+					]
+				}
 			],
 			"dependencies": [
 				"mediawiki.api",
@@ -294,10 +302,6 @@
 				"CdxButton",
 				"CdxIcon",
 				"CdxProgressBar"
-			],
-			"codexIcons": [
-				"cdxIconCheck",
-				"cdxIconClose"
 			],
 			"messages": [
 				"requestimport-panel-count",
