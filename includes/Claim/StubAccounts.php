@@ -24,12 +24,13 @@ class StubAccounts {
 
 	/**
 	 * Whether an account can be made with a name for the user of an imported wiki. The name has to be usable here,
-	 * which it is not if it is reserved, and with CentralAuth no global account or other unattached account can have
-	 * it, as the user of that account could not log in here with an account here that is not theirs.
+	 * which it is not if it is reserved, and with CentralAuth no global account that someone has or other unattached
+	 * account can have it, as the user of that account could not log in here with an account here that is not theirs.
+	 * A global account that a stub left behind does not count.
 	 */
 	public function canTakeName( string $name ): bool {
 		return $this->userNameUtils->getCanonical( $name, UserRigorOptions::RIGOR_USABLE ) !== false &&
-			( $this->centralAuth === null || $this->centralAuth->isNameFree( $name ) );
+			( $this->centralAuth === null || $this->centralAuth->canMakeStub( $name ) );
 	}
 
 	/**

@@ -36,6 +36,28 @@ class CentralAuthClaimer {
 	}
 
 	/**
+	 * Whether a stub can be made with the name here. That is so if the name is free, or the global account of it is
+	 * left over from a stub that is gone, such as when a wiki that was deleted is imported again.
+	 */
+	public function canMakeStub( string $name ): bool {
+		return $this->isNameFree( $name ) || $this->isLeftover( CentralAuthUser::getPrimaryInstanceByName( $name ) );
+	}
+
+	/**
+	 * Whether a global account is what a stub left behind: it has no password, is not locked or hidden, and no
+	 * account is tied to it. An account that is tied to a wiki could be the stub of another user of that name, so
+	 * it is not taken. A record of the name here that nothing is tied to is the stub that was left, so it does not count.
+	 */
+	private function isLeftover( CentralAuthUser $centralUser ): bool {
+		return $centralUser->exists() &&
+			$centralUser->getPassword() === '' &&
+			!$centralUser->isLocked() &&
+			!$centralUser->isHidden() &&
+			!$centralUser->queryAttachedBasic() &&
+			!array_diff( $centralUser->listUnattached(), [ WikiMap::getCurrentWikiId() ] );
+	}
+
+	/**
 	 * Makes a global account without a password for an account that was made for a stub, and ties them. It cannot
 	 * be logged in to until the stub is taken over, and as it is tied nobody else can make a global account of the
 	 * name, or log in with it on another wiki and leave the stub in the way.
@@ -46,7 +68,8 @@ class CentralAuthClaimer {
 	 */
 	public function registerStub( User $user, bool $recordSpoof ): bool {
 		$centralUser = CentralAuthUser::getPrimaryInstanceByName( $user->getName() );
-		if ( !$centralUser->register( null, '' ) ) {
+		// A global account that a stub left behind is used again, as no other user has it.
+		if ( !$this->isLeftover( $centralUser ) && !$centralUser->register( null, '' ) ) {
 			return false;
 		}
 
