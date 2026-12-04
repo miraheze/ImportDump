@@ -212,7 +212,6 @@
 	"requestimport-section-editing": "申請請求",
 	"requestimport-section-handling": "處理申請",
 	"requestimport-section-output": "腳本輸出",
-	"requestimport-stage-afterimport": "正在執行匯入後的鉤點",
 	"requestimport-stage-counts": "正在更新編輯的次數與條目的數量",
 	"requestimport-stage-download": "正在下載檔案",
 	"requestimport-stage-images": "正在匯入圖片",
