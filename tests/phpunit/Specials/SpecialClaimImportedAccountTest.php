@@ -68,6 +68,7 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 	}
 
 	/**
+	 * @param Session $session
 	 * @param array<string, string> $extra
 	 * @return array<string, string>
 	 */
