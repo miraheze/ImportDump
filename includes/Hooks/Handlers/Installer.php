@@ -25,6 +25,50 @@ class Installer implements LoadExtensionSchemaUpdatesHook {
 			true,
 		] );
 
+		$updater->addExtensionUpdateOnVirtualDomain( [
+			RequestManager::VIRTUAL_DOMAIN,
+			'addTable',
+			'import_request_remote',
+			"$dir/$dbType/patch-import_request_remote.sql",
+			true,
+		] );
+
+		$updater->addExtensionUpdateOnVirtualDomain( [
+			RequestManager::VIRTUAL_DOMAIN,
+			'addTable',
+			'import_remote_map',
+			"$dir/$dbType/patch-import_remote_map.sql",
+			true,
+		] );
+
+		$updater->addExtensionUpdateOnVirtualDomain( [
+			RequestManager::VIRTUAL_DOMAIN,
+			'addTable',
+			'import_remote_sync',
+			"$dir/$dbType/patch-import_remote_sync.sql",
+			true,
+		] );
+
+		$updater->addExtensionUpdateOnVirtualDomain( [
+			RequestManager::VIRTUAL_DOMAIN,
+			'addTable',
+			'import_request_credentials',
+			"$dir/$dbType/patch-import_request_credentials.sql",
+			true,
+		] );
+
+		// The other databases keep the type as text, so only MySQL has to be told about the new one.
+		if ( $dbType === 'mysql' ) {
+			$updater->addExtensionUpdateOnVirtualDomain( [
+				RequestManager::VIRTUAL_DOMAIN,
+				'modifyField',
+				'import_requests',
+				'request_type',
+				"$dir/mysql/patch-request_type-remote.sql",
+				true,
+			] );
+		}
+
 		$updater->addPostDatabaseUpdateMaintenance( MigrateLogParams::class );
 		$updater->addPostDatabaseUpdateMaintenance( MigrateLogTypes::class );
 		$updater->addPostDatabaseUpdateMaintenance( MigrateEchoTypes::class );

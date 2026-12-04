@@ -117,3 +117,49 @@
 .ext-requestimport-output-live {
 	display: block;
 }
+
+/* The tabs at the top of the form only exist with scripts, so without them everything is shown. */
+.client-js {
+	.ext-requestimport-remote-toggle {
+		display: none;
+	}
+
+	.ext-requestimport-modes-active {
+		&:not( .ext-requestimport-mode-xml ) .ext-requestimport-pane-xml,
+		&:not( .ext-requestimport-mode-images ) .ext-requestimport-pane-images {
+			display: none;
+		}
+
+		// The text that says that either can be sent is only needed when both are shown.
+		&:not( .ext-requestimport-mode-xml ) .ext-requestimport-pane-upload,
+		&:not( .ext-requestimport-mode-images ) .ext-requestimport-pane-upload {
+			display: none;
+		}
+	}
+}
+
+/* The button to check the wiki sits beside the address, and what it found out goes under both. */
+.ext-requestimport-source-field {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 8px;
+
+	> .oo-ui-textInputWidget {
+		max-width: none;
+		flex: 1;
+	}
+}
+
+.ext-requestimport-group-title {
+	font-weight: bold;
+}
+
+.ext-requestimport-option {
+	margin-top: 0;
+}
+
+.ext-requestimport-hint {
+	font-size: 0.85em;
+	opacity: 0.7;
+}

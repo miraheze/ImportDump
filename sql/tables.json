@@ -91,11 +91,11 @@
 			},
 			{
 				"name": "request_type",
-				"comment": "What is imported, pages from an XML dump or image files",
+				"comment": "What is imported, pages from an XML dump, image files or a wiki that is read from its address",
 				"type": "mwenum",
 				"options": { "notnull": true, "default": "xml",
 					"CustomSchemaOptions": {
-						"enum_values": [ "images", "xml" ]
+						"enum_values": [ "images", "remote", "xml" ]
 					}
 				}
 			},
@@ -234,5 +234,176 @@
 		],
 		"indexes": [],
 		"pk": [ "request_id", "request_handler_actor" ]
+	},
+	{
+		"name": "import_request_remote",
+		"comment": "The wiki that a request of type remote imports, as it was when the request was made",
+		"columns": [
+			{
+				"name": "request_id",
+				"comment": "",
+				"type": "bigint",
+				"options": { "notnull": true, "unsigned": true }
+			},
+			{
+				"name": "remote_api_url",
+				"comment": "The address of the API of the wiki",
+				"type": "string",
+				"options": { "notnull": true, "length": 255 }
+			},
+			{
+				"name": "remote_site_name",
+				"comment": "",
+				"type": "string",
+				"options": { "notnull": true, "length": 255 }
+			},
+			{
+				"name": "remote_license_url",
+				"comment": "The address of the license that the wiki says its content is under, or empty if it gives none",
+				"type": "string",
+				"options": { "notnull": true, "length": 255, "default": "" }
+			},
+			{
+				"name": "remote_license_text",
+				"comment": "The name of that license",
+				"type": "string",
+				"options": { "notnull": true, "length": 255, "default": "" }
+			},
+			{
+				"name": "remote_pages",
+				"comment": "How many pages the wiki had",
+				"type": "integer",
+				"options": { "notnull": true, "unsigned": true }
+			},
+			{
+				"name": "remote_revisions",
+				"comment": "How many edits the wiki had had",
+				"type": "bigint",
+				"options": { "notnull": true, "unsigned": true }
+			},
+			{
+				"name": "remote_files",
+				"comment": "How many uploaded files the wiki had",
+				"type": "integer",
+				"options": { "notnull": true, "unsigned": true }
+			},
+			{
+				"name": "remote_options",
+				"comment": "JSON object of the extra content that was asked for, by option name",
+				"type": "blob",
+				"options": { "notnull": true, "length": 65530 }
+			}
+		],
+		"indexes": [],
+		"pk": [ "request_id" ]
+	},
+	{
+		"name": "import_remote_map",
+		"comment": "Which ID on a target wiki each ID on an imported wiki became",
+		"columns": [
+			{
+				"name": "map_source",
+				"comment": "The address of the API of the imported wiki",
+				"type": "string",
+				"options": { "notnull": true, "length": 255 }
+			},
+			{
+				"name": "map_target",
+				"comment": "The database name of the target wiki",
+				"type": "string",
+				"options": { "notnull": true, "length": 64 }
+			},
+			{
+				"name": "map_type",
+				"comment": "What kind of ID it is, such as page or revision",
+				"type": "string",
+				"options": { "notnull": true, "length": 16 }
+			},
+			{
+				"name": "map_remote_id",
+				"comment": "The ID on the imported wiki",
+				"type": "bigint",
+				"options": { "notnull": true, "unsigned": true }
+			},
+			{
+				"name": "map_local_id",
+				"comment": "The ID on the target wiki",
+				"type": "bigint",
+				"options": { "notnull": true, "unsigned": true }
+			}
+		],
+		"indexes": [
+			{
+				"name": "map_local",
+				"comment": "",
+				"columns": [ "map_target", "map_type", "map_local_id" ],
+				"unique": false
+			}
+		],
+		"pk": [ "map_source", "map_target", "map_type", "map_remote_id" ]
+	},
+	{
+		"name": "import_remote_sync",
+		"comment": "How far each part of an imported wiki was read into a target wiki",
+		"columns": [
+			{
+				"name": "sync_source",
+				"comment": "The address of the API of the imported wiki",
+				"type": "string",
+				"options": { "notnull": true, "length": 255 }
+			},
+			{
+				"name": "sync_target",
+				"comment": "The database name of the target wiki",
+				"type": "string",
+				"options": { "notnull": true, "length": 64 }
+			},
+			{
+				"name": "sync_kind",
+				"comment": "Which part it is, such as revisions or logs",
+				"type": "string",
+				"options": { "notnull": true, "length": 16 }
+			},
+			{
+				"name": "sync_timestamp",
+				"comment": "The time of the newest thing of that part that was read",
+				"type": "mwtimestamp",
+				"options": { "notnull": true }
+			}
+		],
+		"indexes": [],
+		"pk": [ "sync_source", "sync_target", "sync_kind" ]
+	},
+	{
+		"name": "import_request_credentials",
+		"comment": "The login that a request of type remote reads the wiki with, which is removed when the request is over",
+		"columns": [
+			{
+				"name": "request_id",
+				"comment": "",
+				"type": "bigint",
+				"options": { "notnull": true, "unsigned": true }
+			},
+			{
+				"name": "credential_username",
+				"comment": "The name of the bot password to log in with",
+				"type": "string",
+				"options": { "notnull": true, "length": 255 }
+			},
+			{
+				"name": "credential_secret",
+				"comment": "The password, encrypted with the secret of the wiki and tied to the request and name",
+				"type": "blob",
+				"options": { "notnull": true, "length": 1024 }
+			},
+			{
+				"name": "credential_timestamp",
+				"comment": "When the login was given",
+				"type": "mwtimestamp",
+				"options": { "notnull": true }
+			}
+		],
+		"indexes": [],
+		"pk": [ "request_id" ]
 	}
 ]

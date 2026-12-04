@@ -11,6 +11,8 @@ namespace Miraheze\RequestImport;
  */
 class ConfigNames {
 
+	public const string AssignKnownUsers = 'RequestImportAssignKnownUsers';
+
 	public const string ChunkedUploadThreshold = 'RequestImportChunkedUploadThreshold';
 
 	public const string Directory = 'RequestImportDirectory';
@@ -23,6 +25,8 @@ class ConfigNames {
 
 	public const string EnableImageImports = 'RequestImportEnableImageImports';
 
+	public const string EnableRemoteImports = 'RequestImportEnableRemoteImports';
+
 	public const string ExtensionRequirements = 'RequestImportExtensionRequirements';
 
 	public const string ExternalBinaries = 'RequestImportExternalBinaries';
@@ -31,6 +35,10 @@ class ConfigNames {
 
 	public const string FileExpiryDays = 'RequestImportFileExpiryDays';
 
+	public const string Groups = 'RequestImportGroups';
+
+	public const string GroupsMode = 'RequestImportGroupsMode';
+
 	public const string HelpUrl = 'RequestImportHelpUrl';
 
 	public const string ImagesChunkSize = 'RequestImportImagesChunkSize';
@@ -38,6 +46,10 @@ class ConfigNames {
 	public const string ImagesCommand = 'RequestImportImagesCommand';
 
 	public const string InterwikiMap = 'RequestImportInterwikiMap';
+
+	public const string JobTimeLimit = 'RequestImportJobTimeLimit';
+
+	public const string LicenseCompatibility = 'RequestImportLicenseCompatibility';
 
 	public const string MaintenanceCommand = 'RequestImportMaintenanceCommand';
 
@@ -49,7 +61,29 @@ class ConfigNames {
 
 	public const string MaxUploadSize = 'RequestImportMaxUploadSize';
 
+	public const string PrivilegedGroups = 'RequestImportPrivilegedGroups';
+
+	public const string RemoteCredentialSecret = 'RequestImportRemoteCredentialSecret';
+
+	public const string RemoteMaxFileSize = 'RequestImportRemoteMaxFileSize';
+
+	public const string RemoteMaxFiles = 'RequestImportRemoteMaxFiles';
+
+	public const string RemoteMaxPages = 'RequestImportRemoteMaxPages';
+
+	public const string RemoteMaxResponseSize = 'RequestImportRemoteMaxResponseSize';
+
+	public const string RemoteMaxRevisions = 'RequestImportRemoteMaxRevisions';
+
+	public const string RemoteOptions = 'RequestImportRemoteOptions';
+
+	public const string RemoteTimeout = 'RequestImportRemoteTimeout';
+
+	public const string RemoteUserAgent = 'RequestImportRemoteUserAgent';
+
 	public const string RequiredRights = 'RequestImportRequiredRights';
+
+	public const string RestrictedRights = 'RequestImportRestrictedRights';
 
 	public const string StalledImportHours = 'RequestImportStalledImportHours';
 

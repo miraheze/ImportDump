@@ -41,5 +41,6 @@ class Main implements
 	public function onUserGetReservedNames( &$reservedUsernames ) {
 		$reservedUsernames[] = RequestManager::EXTENSION_USER;
 		$reservedUsernames[] = RequestManager::STATUS_UPDATE_USER;
+		$reservedUsernames[] = 'msg:requestimport-claim-actor';
 	}
 }

@@ -59,3 +59,52 @@ CREATE TABLE import_request_handlers (
     request_id, request_handler_actor
   )
 );
+
+
+CREATE TABLE import_request_remote (
+  request_id BIGINT NOT NULL,
+  remote_api_url VARCHAR(255) NOT NULL,
+  remote_site_name VARCHAR(255) NOT NULL,
+  remote_license_url VARCHAR(255) DEFAULT '' NOT NULL,
+  remote_license_text VARCHAR(255) DEFAULT '' NOT NULL,
+  remote_pages INT NOT NULL,
+  remote_revisions BIGINT NOT NULL,
+  remote_files INT NOT NULL,
+  remote_options TEXT NOT NULL,
+  PRIMARY KEY(request_id)
+);
+
+
+CREATE TABLE import_remote_map (
+  map_source VARCHAR(255) NOT NULL,
+  map_target VARCHAR(64) NOT NULL,
+  map_type VARCHAR(16) NOT NULL,
+  map_remote_id BIGINT NOT NULL,
+  map_local_id BIGINT NOT NULL,
+  PRIMARY KEY(
+    map_source, map_target, map_type,
+    map_remote_id
+  )
+);
+
+CREATE INDEX map_local ON import_remote_map (
+  map_target, map_type, map_local_id
+);
+
+CREATE TABLE import_remote_sync (
+  sync_source VARCHAR(255) NOT NULL,
+  sync_target VARCHAR(64) NOT NULL,
+  sync_kind VARCHAR(16) NOT NULL,
+  sync_timestamp TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY(
+    sync_source, sync_target, sync_kind
+  )
+);
+
+CREATE TABLE import_request_credentials (
+  request_id BIGINT NOT NULL,
+  credential_username VARCHAR(255) NOT NULL,
+  credential_secret TEXT NOT NULL,
+  credential_timestamp TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY(request_id)
+);

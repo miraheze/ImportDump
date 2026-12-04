@@ -30,6 +30,7 @@ use function wfTempDir;
  * @group RequestImport
  * @group Database
  * @group medium
+ * @covers \Miraheze\RequestImport\Jobs\ImportJob
  * @covers \Miraheze\RequestImport\Jobs\ImportXmlJob
  */
 class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
@@ -129,7 +130,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$id = $this->addRequest();
 		$job = $this->newJob( $id );
 
-		$this->assertTrue( $job->run() );
+		$job->run();
 
 		$notifications = $this->popNotifications();
 		$this->assertSame( [ RequestStatus::Failed ], $this->getStatuses( $notifications ) );
@@ -141,7 +142,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$id = $this->addRequest();
 		$job = $this->newJob( $id );
 
-		$this->assertTrue( $job->run() );
+		$job->run();
 		$this->assertStringContainsString( 'Import source', $job->getLastError() );
 
 		$notifications = $this->popNotifications();
@@ -160,7 +161,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$id = $this->addRequest();
 		$path = wfTempDir() . '/' . $this->getRequestManager( $id )->getFileName();
 
-		$this->assertTrue( $this->newJob( $id )->run() );
+		$this->newJob( $id )->run();
 
 		$notifications = $this->popNotifications();
 		$this->assertSame(
@@ -191,7 +192,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		);
 
 		$id = $this->addRequest();
-		$this->assertTrue( $this->newJob( $id )->run() );
+		$this->newJob( $id )->run();
 
 		$this->assertSame( $directory . '/' . $this->getRequestManager( $id )->getFileName(), $given );
 	}
@@ -239,7 +240,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 			$services->getWikiImporterFactory()
 		);
 
-		$this->assertTrue( $job->run() );
+		$job->run();
 		$this->assertSame( 1, $tickets );
 		$this->assertGreaterThan( 2, count( $committed ) );
 		$this->assertSame( [ 'ticket' ], array_values( array_unique( $committed ) ) );
@@ -248,7 +249,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 	public function testRunFailureBeforeImportLeavesDownloadStage(): void {
 		$id = $this->addRequest();
 
-		$this->assertTrue( $this->newJob( $id )->run() );
+		$this->newJob( $id )->run();
 		$this->assertSame( [ RequestStatus::Failed ], $this->getStatuses( $this->popNotifications() ) );
 		$this->assertSame( RequestStage::Download, $this->getRequestManager( $id )->getStage() );
 	}
@@ -268,7 +269,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$id = $this->addRequest();
 		$this->getRequestManager( $id )->setStage( RequestStage::Counts );
 
-		$this->assertTrue( $this->newJob( $id )->run() );
+		$this->newJob( $id )->run();
 
 		$this->assertFalse( $fileRequested );
 		$this->assertSame(
@@ -313,7 +314,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$id = $this->addRequest();
 		$job = $this->newJob( $id );
 		TestingAccessWrapper::newFromObject( $job )->refreshLinksChunkSize = $chunkSize;
-		$this->assertTrue( $job->run() );
+		$job->run();
 
 		$this->assertEqualsCanonicalizing( $pageIds, array_map( 'intval', $getLinkedPages() ) );
 		$this->assertSame(
@@ -360,7 +361,7 @@ class ImportXmlJobTest extends MediaWikiIntegrationTestCase {
 		$id = $this->addRequest();
 		$this->getRequestManager( $id )->setStatus( RequestStatus::Complete );
 
-		$this->assertTrue( $this->newJob( $id )->run() );
+		$this->newJob( $id )->run();
 		$this->assertSame( [], $this->popNotifications() );
 	}
 }

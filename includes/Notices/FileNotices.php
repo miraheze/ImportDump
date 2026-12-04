@@ -11,6 +11,7 @@ use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStage;
 use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use function implode;
 use function mb_strtolower;
 
@@ -53,6 +54,10 @@ final class FileNotices implements NoticeProvider {
 		IContextSource $context,
 		RequestStatus $status
 	): array {
+		if ( $requestManager->getType() === RequestType::Remote ) {
+			return [];
+		}
+
 		if ( $status === RequestStatus::Verifying ) {
 			return [ new RequestNotice(
 				severity: NoticeSeverity::Notice,

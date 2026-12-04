@@ -26,7 +26,7 @@ class HookRunnerTest extends HookRunnerTestBase {
 	 * Enums are final, so they cannot be mocked. Use the first case instead.
 	 * @inheritDoc
 	 */
-	protected function getMockedParamValue( ReflectionParameter $param ) {
+	protected function getMockedParamValue( ReflectionParameter $param ): mixed {
 		$type = $param->getType();
 		if ( $type instanceof ReflectionNamedType && is_subclass_of( $type->getName(), BackedEnum::class ) ) {
 			return $type->getName()::cases()[0];

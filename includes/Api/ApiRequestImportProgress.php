@@ -44,7 +44,7 @@ class ApiRequestImportProgress extends ApiBase {
 				'step' => $stage ? (int)array_search( $stage, $stages, true ) + 1 : 0,
 				'steps' => count( $stages ),
 				'percent' => $this->requestManager->getImportPercent(),
-				'done' => $pages['done'] ?? null,
+				'done' => $this->requestManager->getImportDone(),
 				'total' => $pages['total'] ?? null,
 			] );
 

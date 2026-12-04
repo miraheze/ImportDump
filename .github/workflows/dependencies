@@ -1,3 +1,12 @@
+AbuseFilter:
+  branch: auto
+  repo: auto
+AntiSpoof:
+  branch: auto
+  repo: auto
+CentralAuth:
+  branch: auto
+  repo: auto
 Echo:
   branch: auto
   repo: auto

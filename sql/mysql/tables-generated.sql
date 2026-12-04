@@ -20,7 +20,7 @@ CREATE TABLE /*_*/import_requests (
   request_skipped MEDIUMBLOB DEFAULT NULL,
   request_file_count INT UNSIGNED DEFAULT NULL,
   request_file_size BIGINT UNSIGNED DEFAULT NULL,
-  request_type ENUM('images', 'xml') DEFAULT 'xml' NOT NULL,
+  request_type ENUM('images', 'remote', 'xml') DEFAULT 'xml' NOT NULL,
   request_linked_id BIGINT UNSIGNED DEFAULT NULL,
   request_locked TINYINT UNSIGNED DEFAULT 0 NOT NULL,
   request_private TINYINT UNSIGNED DEFAULT 0 NOT NULL,
@@ -55,4 +55,52 @@ CREATE TABLE /*_*/import_request_handlers (
   PRIMARY KEY(
     request_id, request_handler_actor
   )
+) /*$wgDBTableOptions*/;
+
+
+CREATE TABLE /*_*/import_request_remote (
+  request_id BIGINT UNSIGNED NOT NULL,
+  remote_api_url VARCHAR(255) NOT NULL,
+  remote_site_name VARCHAR(255) NOT NULL,
+  remote_license_url VARCHAR(255) DEFAULT '' NOT NULL,
+  remote_license_text VARCHAR(255) DEFAULT '' NOT NULL,
+  remote_pages INT UNSIGNED NOT NULL,
+  remote_revisions BIGINT UNSIGNED NOT NULL,
+  remote_files INT UNSIGNED NOT NULL,
+  remote_options BLOB NOT NULL,
+  PRIMARY KEY(request_id)
+) /*$wgDBTableOptions*/;
+
+
+CREATE TABLE /*_*/import_remote_map (
+  map_source VARCHAR(255) NOT NULL,
+  map_target VARCHAR(64) NOT NULL,
+  map_type VARCHAR(16) NOT NULL,
+  map_remote_id BIGINT UNSIGNED NOT NULL,
+  map_local_id BIGINT UNSIGNED NOT NULL,
+  INDEX map_local (
+    map_target, map_type, map_local_id
+  ),
+  PRIMARY KEY(
+    map_source, map_target, map_type,
+    map_remote_id
+  )
+) /*$wgDBTableOptions*/;
+
+CREATE TABLE /*_*/import_remote_sync (
+  sync_source VARCHAR(255) NOT NULL,
+  sync_target VARCHAR(64) NOT NULL,
+  sync_kind VARCHAR(16) NOT NULL,
+  sync_timestamp BINARY(14) NOT NULL,
+  PRIMARY KEY(
+    sync_source, sync_target, sync_kind
+  )
+) /*$wgDBTableOptions*/;
+
+CREATE TABLE /*_*/import_request_credentials (
+  request_id BIGINT UNSIGNED NOT NULL,
+  credential_username VARCHAR(255) NOT NULL,
+  credential_secret BLOB NOT NULL,
+  credential_timestamp BINARY(14) NOT NULL,
+  PRIMARY KEY(request_id)
 ) /*$wgDBTableOptions*/;

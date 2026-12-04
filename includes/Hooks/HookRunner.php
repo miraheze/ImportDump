@@ -9,7 +9,9 @@ use Miraheze\RequestImport\Request\RequestManager;
 use Miraheze\RequestImport\Request\RequestStatus;
 
 class HookRunner implements
+	RequestImportCreateNamespacesHook,
 	RequestImportGetTargetStateHook,
+	RequestImportGroupGrantableHook,
 	RequestImportImagesGetFilesHook,
 	RequestImportStatusUpdateHook,
 	RequestImportXmlGetFileHook
@@ -18,6 +20,19 @@ class HookRunner implements
 	public function __construct(
 		private readonly HookContainer $container,
 	) {
+	}
+
+	/** @inheritDoc */
+	public function onRequestImportCreateNamespaces(
+		string $target,
+		array $namespaces,
+		array &$created
+	): void {
+		$this->container->run(
+			'RequestImportCreateNamespaces',
+			[ $target, $namespaces, &$created ],
+			[ 'abortable' => false ]
+		);
 	}
 
 	/** @inheritDoc */
@@ -31,6 +46,15 @@ class HookRunner implements
 		$this->container->run(
 			'RequestImportGetTargetState',
 			[ $target, $requesterGroups, &$extensions, &$settings, &$rights ],
+			[ 'abortable' => false ]
+		);
+	}
+
+	/** @inheritDoc */
+	public function onRequestImportGroupGrantable( string $group, bool &$grantable ): void {
+		$this->container->run(
+			'RequestImportGroupGrantable',
+			[ $group, &$grantable ],
 			[ 'abortable' => false ]
 		);
 	}

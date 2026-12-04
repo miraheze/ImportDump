@@ -56,7 +56,7 @@ class MigrateLogParamsTest extends MaintenanceBaseTestCase {
 			->caller( __METHOD__ )
 			->fetchField();
 
-		// @phan-suppress-next-line SecurityCheck-PHPSerializeInjection Classes are not allowed
+		// @phan-suppress-next-line SecurityCheck-PHPSerializeInjection Read from the log table of this wiki
 		$params = LogEntryBase::extractParams( (string)$blob );
 		$this->assertIsArray( $params );
 		'@phan-var array<string, mixed> $params';

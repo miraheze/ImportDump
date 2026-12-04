@@ -27,12 +27,16 @@ use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;
 use Miraheze\RequestImport\ConfigNames;
 use Miraheze\RequestImport\Hooks\HookRunner;
 use Miraheze\RequestImport\Jobs\ImportImagesJob;
+use Miraheze\RequestImport\Jobs\ImportRemoteJob;
 use Miraheze\RequestImport\Jobs\ImportXmlJob;
 use Miraheze\RequestImport\Jobs\ProcessUploadJob;
 use Miraheze\RequestImport\Notifications\RequestNotification;
 use Miraheze\RequestImport\Progress\ImportOutput;
 use Miraheze\RequestImport\Progress\ImportProgress;
 use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Remote\RemoteCredentialStore;
+use Miraheze\RequestImport\Remote\RemoteRequest;
+use Miraheze\RequestImport\Remote\RemoteRequestStore;
 use Miraheze\RequestImport\Requirements\RequirementChecker;
 use Miraheze\RequestImport\Requirements\RequirementProblem;
 use Miraheze\RequestImport\Requirements\TargetState;
@@ -142,6 +146,8 @@ class RequestManager {
 		private readonly InterwikiLookup $interwikiLookup,
 		private readonly JobQueueGroupFactory $jobQueueGroupFactory,
 		private readonly NotificationService $notificationService,
+		private readonly RemoteCredentialStore $remoteCredentialStore,
+		private readonly RemoteRequestStore $remoteRequestStore,
 		private readonly RequestStorage $storage,
 		private readonly MessageLocalizer $messageLocalizer,
 		private readonly ServiceOptions $options,
@@ -235,6 +241,7 @@ class RequestManager {
 			[
 				'4::requestTarget' => $this->getTarget(),
 				'5:request-link:requestID' => $this->ID,
+				'6::requestSource' => $this->getSource(),
 			]
 		);
 
@@ -433,6 +440,10 @@ class RequestManager {
 	}
 
 	public function getCommand(): string {
+		if ( $this->getType() === RequestType::Remote ) {
+			return '';
+		}
+
 		$command = $this->options->get(
 			$this->getType() === RequestType::Images ? ConfigNames::ImagesCommand : ConfigNames::XmlCommand
 		);
@@ -778,6 +789,10 @@ class RequestManager {
 	}
 
 	public function fileExists(): bool {
+		if ( $this->getType() === RequestType::Remote ) {
+			return false;
+		}
+
 		if ( $this->getType() === RequestType::Images ) {
 			// One entry of the listing is enough, so a large import is not listed in full.
 			return $this->getImageFiles()->valid();
@@ -943,6 +958,10 @@ class RequestManager {
 	}
 
 	public function deleteFile(): bool {
+		if ( $this->getType() === RequestType::Remote ) {
+			return true;
+		}
+
 		$backend = $this->storage->getBackend();
 
 		$paths = [ $this->getFilePath(), $this->getArchiveFilePath(), $this->getUnverifiedFilePath() ];
@@ -1021,7 +1040,7 @@ class RequestManager {
 	}
 
 	public function hasFileExpired(): bool {
-		return $this->isPastFileExpiry() && !$this->fileExists();
+		return $this->getType() !== RequestType::Remote && $this->isPastFileExpiry() && !$this->fileExists();
 	}
 
 	public function getFileSize(): int {
@@ -1085,12 +1104,51 @@ class RequestManager {
 	}
 
 	public function hasImported(): bool {
-		return $this->getType() === RequestType::Xml && ( $this->getStage()?->hasImported() ?? false );
+		$stage = $this->getStage();
+		if ( $this->getType() === RequestType::Remote ) {
+			// Pages are added while the wiki is read, so they are already there during that stage.
+			return $stage !== null && $stage->getPosition() >= RequestStage::Import->getPosition();
+		}
+
+		return $this->getType() === RequestType::Xml && ( $stage?->hasImported() ?? false );
 	}
 
 	/** @return list<RequestStage> The stages that this request goes through, in order. */
 	public function getStages(): array {
-		return RequestStage::forType( $this->getType() );
+		$stages = RequestStage::forType( $this->getType() );
+		$options = $this->getRemoteRequest()?->options;
+		if ( $options === null ) {
+			return $stages;
+		}
+
+		// A part of the import that was not asked for has no stage.
+		return array_values( array_filter(
+			$stages,
+			static fn ( RequestStage $stage ): bool => match ( $stage ) {
+				RequestStage::DeletedPages, RequestStage::DeletedFiles => $options->deleted,
+				RequestStage::Logs => $options->logs,
+				RequestStage::Extras => $options->protections || $options->interwiki || $options->abuseFilters,
+				default => true,
+			}
+		) );
+	}
+
+	/** What is known about the wiki of a request that imports a wiki from its address, or null for any other. */
+	public function getRemoteRequest(): ?RemoteRequest {
+		if ( $this->getType() !== RequestType::Remote ) {
+			return null;
+		}
+
+		return $this->remoteRequestStore->get( $this->ID );
+	}
+
+	/** The name of the login that the wiki of a request is read with, or null if it is read without one. */
+	public function getRemoteLoginName(): ?string {
+		if ( $this->getType() !== RequestType::Remote ) {
+			return null;
+		}
+
+		return $this->remoteCredentialStore->getUsername( $this->ID );
 	}
 
 	public function getType(): RequestType {
@@ -1138,7 +1196,7 @@ class RequestManager {
 
 	/** @return list<string> */
 	public function getRemainingCommands(): array {
-		if ( $this->getType() === RequestType::Images ) {
+		if ( $this->getType() === RequestType::Images || $this->getType() === RequestType::Remote ) {
 			return [];
 		}
 
@@ -1312,13 +1370,19 @@ class RequestManager {
 		return $this->importOutput->get( $this->ID );
 	}
 
-	public function setImportPercent( int $percent, ?int $done, ?int $total ): void {
+	/** @param ?int $percent How far the stage has come, or null if that is not known, as for a stage with no total. */
+	public function setImportPercent( ?int $percent, ?int $done, ?int $total ): void {
 		$this->importProgress->set( $this->ID, $this->getStage()?->value ?? '', $percent, $done, $total );
 	}
 
 	/** The percentage of the current stage that is done, or null if it is not known. */
 	public function getImportPercent(): ?int {
 		return $this->getImportProgress()['percent'] ?? null;
+	}
+
+	/** How many have been done in the current stage, or null if that is not known. */
+	public function getImportDone(): ?int {
+		return $this->getImportProgress()['done'] ?? null;
 	}
 
 	/** @return ?array{done: int, total: int} The pages imported so far, or null if it is not known. */
@@ -1331,7 +1395,7 @@ class RequestManager {
 		return [ 'done' => $progress['done'], 'total' => $progress['total'] ];
 	}
 
-	/** @return ?array{stage: string, percent: int, done: ?int, total: ?int} */
+	/** @return ?array{stage: string, percent: ?int, done: ?int, total: ?int} */
 	private function getImportProgress(): ?array {
 		$progress = $this->importProgress->get( $this->ID );
 		if ( $progress === null || $progress['stage'] !== $this->getStage()?->value ) {
@@ -1369,6 +1433,12 @@ class RequestManager {
 			->execute();
 
 		$this->row->request_status = $status->value;
+
+		// The login is only kept for as long as the wiki still has to be read, so a request that is over
+		// or that will not be done has no use for it.
+		if ( $status === RequestStatus::Complete || $status === RequestStatus::Declined ) {
+			$this->remoteCredentialStore->delete( $this->ID );
+		}
 
 		if ( $oldStatus !== $status ) {
 			$this->hookRunner->onRequestImportStatusUpdate( $this, $status, $oldStatus );
@@ -1514,7 +1584,11 @@ class RequestManager {
 	}
 
 	public function executeJob( string $username ): void {
-		$jobName = $this->getType() === RequestType::Images ? ImportImagesJob::JOB_NAME : ImportXmlJob::JOB_NAME;
+		$jobName = match ( $this->getType() ) {
+			RequestType::Images => ImportImagesJob::JOB_NAME,
+			RequestType::Remote => ImportRemoteJob::JOB_NAME,
+			default => ImportXmlJob::JOB_NAME,
+		};
 		$this->jobQueueGroupFactory->makeJobQueueGroup( $this->getTarget() )->push(
 			new JobSpecification(
 				$jobName,

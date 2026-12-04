@@ -23,7 +23,7 @@ class ImportProgress {
 	public function set(
 		int $requestID,
 		string $stage,
-		int $percent,
+		?int $percent,
 		?int $done,
 		?int $total
 	): void {
@@ -34,7 +34,7 @@ class ImportProgress {
 		);
 	}
 
-	/** @return ?array{stage: string, percent: int, done: ?int, total: ?int} */
+	/** @return ?array{stage: string, percent: ?int, done: ?int, total: ?int} */
 	public function get( int $requestID ): ?array {
 		$value = $this->stash->get( $this->getKey( $requestID ) );
 		return is_array( $value ) ? $value : null;

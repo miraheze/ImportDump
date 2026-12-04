@@ -7,8 +7,9 @@
 	"license-name": "GPL-3.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46.0",
+		"MediaWiki": ">= 1.47.0",
 		"platform": {
+			"ext-sodium": "*",
 			"php": ">= 8.4"
 		}
 	},
@@ -34,6 +35,12 @@
 				"RequestImport.RequestManager"
 			]
 		},
+		"requestimportpreflight": {
+			"class": "Miraheze\\RequestImport\\Api\\ApiRequestImportPreflight",
+			"services": [
+				"RequestImport.PreflightChecker"
+			]
+		},
 		"requestimportprogress": {
 			"class": "Miraheze\\RequestImport\\Api\\ApiRequestImportProgress",
 			"services": [
@@ -57,6 +64,19 @@
 				"RequestImport.HookRunner",
 				"RequestImport.RequestManager",
 				"JobQueueGroupFactory"
+			],
+			"needsPage": false
+		},
+		"ImportRemoteJob": {
+			"class": "Miraheze\\RequestImport\\Jobs\\ImportRemoteJob",
+			"services": [
+				"ConnectionProvider",
+				"RequestImport.Config",
+				"RequestImport.Heartbeat",
+				"RequestImport.RemoteImporter",
+				"RequestImport.RequestManager",
+				"JobQueueGroupFactory",
+				"LinkCache"
 			],
 			"needsPage": false
 		},
@@ -113,22 +133,27 @@
 		"handle-import-request-interwiki",
 		"handle-import-requests",
 		"request-import",
+		"requestimport-clearwiki",
 		"view-private-import-requests"
 	],
 	"LogActionsHandlers": {
 		"requestimport/*": "Miraheze\\RequestImport\\Logging\\RequestImportLogFormatter",
+		"requestimportclaim/*": "MediaWiki\\Logging\\LogFormatter",
 		"requestimportprivate/*": "Miraheze\\RequestImport\\Logging\\RequestImportLogFormatter"
 	},
 	"LogHeaders": {
 		"requestimport": "requestimport-log-header",
+		"requestimportclaim": "requestimportclaim-log-header",
 		"requestimportprivate": "requestimportprivate-log-header"
 	},
 	"LogNames": {
 		"requestimport": "requestimport-log-name",
+		"requestimportclaim": "requestimportclaim-log-name",
 		"requestimportprivate": "requestimportprivate-log-name"
 	},
 	"LogTypes": [
 		"requestimport",
+		"requestimportclaim",
 		"requestimportprivate"
 	],
 	"LogRestrictions": {
@@ -149,6 +174,11 @@
 				"statusupdate"
 			]
 		},
+		"requestimportclaim": {
+			"claim": [
+				"claim"
+			]
+		},
 		"requestimportprivate": {
 			"interwiki": [
 				"interwiki"
@@ -165,6 +195,12 @@
 		}
 	},
 	"SpecialPages": {
+		"ClaimImportedAccount": {
+			"class": "Miraheze\\RequestImport\\Specials\\SpecialClaimImportedAccount",
+			"services": [
+				"RequestImport.ClaimService"
+			]
+		},
 		"RequestImport": {
 			"class": "Miraheze\\RequestImport\\Specials\\SpecialRequestImport",
 			"services": [
@@ -176,6 +212,7 @@
 				"JobQueueGroup",
 				"MimeAnalyzer",
 				"NotificationService",
+				"RequestImport.RemoteRequestSubmitter",
 				"RepoGroup",
 				"UploadVerification",
 				"UserFactory"
@@ -242,26 +279,39 @@
 			]
 		},
 		"ext.requestimport.importprogress": {
-			"scripts": "ext.requestimport.importprogress.js",
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"packageFiles": [
+				"ext.requestimport.importprogress/index.js",
+				"ext.requestimport.importprogress/App.vue",
+				{
+					"name": "icons.json",
+					"callback": "MediaWiki\\ResourceLoader\\CodexModule::getIcons",
+					"callbackParam": [
+						"cdxIconCheck",
+						"cdxIconClose"
+					]
+				}
+			],
 			"dependencies": [
 				"mediawiki.api",
+				"mediawiki.jqueryMsg",
 				"mediawiki.language",
-				"oojs-ui-core"
+				"vue"
+			],
+			"codexComponents": [
+				"CdxButton",
+				"CdxIcon",
+				"CdxProgressBar"
 			],
 			"messages": [
-				"requestimport-import-finished",
-				"requestimport-import-step",
-				"requestimport-import-step-pages",
-				"requestimport-import-step-percent",
-				"requestimport-import-stopped",
-				"requestimport-import-waiting",
-				"requestimport-stage-counts",
-				"requestimport-stage-download",
-				"requestimport-stage-import",
-				"requestimport-stage-recentchanges",
-				"requestimport-stage-refreshlinks",
-				"requestimport-stage-sitestats",
-				"requestimport-stage-textindex",
+				"requestimport-panel-count",
+				"requestimport-panel-done",
+				"requestimport-panel-finished",
+				"requestimport-panel-output",
+				"requestimport-panel-preflight",
+				"requestimport-panel-queued",
+				"requestimport-panel-stopped",
+				"requestimport-panel-sync",
 				"requestimport-verification-reload"
 			]
 		},
@@ -283,6 +333,35 @@
 		},
 		"ext.requestimport.oouiform.styles": {
 			"styles": "ext.requestimport.oouiform.ooui.less"
+		},
+		"ext.requestimport.preflight": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"packageFiles": [
+				"ext.requestimport.preflight/index.js",
+				"ext.requestimport.preflight/App.vue",
+				"ext.requestimport.preflight/ModeTabs.vue",
+				"ext.requestimport.preflight/ModeSwitcher.vue"
+			],
+			"dependencies": [
+				"mediawiki.api",
+				"mediawiki.jqueryMsg",
+				"vue"
+			],
+			"codexComponents": [
+				"CdxButton",
+				"CdxMessage"
+			],
+			"messages": [
+				"requestimport-mode-images",
+				"requestimport-mode-remote",
+				"requestimport-mode-xml",
+				"requestimport-preflight-check",
+				"requestimport-preflight-checking",
+				"requestimport-preflight-failed",
+				"requestimport-preflight-license",
+				"requestimport-preflight-ok",
+				"requestimport-preflight-summary"
+			]
 		},
 		"ext.requestimport.progress": {
 			"scripts": "ext.requestimport.progress.js",
@@ -309,6 +388,10 @@
 		"remoteExtPath": "RequestImport/modules"
 	},
 	"config": {
+		"RequestImportAssignKnownUsers": {
+			"value": false,
+			"description": "Boolean. Whether the edits, log entries and files of a user of an imported wiki are given to the user of this wiki who has the same name. When false, every user of an imported wiki keeps their name with the prefix of that wiki, so that an imported wiki cannot make its edits look like those of the people of this wiki. Only turn this on for wikis whose users are known to be the same people."
+		},
 		"RequestImportChunkedUploadThreshold": {
 			"value": null,
 			"description": "Size in bytes from which files are uploaded in chunks. It can only lower the point that PHP's upload limit and $wgMaxUploadSize already set. Leave as null to chunk only the files that are too big to be uploaded at once."
@@ -333,6 +416,10 @@
 			"value": false,
 			"description": "Whether the form of Special:RequestImport has a field for an archive of image files. If one is uploaded, a second request is made with it that is linked to the one for the XML file, and the two are handled separately. The files are imported with the importImages.php maintenance script, which skips files that the wiki already has."
 		},
+		"RequestImportEnableRemoteImports": {
+			"value": true,
+			"description": "Boolean. Whether a wiki can be imported by giving its address, so that nothing has to be uploaded. The wiki is read through its API. This should stay disabled until the import itself is supported, because a request that is made cannot be started yet."
+		},
 		"RequestImportExtensionRequirements": {
 			"value": [],
 			"description": "Extensions that a dump can need, by the name that the extension has in its extension.json, such as WikibaseRepository. Each one has models, content models or the start of one that need the extension, patterns, regular expressions that match the text of a page that needs it, and settings, names of settings that must be enabled on the target wiki. Only the latest revision of each page is checked. Verification records which extensions a dump needs, and handlers are warned when the RequestImportGetTargetState hook says that the target wiki does not have them. Nothing is checked if this is empty."
@@ -349,6 +436,14 @@
 			"value": [],
 			"description": "A mapping of 'status => days' for deleting the stored XML file of an import request once it is older than that many days, by running the ExpireFiles maintenance script. Only 'complete', 'declined' and 'failed' can be used. Statuses that are not listed are never expired. Leave empty to disable. Age is counted from when the request was made."
 		},
+		"RequestImportGroups": {
+			"value": [],
+			"description": "Array of the names of the groups that a user of an imported wiki can be given here when they have the same group there, such as ['bot', 'rollbacker']. A group that has a right of RequestImportRestrictedRights, or that can give or take groups, is only given if it is in RequestImportPrivilegedGroups and the groups are given when the account is taken over. A group that ManageWiki does not allow, or that has a right that it does not allow, is not given either. A group that does not exist here, or an implicit one, is left out as well. Only groups that the user has without an end date are given."
+		},
+		"RequestImportGroupsMode": {
+			"value": "none",
+			"description": "String. When the groups of RequestImportGroups are given to the accounts that an import made: 'none' never gives them, 'claim' gives them when the user takes the account over, which is the safer choice as the group then goes to someone who proved that they are that user, and 'import' gives them when the account is made, so that the account has them before anyone takes it over. Every group that is given is written to the rights log with the wiki that it came from."
+		},
 		"RequestImportHelpUrl": {
 			"value": "",
 			"description": "Full URL. If set, adds a help URL to Special:RequestImport."
@@ -364,6 +459,33 @@
 		"RequestImportInterwikiMap": {
 			"value": [],
 			"description": "A mapping of 'domain => interwiki prefix' for multi-level interwiki prefix generation for --username-prefix."
+		},
+		"RequestImportJobTimeLimit": {
+			"value": 0,
+			"description": "Number of seconds that an import job runs before it hands over to a new job that carries on from where it stopped, so that a long import is not cut off by the maximum execution time of PHP. Use 0 for 70% of max_execution_time, and a negative number to never hand over."
+		},
+		"RequestImportLicenseCompatibility": {
+			"value": {
+				"https://creativecommons.org/licenses/by-sa/4.0/": [
+					"https://creativecommons.org/licenses/by-sa/3.0/",
+					"https://creativecommons.org/licenses/by/3.0/",
+					"https://creativecommons.org/licenses/by/4.0/",
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/licenses/by-sa/3.0/": [
+					"https://creativecommons.org/licenses/by/3.0/",
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/licenses/by/4.0/": [
+					"https://creativecommons.org/licenses/by/3.0/",
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/licenses/by/3.0/": [
+					"https://creativecommons.org/publicdomain/"
+				],
+				"https://creativecommons.org/publicdomain/": []
+			},
+			"description": "A mapping of 'license address of a target wiki => list of license addresses'. A wiki can be imported from its address only if the license that it gives for its content is the same as the license of the target wiki, or starts with one of the addresses that are listed for it. The target wiki reports its license through the RequestImportGetTargetState hook. The scheme, a leading www and a trailing slash are ignored, and an address matches the addresses that continue it. A target license that is not a key allows only itself. This only compares the license of the whole wiki, not the licenses of single files."
 		},
 		"RequestImportMaintenanceCommand": {
 			"value": "php {IP}/maintenance/{script} --wiki={wiki} {arguments}",
@@ -385,12 +507,89 @@
 			"value": null,
 			"description": "Maximum total size in bytes of a file uploaded in chunks. Chunked uploads ignore $wgMaxUploadSize. Leave as null for no limit."
 		},
+		"RequestImportPrivilegedGroups": {
+			"value": [],
+			"description": "Array of the names of groups that have a right of RequestImportRestrictedRights, or that can give or take groups, which can be given anyway when a user takes over an account, if they are also in RequestImportGroups. They are never given when the account is made, whatever RequestImportGroupsMode is."
+		},
+		"RequestImportRemoteCredentialSecret": {
+			"value": "",
+			"description": "String. The secret that the logins of wikis that are imported from their address are encrypted with. Logins cannot be given while this is empty. It must be long and random, and changing it makes the logins that were already given unreadable."
+		},
+		"RequestImportRemoteMaxFileSize": {
+			"value": 52428800,
+			"description": "Number of bytes that a file of a wiki that is imported from its address can have. A version of a file that is bigger is left out."
+		},
+		"RequestImportRemoteMaxFiles": {
+			"value": 100000,
+			"description": "Maximum number of uploaded files that a wiki can have to be imported from its address."
+		},
+		"RequestImportRemoteMaxPages": {
+			"value": 500000,
+			"description": "Maximum number of pages that a wiki can have to be imported from its address."
+		},
+		"RequestImportRemoteMaxResponseSize": {
+			"value": 2097152,
+			"description": "Maximum size in bytes of one answer that is read from a wiki that is imported from its address."
+		},
+		"RequestImportRemoteMaxRevisions": {
+			"value": 5000000,
+			"description": "Maximum number of edits that a wiki can have to be imported from its address."
+		},
+		"RequestImportRemoteOptions": {
+			"value": {
+				"abusefilters": true,
+				"blocks": true,
+				"clearwiki": false,
+				"deleted": true,
+				"imagesurl": true,
+				"interlanguage": true,
+				"interwiki": true,
+				"logs": true,
+				"logtypes": true,
+				"namespaces": true,
+				"pageids": true,
+				"preserveids": false,
+				"protections": true,
+				"skipcomments": false,
+				"stubusers": true
+			},
+			"description": "A mapping of 'option => boolean' for the extra content that a request of a wiki from its address can ask to import. An option that is false or left out cannot be chosen. 'abusefilters' imports the abuse filters, 'blocks' copies the blocks of users, addresses and ranges, those of users that have no account get one if 'stubusers' is on, 'clearwiki' empties the wiki that is imported into first, of its pages, edits, logs, files and what points at them, which also lets IDs be kept on a wiki that has content and needs the right requestimport-clearwiki, 'deleted' imports deleted pages and files as deleted so that they can be restored, 'imagesurl' lets the requester give the address of the folder of images of the wiki, to take its deleted files from instead of from its page for restoring a file, 'interlanguage' limits the interwiki links to those to other languages of the wiki, 'interwiki' imports the interwiki links, 'logs' imports the logs, 'logtypes' lets the requester name the types of logs to import, 'namespaces' lets the requester name the namespaces to import the pages of, 'pageids' lets the requester name the IDs of the pages to import, with the files that they are the pages of, 'preserveids' keeps the IDs of pages, revisions, logs and abuse filters, which is only possible on a wiki that has none of that content or is emptied first, 'protections' imports the protections of pages, 'skipcomments' leaves out the pages that Fandom makes for its comments, and 'stubusers' makes an account without a password here for each name that did something, with the name that they have there, or @conflict after it if a user here has it, so that they can take it over, also for the users that have a group or a block."
+		},
+		"RequestImportRemoteTimeout": {
+			"value": 20,
+			"description": "Number of seconds to wait for a wiki that is imported from its address, both to connect and to answer."
+		},
+		"RequestImportRemoteUserAgent": {
+			"value": "",
+			"description": "String. The user agent to use when reading a wiki from its address. Leave empty for the default of MediaWiki, which includes the address of this wiki."
+		},
 		"RequestImportRequiredRights": {
 			"value": {
 				"images": [ "upload" ],
 				"xml": [ "import" ]
 			},
 			"description": "A mapping of 'request type => rights' for the rights that the requester needs on the target wiki. Requests of a type are shown a warning when the requester is missing any of its rights. Only the rights that the RequestImportGetTargetState hook reports are checked. Types that are not listed, or have no rights, are not checked."
+		},
+		"RequestImportRestrictedRights": {
+			"value": [
+				"editinterface",
+				"editsitecss",
+				"editsitejs",
+				"editsitejson",
+				"editusercss",
+				"edituserjs",
+				"edituserjson",
+				"gadgets-definition-edit",
+				"gadgets-edit",
+				"hideuser",
+				"import",
+				"importupload",
+				"managewiki-permissions",
+				"siteadmin",
+				"suppressrevision",
+				"userrights"
+			],
+			"description": "Array of rights that make a group one that is only given when it is in RequestImportPrivilegedGroups. A group that can give or take groups, by AddGroups, GroupsAddToSelf or RemoveGroups, is treated the same. By default these are the rights to change the rights of users, or the JavaScript, CSS, JSON or interface of the wiki, and the other rights that can take over a wiki or hide or import what others did."
 		},
 		"RequestImportStalledImportHours": {
 			"value": null,
@@ -428,6 +627,18 @@
 	},
 	"RateLimits": {
 		"request-import": {
+			"user": [
+				5,
+				60
+			]
+		},
+		"requestimport-claim": {
+			"ip": [
+				5,
+				60
+			]
+		},
+		"requestimport-preflight": {
 			"user": [
 				5,
 				60

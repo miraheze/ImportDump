@@ -221,7 +221,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$params = [];
 		foreach ( $rows as $row ) {
 			'@phan-var stdClass $row';
-			// @phan-suppress-next-line SecurityCheck-PHPSerializeInjection Classes are not allowed
+			// @phan-suppress-next-line SecurityCheck-PHPSerializeInjection Read from the log table of this wiki
 			$params[$row->log_action] = LogEntryBase::extractParams( $row->log_params );
 		}
 
@@ -233,6 +233,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [
 			'4::requestTarget' => 'requestimporttest',
 			'5:request-link:requestID' => 1,
+			'6::requestSource' => 'https://requestimporttest.com',
 		], $params['started'] );
 	}
 
@@ -788,7 +789,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$realFactory = $this->getServiceContainer()->getActorStoreFactory();
 		$actorStoreFactory = $this->createMock( ActorStoreFactory::class );
 		$actorStoreFactory->method( 'getUserIdentityLookup' )->willReturnCallback(
-			function ( string|false $wikiId ) use ( $realFactory ) {
+			function ( string|false $wikiId ) use ( $realFactory ): UserIdentityLookup {
 				$this->assertNotSame( 'requestimporttest', $wikiId );
 				return $realFactory->getUserIdentityLookup( $wikiId );
 			}
