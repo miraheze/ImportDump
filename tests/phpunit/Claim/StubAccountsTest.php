@@ -72,6 +72,12 @@ class StubAccountsTest extends MediaWikiIntegrationTestCase {
 	public function testNameIsProtectedWithoutCentralAuth(): void {
 		$user = $this->getMutableTestUser()->getUser();
 
-		$this->assertTrue( $this->newStubAccounts()->protectName( $user ) );
+		$this->assertTrue( $this->newStubAccounts()->protectName( $user, false ) );
+	}
+
+	public function testNameWithTheSuffixIsProtectedWithoutCentralAuth(): void {
+		$user = $this->getMutableTestUser()->getUser();
+
+		$this->assertTrue( $this->newStubAccounts()->protectName( $user, true ) );
 	}
 }

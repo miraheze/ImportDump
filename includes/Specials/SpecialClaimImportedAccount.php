@@ -178,9 +178,12 @@ class SpecialClaimImportedAccount extends SpecialPage {
 		// The form checks the token of the edit before it takes over the account.
 		$result = $form->show();
 		if ( $result instanceof Status && $result->isGood() ) {
-			$this->getOutput()->addHTML( Html::successBox(
-				$this->msg( 'requestimport-claim-success' )->params( $result->value ?? '' )->parse()
-			) );
+			$name = (string)( $result->value ?? '' );
+			$message = $this->claimService->isRenaming( $name ) ?
+				'requestimport-claim-success-renaming' :
+				'requestimport-claim-success';
+
+			$this->getOutput()->addHTML( Html::successBox( $this->msg( $message )->params( $name )->parse() ) );
 		}
 	}
 

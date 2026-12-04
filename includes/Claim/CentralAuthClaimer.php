@@ -7,6 +7,7 @@ namespace Miraheze\RequestImport\Claim;
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\User\User;
+use Wikimedia\Rdbms\IDBAccessObject;
 use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\NormalizedException\NormalizedException;
 use function array_diff;
@@ -38,19 +39,69 @@ class CentralAuthClaimer {
 	 * Makes a global account without a password for an account that was made for a stub, and ties them. It cannot
 	 * be logged in to until the stub is taken over, and as it is tied nobody else can make a global account of the
 	 * name, or log in with it on another wiki and leave the stub in the way.
+	 *
+	 * @param User $user
+	 * @param bool $recordSpoof Whether the name is recorded for AntiSpoof, which a name with the suffix does not need
+	 *  as it cannot be mistaken for the name of a user that is made the usual way.
 	 */
-	public function registerStub( User $user ): bool {
+	public function registerStub( User $user, bool $recordSpoof ): bool {
 		$centralUser = CentralAuthUser::getPrimaryInstanceByName( $user->getName() );
-		if ( !$centralUser->register( null, null ) ) {
+		if ( !$centralUser->register( null, '' ) ) {
 			return false;
 		}
 
 		$centralUser->attach( WikiMap::getCurrentWikiId(), 'new', false );
 		$centralUser->addLocalName( WikiMap::getCurrentWikiId() );
 
-		// Without this a name that looks like the one of the stub could be made.
-		CentralAuthServices::getAntiSpoofManager()->getSpoofUser( $user->getName() )->record();
+		if ( $recordSpoof ) {
+			// Without this a name that looks like the one of the stub could be made.
+			CentralAuthServices::getAntiSpoofManager()->getSpoofUser( $user->getName() )->record();
+		}
+
 		return true;
+	}
+
+	/** Whether the account is tied to a global account, which is so for the accounts that are made for stubs. */
+	public function isTied( string $name ): bool {
+		$centralUser = CentralAuthUser::getPrimaryInstanceByName( $name );
+		return $centralUser->exists() && $centralUser->isAttached();
+	}
+
+	/** Whether the global account is being renamed to the name, which is done by a job that takes a while. */
+	public function isBeingRenamed( string $name ): bool {
+		return CentralAuthUser::getPrimaryInstanceByName( $name )
+			->renameInProgressOn( WikiMap::getCurrentWikiId(), IDBAccessObject::READ_LATEST ) !== false;
+	}
+
+	/**
+	 * Gives the global account of a stub another name and a password. The accounts of every wiki that is tied to it
+	 * are renamed by a job, as a global rename does, which leaves nothing of the old name behind and ties the account
+	 * again when it is done. The accounts of the other wikis are not made, as the account is not there to be made on
+	 * until the rename is done. They are made when the user visits them.
+	 */
+	public function renameStub( User $user, User $newUser, User $actor, string $password ): bool {
+		$oldCentral = CentralAuthUser::getPrimaryInstanceByName( $user->getName() );
+		if ( !$oldCentral->exists() || !$oldCentral->isAttached() || $oldCentral->renameInProgress() ) {
+			return false;
+		}
+
+		$renamed = CentralAuthServices::getGlobalRenameFactory()
+			->newGlobalRenameUser( $actor, $oldCentral, $newUser->getName() )
+			->rename( [
+				'movepages' => true,
+				'suppressredirects' => false,
+				'reason' => 'Name taken when the account was taken over',
+			] );
+
+		if ( !$renamed->isOK() ) {
+			return false;
+		}
+
+		try {
+			return CentralAuthUser::getPrimaryInstanceByName( $newUser->getName() )->setPassword( $password );
+		} catch ( NormalizedException ) {
+			return false;
+		}
 	}
 
 	/**

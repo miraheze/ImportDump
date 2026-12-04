@@ -53,15 +53,18 @@ class StubAccounts {
 
 	/**
 	 * Keeps the name of a stub for the user while nobody has taken it over. With CentralAuth that is a global account
-	 * that the stub is tied to, and its name is recorded for AntiSpoof. Without it only the name is recorded, if
-	 * AntiSpoof is loaded, as the accounts that are made the usual way are.
+	 * that the stub is tied to, so the stub does not depend on the support for accounts that are not. Without it only
+	 * the name is recorded, if AntiSpoof is loaded, as the accounts that are made the usual way are.
+	 *
+	 * @param User $user
+	 * @param bool $suffixed Whether the name has the suffix, which AntiSpoof has no use for.
 	 */
-	public function protectName( User $user ): bool {
+	public function protectName( User $user, bool $suffixed ): bool {
 		if ( $this->centralAuth !== null ) {
-			return $this->centralAuth->registerStub( $user );
+			return $this->centralAuth->registerStub( $user, !$suffixed );
 		}
 
-		if ( $this->extensionRegistry->isLoaded( 'AntiSpoof' ) ) {
+		if ( !$suffixed && $this->extensionRegistry->isLoaded( 'AntiSpoof' ) ) {
 			new SpoofUser( $user->getName() )->record();
 		}
 

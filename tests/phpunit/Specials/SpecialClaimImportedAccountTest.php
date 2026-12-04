@@ -250,6 +250,21 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 	}
 
 	/** @covers ::execute */
+	public function testRenameThatIsStillRunningIsSaid(): void {
+		$target = $this->newTarget();
+		$this->findsTarget( $target );
+		$this->claimService->method( 'verify' )->willReturn( StatusValue::newGood() );
+		$this->claimService->method( 'needsNewName' )->willReturn( true );
+		$this->claimService->method( 'claim' )->willReturn( StatusValue::newGood( 'Alice 2' ) );
+		$this->claimService->method( 'isRenaming' )->willReturn( true );
+
+		$session = $this->newSession();
+		$html = $this->show( $this->newClaimData( $session, [ 'wpnewusername' => 'Alice 2' ] ), true, $session );
+
+		$this->assertStringContainsString( '(requestimport-claim-success-renaming: Alice 2)', $html );
+	}
+
+	/** @covers ::execute */
 	public function testNothingIsDoneWithoutTheTokenOfTheVisit(): void {
 		$this->findsTarget( $this->newTarget() );
 		$this->claimService->method( 'verify' )->willReturn( StatusValue::newGood() );

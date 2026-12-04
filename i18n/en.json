@@ -91,6 +91,7 @@
 	"requestimport-claim-form-username-help": "The name that you have on the wiki that was imported.",
 	"requestimport-claim-help": "The users of an imported wiki were given an account here, without a password. To take yours over, show that you are the same person by making an edit on the wiki that it was imported from.",
 	"requestimport-claim-success": "Your account $1 is yours now. You can log in with the password that you chose.",
+	"requestimport-claim-success-renaming": "Your account is yours now. It is being renamed to $1, which takes a little while. After that you can log in with the password that you chose.",
 	"requestimport-claim-token-button": "I made the edit",
 	"requestimport-claim-token-help": "Within the next 10 minutes, edit [$1 your user page on the imported wiki]. Put the code in the text of the page, not in the edit summary. You do not have to keep it, and you can remove it afterwards. Then press the button below.",
 	"requestimport-claim-token-no-recent-edit": "Your edit with the code on the user page on the imported wiki is more than 10 minutes old.",
