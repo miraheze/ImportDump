@@ -116,7 +116,7 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 		$html = $this->show( [], false, $this->newSession() );
 
 		$this->assertStringContainsString( '(requestimport-claim-help)', $html );
-		$this->assertStringContainsString( 'name="wpusername"', $html );
+		$this->assertStringContainsString( "name='wpusername'", $html );
 	}
 
 	/** @covers ::execute */
@@ -124,7 +124,7 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 		$request = new FauxRequest( [], false, $this->newSession() );
 		[ $html ] = $this->executeSpecialPage( 'Alice', $request, 'qqx' );
 
-		$this->assertStringContainsString( 'value="Alice"', $html );
+		$this->assertStringContainsString( "value='Alice'", $html );
 	}
 
 	/** @covers ::execute */
@@ -136,8 +136,8 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 		$html = $this->show( [ 'wpusername' => 'Nobody' ], true, $this->newSession() );
 
 		$this->assertStringContainsString( '(requestimport-claim-error-unavailable)', $html );
-		$this->assertStringContainsString( 'name="wpusername"', $html );
-		$this->assertStringContainsString( 'value="Nobody"', $html );
+		$this->assertStringContainsString( "name='wpusername'", $html );
+		$this->assertStringContainsString( "value='Nobody'", $html );
 	}
 
 	/** @covers ::execute */
@@ -152,7 +152,7 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 		$this->assertStringContainsString( '<code>abc123</code>', $html );
 		$this->assertStringContainsString( '(requestimport-claim-token-help: ', $html );
 		$this->assertStringNotContainsString( '(requestimport-claim-token-no-token)', $html );
-		$this->assertStringNotContainsString( 'name="wppassword"', $html );
+		$this->assertStringNotContainsString( "name='wppassword'", $html );
 	}
 
 	/** @covers ::execute */
@@ -180,10 +180,10 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 
 		$html = $this->show( [ 'wpusername' => 'Alice' ], true, $this->newSession() );
 
-		$this->assertStringContainsString( 'name="wppassword"', $html );
-		$this->assertStringContainsString( 'name="wpconfirmpassword"', $html );
+		$this->assertStringContainsString( "name='wppassword'", $html );
+		$this->assertStringContainsString( "name='wpconfirmpassword'", $html );
 		$this->assertStringContainsString( 'name="wpclaimtoken"', $html );
-		$this->assertStringNotContainsString( 'name="wpnewusername"', $html );
+		$this->assertStringNotContainsString( "name='wpnewusername'", $html );
 	}
 
 	/** @covers ::execute */
@@ -194,7 +194,7 @@ class SpecialClaimImportedAccountTest extends SpecialPageTestBase {
 
 		$html = $this->show( [ 'wpusername' => 'Alice' ], true, $this->newSession() );
 
-		$this->assertStringContainsString( 'name="wpnewusername"', $html );
+		$this->assertStringContainsString( "name='wpnewusername'", $html );
 		$this->assertStringContainsString( '(requestimport-claim-form-newusername-help: Alice)', $html );
 	}
 
